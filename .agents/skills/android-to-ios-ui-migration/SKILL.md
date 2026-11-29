@@ -42,7 +42,7 @@ does not override an iOS rule without a documented user-approved exception.
 ### 2. Extract the Android UI contract
 
 Read only the target's reachable UI surface. Record every rendered element in
-`docs/current/android_ui_contract.json`:
+`$FEATURE_DIR/android_ui_contract.json`:
 
 - Compose file, composable, and stable semantics/test tag;
 - layout direction, parent-child hierarchy, `dp` size/padding/spacing, weight, alignment, and
@@ -60,7 +60,7 @@ path and line number for every design-critical token or layout decision.
 
 ### 3. Map, do not mechanically convert
 
-Create `docs/current/ios_design_mapping.md` with one row per design-critical contract item:
+Create `$FEATURE_DIR/ios_design_mapping.md` with one row per design-critical contract item:
 
 | Android evidence | iOS token/component or ViewModel action | Decision | Visual anchor | Exception |
 |---|---|---|---|---|
@@ -88,8 +88,9 @@ SUI, L10N, NAV, OBS, and ANL. Keep the other rule rows present as well.
 
 ### 4. Define measurable parity anchors
 
-Create `docs/current/design/design_anchors.json` for text/container heights, widths, margins,
-gaps, and alignment coordinates that materially affect the visual composition. Use stable iOS
+Record the text/container heights, widths, margins, gaps, and alignment coordinates that materially
+affect the visual composition as the expected values of each state's structural check (from the
+approved design's `*.layout.json`, see the iOS `ui-verification` skill). Use stable iOS
 `accessibilityIdentifier` values for the visual element itself. Avoid measuring only a 44 pt touch
 target when the visible icon or chip is smaller.
 
@@ -118,7 +119,7 @@ statement is not sufficient evidence.
 Read the Android UI test files for the target screen — Espresso tests, Compose test rules
 (`createComposeRule`, `onNodeWithTag`, `onNodeWithText`, `performClick`, assertion chains), and
 any screenshot/reference-image tests. Record the inventory in
-`docs/current/android_ui_test_inventory.md`:
+`$FEATURE_DIR/android_ui_test_inventory.md`:
 
 | Android test file | Test method | What it verifies | Mapped iOS test method | Status |
 |---|---|---|---|---|

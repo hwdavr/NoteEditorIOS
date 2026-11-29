@@ -21,10 +21,11 @@ static quality after Test Review. The canonical report structure and per-rule ch
   scope.
 - `rules/ios-security.md` only when the approved scope or diff touches a security boundary.
 - The active diff, merge base/reviewed commit, changed production files, and mapped tests.
-- Ad-hoc baseline: `docs/current/spec_v<N>.md`, `implementation_plan_v<N>.md`,
-  `test_plan_v<N>.md`, and `test_review_v<N>.md`.
-- Complex baseline: `$FEATURE_DIR/spec.md`, optional design, `sprint-contract.md`, selected slice
-  metadata/summary, and `test_review_{feature_id}.md`.
+- Single-lane baseline: `$FEATURE_DIR/intent.md`, `specs/` deltas, `implementation-plan.md`,
+  `test-plan.md`, and `test_review.md`.
+- Sliced-lane baseline: `$FEATURE_DIR/intent.md`, `specs/` deltas, optional `design.md`,
+  `implementation-plan.md`, `test-plan.md`, `tasks.md`, selected slice metadata/summary, and
+  `test_review_{feature_id}.md`.
 
 ## Execute
 
@@ -92,9 +93,10 @@ approval checklist.
 
 Run UI verification when the slice says `affects_ui`, or when the diff changes a SwiftUI View despite
 that flag. Record a planning defect for the mismatch and continue verification. When visual
-verification is required, run every declared visual command and validator; require target-state
-proof, non-empty in-test capture, reference-anchor evidence, applicable binding mockup comparison, and
-rendered-node pixels for rich-text appearance claims.
+verification is required, run every declared visual command and validator; require the approved
+conformance review per state (simulator review capture at the Viewport, passing structural check,
+registered components, user approval) and attributed-string run assertions for rich-text appearance
+claims. No screenshot golden or pixel-similarity score is evidence.
 
 For UI changes without a visual owner, run the mapped automated acceptance tests and name the
 slice that owns final visual verification. Do not capture an unrelated screen.
@@ -103,8 +105,8 @@ slice that owns final visual verification. Do not capture an unrelated screen.
 
 Fill `harness/templates/code-review-template.md` completely:
 
-- Ad-hoc: `docs/current/code_review_v<N>.md`.
-- Complex: `$FEATURE_DIR/code_review_{feature_id}.md`.
+- Single lane (`feature-review`): `$FEATURE_DIR/code_review.md`.
+- Sliced lane (`harness-evaluation`): `$FEATURE_DIR/code_review_{feature_id}.md`.
 
 ## Done When
 

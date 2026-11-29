@@ -25,15 +25,17 @@ expect_failure() {
   }
 }
 
+FEATURE_DIR="$FIXTURE_ROOT/.scratch/2026-08-29-fixture"
+
 write_tracker() {
   local status="$1"
-  mkdir -p "$FIXTURE_ROOT/docs/product/2026-08-29-fixture"
+  mkdir -p "$FEATURE_DIR" "$FIXTURE_ROOT/docs/product"
   printf '%s\n' \
     '# Fixture' \
     '<!-- HARNESS_TRACKER_START -->' \
     '| ID | Feature | Workspace | Status | Updated | Notes |' \
     '|---|---|---|---|---|---|' \
-    "| fixture | Fixture | [docs/product/2026-08-29-fixture/](2026-08-29-fixture/) | $status | 2026-08-30 | Contract fixture |" \
+    "| fixture | Fixture | [.scratch/2026-08-29-fixture/](../../.scratch/2026-08-29-fixture/) | $status | 2026-08-30 | Contract fixture |" \
     '<!-- HARNESS_TRACKER_END -->' \
     > "$FIXTURE_ROOT/docs/product/product.md"
 }
@@ -41,8 +43,8 @@ write_tracker() {
 write_feature() {
   local result_text="${1:-1 test passed}"
   local status="${2:-passing}"
-  mkdir -p "$FIXTURE_ROOT/docs/product/2026-08-29-fixture" "$FIXTURE_ROOT/NotesTakingAppiOSTests"
-  cat > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/feature_list.json" <<JSON
+  mkdir -p "$FEATURE_DIR" "$FIXTURE_ROOT/NotesTakingAppiOSTests"
+  cat > "$FEATURE_DIR/feature_list.json" <<JSON
 {
   "features": [{
     "id": "US-1",
@@ -50,7 +52,7 @@ write_feature() {
     "acceptance_test_ids": ["TC-US-1-01"],
     "evidence": [{
       "test_id": "TC-US-1-01",
-      "executed_command": "xcodebuild test -only-testing:NotesTakingAppiOSTests/FixtureTests",
+      "executed_command": "xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -only-testing:NotesTakingAppiOSTests/FixtureTest",
       "exit_status": 0,
       "result": "$result_text"
     }]
@@ -62,23 +64,28 @@ JSON
     '' \
     '| Test ID | Covers AC | Test layer | Test file and method | Shared scenario(s) | Setup and action | Required assertions | Exact command |' \
     '|---|---|---|---|---|---|---|---|' \
-    '| TC-US-1-01 | AC-US-1-01 | Swift Testing unit | `NotesTakingAppiOSTests/FixtureTests.swift#primaryAcceptance` | N/A — no API | Run fixture behavior. | Fixture expectation passes. | `xcodebuild test -only-testing:NotesTakingAppiOSTests/FixtureTests` |' \
-    > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/sprint-contract.md"
-  cat > "$FIXTURE_ROOT/NotesTakingAppiOSTests/FixtureTests.swift" <<'EOF'
-import Testing
+    '| TC-US-1-01 | AC-US-1-01 | JVM unit | NotesTakingAppiOSTests/FixtureTest.swift#primaryAcceptance | N/A — no API | Run fixture behavior. | Fixture expectation passes. | xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -only-testing:NotesTakingAppiOSTests/FixtureTest |' \
+    > "$FEATURE_DIR/test-plan.md"
+  cat > "$FIXTURE_ROOT/NotesTakingAppiOSTests/FixtureTest.swift" <<'EOF'
 
-@Test func primaryAcceptance() {
-  #expect(true)
+
+import XCTest
+
+final class FixtureTest: XCTestCase {
+    @Test
+    func primaryAcceptance() {
+        XCTAssertTrue(true)
+    }
 }
 EOF
-  printf '%s\n' '# Evaluator Rubric' > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/evaluator-rubric.md"
-  printf '%s\n' '# Code Review' > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/code_review_fixture.md"
-  printf '%s\n' '# Test Review' > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/test_review_fixture.md"
-  printf '%s\n' '# Summary' > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/summary_fixture.md"
+  printf '%s\n' '# Evaluator Rubric' > "$FEATURE_DIR/evaluator-rubric.md"
+  printf '%s\n' '# Code Review' > "$FEATURE_DIR/code_review_fixture.md"
+  printf '%s\n' '# Test Review' > "$FEATURE_DIR/test_review_fixture.md"
+  printf '%s\n' '# Summary' > "$FEATURE_DIR/summary_fixture.md"
 }
 
 write_valid_evaluator_rubric() {
-  cat > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/evaluator-rubric.md" <<'EOF'
+  cat > "$FEATURE_DIR/evaluator-rubric.md" <<'EOF'
 # Evaluator Rubric
 
 | Category | Question | Score (0-5) | Notes |
@@ -101,13 +108,13 @@ EOF
 }
 
 write_valid_fix_reports() {
-  cat > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/code_review_fixture.md" <<'EOF'
+  cat > "$FEATURE_DIR/code_review_fixture.md" <<'EOF'
 # Code Review
 
 ## Required Findings
 
 1. Fixture finding.
-   > **Fix Status:** Fixed ✅ — fixture fix (commit `abc123`; verified: fixture, exit 0; 2026-08-30).
+   > **Fix Status:** Fixed ✅ — fixture fix (commit abc123; verified: fixture, exit 0; 2026-08-30).
 
 ## Verdict
 
@@ -115,7 +122,7 @@ write_valid_fix_reports() {
 
 **APPROVED**
 EOF
-  cat > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/test_review_fixture.md" <<'EOF'
+  cat > "$FEATURE_DIR/test_review_fixture.md" <<'EOF'
 # Test Review
 
 ## Fix Status Overlay
@@ -132,7 +139,7 @@ EOF
 
 **APPROVED**
 EOF
-  cat > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/summary_fixture.md" <<'EOF'
+  cat > "$FEATURE_DIR/summary_fixture.md" <<'EOF'
 # Fix Pass Summary
 
 ## Stage Status
@@ -146,62 +153,47 @@ EOF
 EOF
 }
 
-# A valid evaluation uses the arithmetic mean and routes a perfect score to
-# human review.
 write_tracker "To be human reviewed"
 write_feature
 write_valid_evaluator_rubric
 write_valid_fix_reports
-HARNESS_PROJECT_ROOT="$FIXTURE_ROOT" bash "$VALIDATOR" docs/product/2026-08-29-fixture --evaluation
+HARNESS_PROJECT_ROOT="$FIXTURE_ROOT" bash "$VALIDATOR" .scratch/2026-08-29-fixture --evaluation
 
-# The old workflow accepted a free-form score that disagreed with its rows.
 sed 's/### Overall: 5.0/### Overall: 4.9/' \
-  "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/evaluator-rubric.md" \
-  > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/evaluator-rubric.tmp"
-mv "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/evaluator-rubric.tmp" \
-  "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/evaluator-rubric.md"
+  "$FEATURE_DIR/evaluator-rubric.md" > "$FEATURE_DIR/evaluator-rubric.tmp"
+mv "$FEATURE_DIR/evaluator-rubric.tmp" "$FEATURE_DIR/evaluator-rubric.md"
 expect_failure "does not match arithmetic mean 5.0" \
-  bash "$VALIDATOR" docs/product/2026-08-29-fixture --evaluation
+  bash "$VALIDATOR" .scratch/2026-08-29-fixture --evaluation
 
-# A successful-looking evidence result cannot contain an explicitly stalled
-# or terminated run.
 write_valid_evaluator_rubric
 write_feature "coverage attempt stalled and terminated" "passing"
 expect_failure "contradicts success" \
-  bash "$VALIDATOR" docs/product/2026-08-29-fixture --evaluation
+  bash "$VALIDATOR" .scratch/2026-08-29-fixture --evaluation
 
-# A fix pass cannot advance beyond a blocked baseline or retain an unresolved
-# review verdict.
 write_feature
 write_valid_evaluator_rubric
 write_valid_fix_reports
 write_tracker "To be human reviewed"
 sed 's/| Fix-Stage 2 — Setup | ✅ Complete |/| Fix-Stage 2 — Setup | ⚠️ Blocked |/' \
-  "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/summary_fixture.md" \
-  > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/summary_fixture.tmp"
-mv "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/summary_fixture.tmp" \
-  "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/summary_fixture.md"
+  "$FEATURE_DIR/summary_fixture.md" > "$FEATURE_DIR/summary_fixture.tmp"
+mv "$FEATURE_DIR/summary_fixture.tmp" "$FEATURE_DIR/summary_fixture.md"
 expect_failure "contains a blocked or incomplete fix stage" \
-  bash "$VALIDATOR" docs/product/2026-08-29-fixture --fix
+  bash "$VALIDATOR" .scratch/2026-08-29-fixture --fix
 
-# Even with all stages complete, a stale REVISION REQUIRED verdict cannot be
-# hidden by per-finding status lines.
 write_feature
 write_valid_evaluator_rubric
 write_valid_fix_reports
 write_tracker "To be human reviewed"
 sed 's/\*\*APPROVED\*\*/**REVISION REQUIRED**/' \
-  "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/code_review_fixture.md" \
-  > "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/code_review_fixture.tmp"
-mv "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/code_review_fixture.tmp" \
-  "$FIXTURE_ROOT/docs/product/2026-08-29-fixture/code_review_fixture.md"
+  "$FEATURE_DIR/code_review_fixture.md" > "$FEATURE_DIR/code_review_fixture.tmp"
+mv "$FEATURE_DIR/code_review_fixture.tmp" "$FEATURE_DIR/code_review_fixture.md"
 expect_failure "Verdict still reports a non-passing outcome" \
-  bash "$VALIDATOR" docs/product/2026-08-29-fixture --fix
+  bash "$VALIDATOR" .scratch/2026-08-29-fixture --fix
 
 write_feature
 write_valid_evaluator_rubric
 write_valid_fix_reports
 write_tracker "To be human reviewed"
-HARNESS_PROJECT_ROOT="$FIXTURE_ROOT" bash "$VALIDATOR" docs/product/2026-08-29-fixture --fix
+HARNESS_PROJECT_ROOT="$FIXTURE_ROOT" bash "$VALIDATOR" .scratch/2026-08-29-fixture --fix
 
 echo "PASS: review lifecycle rejects inconsistent scores, contradictory evidence, and blocked fix-stage advancement."

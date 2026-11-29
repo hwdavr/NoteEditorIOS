@@ -9,9 +9,9 @@ description: Implement unit, integration, and UI tests according to the test pla
 After implementation, write or complete all approved tests and mechanically verify they pass.
 This stage **generates** — it does not evaluate quality. That is the Test Review stage's job.
 
-Bug fixes perform RED reproduction through the `bug-reproduction` skill before implementation;
-this skill performs the later GREEN verification. Feature and enhancement workflows implement
-approved behavior before invoking this skill.
+Feature and enhancement workflows implement approved behavior before invoking this skill. Bug-fix
+RED reproduction belongs to the common bug-fixing skill's Bug Reproduction stage; this skill only
+completes and verifies the planned tests GREEN.
 
 ---
 
@@ -29,12 +29,12 @@ approved behavior before invoking this skill.
 - `rules/ios-security.md` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
-**Adhoc workflows** (`feature-delivery`, `bug-fixing`):
-- `docs/current/test_plan_v<N>.md` — test cases, layers, and coverage targets approved by user
-- `docs/current/spec_v<N>.md` — approved Rule Applicability decisions and triggers
+**Single lane** (`single-lane-generator`):
+- `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
+- `$FEATURE_DIR/implementation-plan.md` — approved Rule Applicability decisions and triggers
 
-**Harness workflow** (`harness-generator`):
-- Run `bash harness/scripts/print-context-index.sh --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"`.
+**Sliced lane** (`sliced-lane-generator`):
+- From the common harness root, run `bash harness/scripts/print-context-index.sh --platform ios --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"`.
 - Read only the selected acceptance-test rows and matching `feature_list.json` entry. Read the summary only for prior evidence, blockers, and handoff decisions.
 
 ---
@@ -42,11 +42,11 @@ approved behavior before invoking this skill.
 ## Execute
 
 ### 1. Execute Planned Tests
-For ad-hoc workflows, read the approved `docs/current/test_plan_v<N>.md` and Rule
-Applicability matrix in `spec_v<N>.md`. For the harness workflow, read the selected
-user story and its acceptance-test rows in `$FEATURE_DIR/sprint-contract.md`, the
+For the single lane, read the approved `$FEATURE_DIR/test-plan.md` and the Rule Applicability
+matrix in `implementation-plan.md`. For the sliced lane, read the selected
+user story and its acceptance-test rows in `$FEATURE_DIR/test-plan.md`, the
 matching `verification` and `production_journey` entries in `$FEATURE_DIR/feature_list.json`,
-and the matrix in `$FEATURE_DIR/spec.md`. When `production_journey.required` is `true`,
+and the matrix in `$FEATURE_DIR/implementation-plan.md`. When `production_journey.required` is `true`,
 implement the named acceptance-test owner as a production-entry journey with the declared
 actions, return boundary, and visible post-return assertion. Map every `Required` rule
 to a test, static check, or explicit review evidence. Preserve the rationale for
@@ -95,7 +95,7 @@ gestures, return boundary, and visible post-return assertion.
 New or updated test files.
 New or updated shared JSON scenarios in `sharedContracts/test-scenarios/`.
 
-Update `summary_{feature_id}.md` (or `summary_v<N>.md` depending on the active workflow): mark the Testing stage complete with test count and coverage.
+Update `summary.md` (single lane) or `summary_{feature_id}.md` (sliced lane): mark the Testing stage complete with test count and coverage.
 
 ---
 

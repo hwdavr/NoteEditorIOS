@@ -58,7 +58,7 @@ bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --eval
 
 ### B2. Build complete requirement-to-test traceability
 
-List every functional requirement, acceptance criterion, and documented edge case from the active `spec.md` and `sprint-contract.md`. Add one row per requirement to the review report with:
+List every functional requirement, acceptance criterion, and documented edge case from the active `specs/` deltas, `implementation-plan.md`, and `test-plan.md`. Add one row per requirement to the review report with:
 
 | Source ID | Required behavior | Test file + method | Production trigger exercised | Observable assertion | Evidence status | Result |
 |---|---|---|---|---|---|---|
@@ -111,8 +111,8 @@ For bug fixes, confirm that the reproduction test was red before the fix, is gre
 
 Produce a report from `harness/templates/test-review-template.md`:
 
-- **Ad-hoc workflows**: `docs/current/test_review_v<N>.md`
-- **Harness evaluation**: `$FEATURE_DIR/test_review_{feature_id}.md`
+- **Single lane** (`feature-review`): `$FEATURE_DIR/test_review.md`
+- **Sliced lane** (`harness-evaluation`): `$FEATURE_DIR/test_review_{feature_id}.md`
 
 The report must include evidence provenance, the complete traceability matrix, test-quality findings, coverage distribution, and an overall verdict. Update the active summary only after both test and code review verdicts are known.
 

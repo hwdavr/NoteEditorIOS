@@ -1,125 +1,94 @@
 ---
 name: ui-verification
-description: Verify iOS UI visually and interactively against approved design and runtime evidence.
+description: iOS mechanics for the UI conformance review — simulator review captures at the Pen frame size, accessibility structural checks, side-by-side comparison, user approval. No screenshot goldens.
 ---
 
-# Skill — UI Verification
+# Skill — UI Verification (iOS mechanics)
 
 ## Purpose
 
-Verify implemented UI against the approved design and design system after implementation. Keep
-deterministic structure and runtime evidence binding; use perceptual and AI comparison for scoped
-design judgment. The report schema exists only in
-`harness/templates/ui-verification-template.json`.
+The common `ui-verification` skill (`.agents/skills/ui-verification/SKILL.md` in the common harness)
+owns the conformance-review process: pre-review, severity table, user review, and output. This skill
+gives the iOS mechanics for each step. Run every command from this app's root.
+
+A design-tool export and a native render never match pixel for pixel, so appearance is approved by
+people and structure is checked by tests:
+
+1. **Review capture** — the shipped app, launched by an XCUITest on a simulator whose logical size
+   equals the state's Viewport (the Pen frame size in pt), with the state's deterministic fixture,
+   appearance, locale, and Dynamic Type size. The simulator draws the real status bar, safe areas,
+   keyboard, and sheet/dialog dimming, so no simulated chrome is added.
+2. **Structural check** — a test asserts the required `accessibilityIdentifier`s are present, ordered,
+   hittable/visible, unclipped, with frames within the contract tolerance (default 4pt position/spacing,
+   5% size). Expected values come from the state's `*.layout.json`, not from measuring the PNG.
+3. **Component reuse** — the state's components come from the design system's iOS Component Registry.
+4. **Side-by-side review** — capture beside the approved design; the user approves or requests changes.
+
+Never record, commit, or compare a screenshot golden: no snapshot-testing reference images, no
+recording mode, and no pixel-similarity score is acceptance evidence.
 
 ## Load
 
-- `docs/product/design_system.md` and the approved feature design/reference assets.
-- The active spec, implementation/test plan or selected sprint-contract rows, and execution flags.
-- `.agents/rules/testing-runtime-evidence.md`.
-- Only Required, excepted, or diff-triggered SwiftUI, localization, navigation, and security rules.
-- `harness/templates/ui-verification-template.json`.
+- `docs/product/design_system.md` (tokens, components, iOS Component Registry) in the common harness.
+- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, `test-plan.md`
+  → UI State Verification, and `implementation-plan.md` → UI State Stages.
+- The common and iOS `testing-runtime-evidence.md`; `swiftui-rules.md`, localization, navigation, and
+  security rules only when Required, excepted, or diff-triggered.
 
 ## Execute
 
-### Phase 0 — Build and runtime readiness
+### 1. Build and static readiness
 
 ```bash
 xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' build
 swiftlint
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:NotesTakingAppiOSUITests
+bash harness/scripts/check-swiftui-rules.sh
 ```
 
-All applicable commands must exit 0. Prefer a booted simulator and use a physical device only when no
-simulator is available. Missing required runtime evidence is `Blocked`/`Revise`, never passing.
+All must exit 0. A missing simulator runtime for a required check is Blocked, never PASS.
 
-Visual captures must be created inside the active test using `XCUIScreen.main.screenshot()` or
-attachment export, saved under `visual_evidence/`. Post-test CLI screencaps
-(`xcrun simctl io booted screenshot` after the test process terminates) are invalid.
+### 2. Render review captures
 
-For evidence-backed reports, `design_anchors` and `runtime_evidence` are a pair. Expected geometry
-lives only in `design_anchors.json`; captured bounds live only in `ui_frames.json`. Version 2+
-PASS reports also declare each applicable visual-risk role, its runtime-backed visual
-`accessibilityIdentifier`, producing method, and concrete assertion. A touch target does not prove
-the smaller visible shape.
-
-### Phase 1 — Normalize
-
-Record reference/runtime resolution and scale factor (`@2x`, `@3x`), common logical point space (pt),
-aspect ratio, safe-area insets or masks, orientation, theme (light/dark), Dynamic Type scale, and
-locale. Differences must be corrected or declared before comparison.
-
-### Phase 2 — Scope
-
-Derive the area of interest from approved requirements and changed files. Fully verify changed
-regions. For unchanged regions, prove presence, visibility, no clipping/overlap, and no unintended
-layout shift. A new screen or full redesign uses the full screen as its scope.
-
-### Phase 3 — Decompose
-
-Map the scoped surface into named logical regions that correspond to design components. Record
-region bounds in pt; do not invent arbitrary rectangles solely to improve a comparison score.
-
-### Phase 4 — Structural verification
-
-For each critical element, verify existence, position, size, alignment, spacing, visibility,
-clipping, overlap, and cross-state invariance. Use design-approved tolerances; defaults are 4pt for
-position/spacing and 5% for size unless the design declares stricter values.
-
-Use SwiftUI semantic bounds from stable visual `accessibilityIdentifier`s and point conversion.
-The artifact validator computes expected/actual deltas; do not self-report PASS values that are
-not source-fed.
-
-### Phase 5 — Mask dynamic content
-
-Mask only runtime-variable content such as user text, identifiers, timestamps, balances, chart
-data, dynamic images, or counts. Preserve container bounds, layout, static labels, icons, borders,
-and background treatment. Record every mask and rationale.
-
-### Phase 6 — Perceptual comparison
+Each state's review capture is a method in `NotesTakingAppiOSUITests/<Feature>ReviewCaptureTests.swift`.
+It launches the shipped app with `XCUIApplication().launch()` (launch arguments may select deterministic
+fixture data, never an isolated screen host), drives the real UI to the state, takes
+`XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment` with `lifetime = .keepAlways`.
+Pick the simulator whose logical size matches the Viewport (e.g. iPhone 16 = 393x852 pt). Run the
+capture and export its attachment into the workspace:
 
 ```bash
-bash harness/scripts/compare-visual-evidence.sh \
-  --reference <approved-reference> \
-  --actual <runtime-capture> \
-  --diff-output <diff-overlay> \
-  --crop-insets
-
-bash harness/scripts/compare-visual-evidence.sh --feature "$FEATURE_DIR" --crop-insets
+xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS \
+  -destination 'platform=iOS Simulator,name=iPhone 16' -resultBundlePath Build/ui-review.xcresult \
+  -only-testing:NotesTakingAppiOSUITests/<Feature>ReviewCaptureTests
+xcrun xcresulttool export attachments --path Build/ui-review.xcresult --output-path Build/ui-review-attachments
 ```
 
-- Every feature has one approved `visual_evidence/visual-target.json` manifest defining the target appearance, concrete device, logical size, locale, and named content states. The mockup generator reads it through `visual-target-prompt.sh`; the simulator preflight reads it through `prepare-visual-runtime.sh --target`.
-- `reference-map.json` must map every runtime capture exactly once to one stable `state_id` from that manifest; filename/token matching, duplicated target metadata, and anchor-only `null` entries are prohibited. The comparator resolves the approved `design/mockup_*.png`, content state, geometry, and dynamic handling from the same manifest.
-- Time, user content, identifiers, and keyboard variation each require an explicit approved handling. A `mask` must name only the dynamic region it excludes and state a rationale.
-- Binding mockup comparison passes at similarity >= 0.95 with zero high-severity defects, and reference-anchor geometry remains separately binding structural proof.
-- Missing, ambiguous, dangling, stale, or metadata-mismatched references fail the gate.
-- Preserve the report, actual capture, and neon-magenta diff overlay.
+Copy each state's PNG to `$FEATURE_DIR/evidence/ui/<state-id>.png`. Never resize a capture or a design
+export to make them match — a size mismatch is a contract error to fix. `check-ui-contract.py` rejects a
+screen-frame capture that does not launch the shipped app, take a full-screen screenshot, and keep it as
+an attachment.
 
-Evaluate composition, visual weight, palette, boundaries, icon identity, and typography hierarchy.
-A score cannot override a hidden CTA, clipping, overlap, or missing component.
+### 3. Structural checks
 
-### Phase 7 — Classify defects
+Run each state's structural test (unit test for view-model-driven structure, or XCUITest for runtime
+layout). It asserts presence, order, visibility, clipping/overlap, and frames against the contract
+tolerance for every critical element, using stable `accessibilityIdentifier`s. A failure returns to
+implementation.
 
-| Severity | Examples | Verdict effect |
-|---|---|---|
-| Critical | Missing/wrong screen or component, inaccessible CTA, unreadable clipping, unusable overlap, overflow, broken navigation | FAIL |
-| Major | Dimensions beyond tolerance, spacing deviation over 8pt, layout shift, wrong hierarchy/icon/theme/token | FAIL unless explicitly accepted |
-| Minor | Small within-tolerance spacing, anti-aliasing, subtle same-hue variance, small radius/shadow difference | PASS with warning |
+### 4. Side-by-side comparison
 
-Record region, severity, evidence, suggested fix, and resolution status for every finding.
+```bash
+python3 harness/scripts/ui-comparison.py "$FEATURE_DIR"
+```
 
-### Phase 8 — AI visual evaluation
+It writes `$FEATURE_DIR/evidence/ui/compare/<state-id>.png` (design left, capture right) and `index.md`.
+The images are a review aid only; nothing is compared pixel by pixel. Rerun after every recapture.
+Then follow the common skill's pre-review (`evidence/ui/compare/findings.md`) and user review.
 
-Evaluate the normalized reference and runtime image only within the declared scope. Return
-structured findings for component order, alignment, relative spacing, typography, clipping,
-overlap, missing/extra elements, icon/assets, and visual balance. Record regression results for
-out-of-scope regions. Do not substitute a vague whole-screen similarity judgment.
+### 5. Rich-text appearance claims
 
-## Conditional rendered-output proof
-
-For rich-text or inline-formatting appearance claims, the named test must capture plain and
-formatted SwiftUI nodes and assert an explicit pixel difference. Model marks, text content,
-toolbar state, and screenshot existence are supplemental. Run:
+A claim that formatted text is visible needs a test asserting the rendered `AttributedString` runs
+(`inlinePresentationIntent`, font traits, underline/strikethrough attributes), plus the review capture:
 
 ```bash
 bash harness/scripts/check-rendered-output-contract.sh \
@@ -128,26 +97,18 @@ bash harness/scripts/check-rendered-output-contract.sh \
 
 ## Output
 
-Copy `harness/templates/ui-verification-template.json`, replace every placeholder, and write the
-active workflow's `ui_verification.json`. Validate it with:
+Fill `$FEATURE_DIR/ui_verification.json` from the common `harness/templates/ui-verification-template.json`
+(set `review_capture_test` to the XCUITest `…ReviewCaptureTests.swift#method`) and validate:
 
 ```bash
-bash harness/scripts/check-ui-verification-artifact.sh <ui_verification.json>
+bash harness/scripts/check-ui-verification-artifact.sh "$FEATURE_DIR"
 bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --evaluate
 ```
 
-Do not reproduce or maintain the JSON schema in this skill. Update the active summary with concise
-command results and referenced evidence paths.
-
 ## Done When
 
-- Applicable build, lint, formatting, and instrumented commands exit 0.
-- Normalization, scope, regions, masks, and out-of-scope regressions are recorded.
-- Every critical element has source-fed bounds evidence within its approved tolerance.
-- Every required visual role has a runtime-backed visual tag and concrete assertion.
-- Required captures, explicit approved mockup mappings, dynamic-region approvals, comparisons, anchors, and rendered-output checks pass.
-- No Critical or unresolved Major finding remains.
-- The canonical JSON artifact passes its validator with no placeholders or contradictory results.
-
-On failure, return to UI implementation, fix the root cause, and rerun only invalidated evidence.
-After the workflow's retry cap, stop and present the unresolved deviation with its evidence.
+- Build, SwiftLint, and SwiftUI rules exit 0.
+- Every state has a simulator capture at its Viewport, a passing structural check, and its registered
+  components called from the planned UI files.
+- The user approved every state; no Critical or unaccepted Major difference remains.
+- `ui_verification.json` passes both validators with no placeholders.

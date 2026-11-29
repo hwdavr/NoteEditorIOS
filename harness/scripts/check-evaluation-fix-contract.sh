@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Validates the machine-checkable boundary between harness-evaluation and
-# harness-fix.  Narrative reports remain useful for review, but they cannot
-# override a failed gate, an inconsistent score, or contradictory evidence.
+# harness-fix. Narrative reports cannot override failed gates or contradictory
+# evidence.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="${HARNESS_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-FEATURE_DIR="${1:-}"
+. "$SCRIPT_DIR/harness-common.sh"
+PROJECT_ROOT="${HARNESS_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
+FEATURE_INPUT="${1:-}"
 MODE="${2:---evaluation}"
 
 fail() {
@@ -15,34 +16,46 @@ fail() {
   exit 1
 }
 
-trim() {
-  printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
-}
-
-if [ -z "$FEATURE_DIR" ]; then
+if [ -z "$FEATURE_INPUT" ]; then
   echo "Usage: bash harness/scripts/check-evaluation-fix-contract.sh <feature-directory> [--evaluation|--fix]" >&2
   exit 2
 fi
 [ "$MODE" = "--evaluation" ] || [ "$MODE" = "--fix" ] \
   || fail "mode must be --evaluation or --fix"
-[ -d "$PROJECT_ROOT/$FEATURE_DIR" ] || fail "feature directory does not exist: $FEATURE_DIR"
 
-FEATURE_DIR="${FEATURE_DIR#./}"
-case "$FEATURE_DIR" in
-  docs/product/*) ;;
-  *) fail "feature directory must be under docs/product/" ;;
+case "$FEATURE_INPUT" in
+  /*)
+    DOCS_DIR="$FEATURE_INPUT"
+    case "$DOCS_DIR" in
+      "$PROJECT_ROOT"/.scratch/*) ;;
+      *) fail "feature directory must stay under .scratch/" ;;
+    esac
+    FEATURE_DIR="${DOCS_DIR#"$PROJECT_ROOT"/}"
+    ;;
+  *)
+    FEATURE_DIR="${FEATURE_INPUT#./}"
+    case "$FEATURE_DIR" in
+      .scratch/*) ;;
+      *) fail "feature directory must be under .scratch/" ;;
+    esac
+    DOCS_DIR="$PROJECT_ROOT/$FEATURE_DIR"
+    ;;
 esac
 
-DOCS_DIR="$PROJECT_ROOT/$FEATURE_DIR"
-FEATURE_ID="${FEATURE_DIR##*/}"
-FEATURE_SLUG=$(printf '%s' "$FEATURE_ID" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
+case "$FEATURE_DIR" in
+  *..*) fail "feature directory path must not contain '..'" ;;
+esac
+[ -d "$DOCS_DIR" ] || fail "feature directory does not exist: $FEATURE_DIR"
+
+FEATURE_SLUG=$(basename "$DOCS_DIR")
+FEATURE_SLUG=$(printf '%s' "$FEATURE_SLUG" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
 FEATURE_JSON="$DOCS_DIR/feature_list.json"
-CONTRACT="$DOCS_DIR/sprint-contract.md"
+CONTRACT="$DOCS_DIR/test-plan.md"
 RUBRIC="$DOCS_DIR/evaluator-rubric.md"
-CODE_REVIEW="$DOCS_DIR/code_review_${FEATURE_SLUG}.md"
-TEST_REVIEW="$DOCS_DIR/test_review_${FEATURE_SLUG}.md"
-SUMMARY="$DOCS_DIR/summary_${FEATURE_SLUG}.md"
-PRODUCT_FILE="$PROJECT_ROOT/docs/product/product.md"
+CODE_REVIEW="$DOCS_DIR/code_review_$FEATURE_SLUG.md"
+TEST_REVIEW="$DOCS_DIR/test_review_$FEATURE_SLUG.md"
+SUMMARY="$DOCS_DIR/summary_$FEATURE_SLUG.md"
+PRODUCT_FILE="$(harness_product_root "$PROJECT_ROOT")/docs/product/product.md"
 
 [ -f "$FEATURE_JSON" ] || fail "missing $FEATURE_JSON"
 [ -f "$CONTRACT" ] || fail "missing $CONTRACT"
@@ -64,7 +77,7 @@ all_slices_passing() {
 }
 
 validate_evidence() {
-  local invalid
+  local invalid bundle
   invalid=$(jq -r '
     .features[]?
     | (.evidence // [])[]?
@@ -77,7 +90,8 @@ validate_evidence() {
       )
     | .test_id // "<missing-test-id>"
   ' "$FEATURE_JSON")
-  [ -z "$invalid" ] || fail "passing evidence is missing fields, non-zero, or contradicts success: $(printf '%s' "$invalid" | tr '\n' ' ')"
+  [ -z "$invalid" ] \
+    || fail "passing evidence is missing fields, non-zero, or contradicts success: $(printf '%s' "$invalid" | tr '\n' ' ')"
 
   while IFS= read -r bundle; do
     [ -n "$bundle" ] || continue
@@ -86,25 +100,23 @@ validate_evidence() {
 }
 
 validate_acceptance_evidence() {
-  local feature_id ac tc
-  while IFS=$'\t' read -r feature_id ac; do
+  local feature_id acceptance_id test_id
+  while IFS=$'\t' read -r feature_id acceptance_id; do
     [ -n "$feature_id" ] || continue
-    if printf '%s' "$ac" | grep -Eq '^TC-[A-Za-z0-9-]+$'; then
-      tc="$ac"
+    if printf '%s' "$acceptance_id" | grep -Eq '^TC-[A-Za-z0-9-]+$'; then
+      test_id="$acceptance_id"
     else
-      # The acceptance matrix stores Test ID in column 2 and Covers AC in
-      # column 3. Aggregate evidence is not a substitute for that row.
-      tc=$(awk -F'|' -v wanted="$ac" '
+      test_id=$(awk -F'|' -v wanted="$acceptance_id" '
         { test_id=$2; covered_ac=$3; gsub(/^[[:space:]]+|[[:space:]]+$/, "", test_id); gsub(/^[[:space:]]+|[[:space:]]+$/, "", covered_ac) }
         covered_ac == wanted && test_id ~ /^TC-[A-Za-z0-9-]+$/ { print test_id; exit }
       ' "$CONTRACT")
     fi
-    [ -n "$tc" ] || fail "$feature_id acceptance ID $ac has no Test ID in sprint-contract.md"
-    jq -e --arg owner "$feature_id" --arg test_id "$tc" '
-      any(.features[] | select(.id == $owner) | (.evidence // [])[]?;
+    [ -n "$test_id" ] || fail "$feature_id acceptance ID $acceptance_id has no Test ID in test-plan.md"
+    jq -e --arg owner "$feature_id" --arg test_id "$test_id" '
+      any(.features[]? | select(.id == $owner) | (.evidence // [])[]?;
         .test_id == $test_id and .exit_status == 0)
     ' "$FEATURE_JSON" >/dev/null 2>&1 \
-      || fail "$feature_id acceptance ID $ac has no successful evidence for $tc"
+      || fail "$feature_id acceptance ID $acceptance_id has no successful evidence for $test_id"
   done < <(jq -r '.features[]? | .id as $id | (.acceptance_test_ids // [])[] | [$id, .] | @tsv' "$FEATURE_JSON")
 }
 
@@ -126,7 +138,8 @@ Rule Applicability"
       value == wanted { count += 1 }
       END { print count + 0 }
     ' "$RUBRIC")
-    [ "$category_count" -eq 1 ] || fail "evaluator rubric must contain exactly one score row for '$category'"
+    [ "$category_count" -eq 1 ] \
+      || fail "evaluator rubric must contain exactly one score row for '$category'"
     line=$(awk -F'|' -v wanted="$category" '
       { value=$2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", value) }
       value == wanted { print; exit }

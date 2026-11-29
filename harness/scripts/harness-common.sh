@@ -36,10 +36,10 @@ export HARNESS_COMMON_ROOT HARNESS_COMMON_SCRIPTS
 unset _harness_app_root
 
 # Product docs (tracker, design system, journey registry, reference components) live in the common
-# harness. A project root that carries its own docs/product/product.md (e.g. a contract fixture)
-# keeps using its own copy.
+# harness. A project root that carries its own docs/product/ (e.g. a contract fixture) keeps using it;
+# the app roots have no docs/product/.
 harness_product_root() {
-  if [ -f "$1/docs/product/product.md" ]; then
+  if [ -d "$1/docs/product" ]; then
     (cd "$1" && pwd)
   else
     printf '%s\n' "$HARNESS_COMMON_ROOT"

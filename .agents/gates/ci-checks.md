@@ -1,207 +1,134 @@
-# CI Checks
+# CI Checks — iOS
 
 ## Purpose
-Defines the minimum set of checks that must pass before a change is considered ready to merge.
+The iOS platform checks that must pass, from this app's root, before an iOS change is ready to merge.
+The common checks (spec/plan consistency, lifecycle, evidence receipts, instruction contracts) are in the
+common `.agents/gates/ci-checks.md` and run from the mobile-harness-engineering root. Gates that need a
+common script or the shared product docs find them through `harness/scripts/harness-common.sh`.
 
 ---
 
 ## Required Checks
 
-### 1. Build
+### 1. Build and tests
 ```bash
 xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' build
+xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath Build test -enableCodeCoverage YES
 ```
-**Must pass.** A failing build is a hard blocker.
+**Must pass.** A failing build or test is a hard blocker; a skipped required test is not a pass.
 
-### 2. Unit and Integration Tests
+### 2. Coverage
 ```bash
-xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' test
+bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -name '*.xcresult' -print -quit)"
+bash harness/scripts/tests/coverage-contract-test.sh
 ```
-**Must pass.** All tests in `NotesTakingAppiOSTests/` must be green.
+**Must pass:** 80% overall line coverage, 90% for new ViewModels and use cases.
 
-### 3. Coverage
-```bash
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath Build -enableCodeCoverage YES
-xcrun xccov view --report Build/Logs/Test/*.xcresult
-bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)" --exclude-target SwiftMath
-```
-**Must pass threshold:**
-- Overall project: ≥ 80% line coverage
-- New ViewModel classes: ≥ 90%
-- New domain use case classes: ≥ 90%
-
-The checker computes weighted line coverage from `xccov` JSON. `SwiftMath` is an explicit third-party target exclusion; add per-file thresholds with `--min-file <path>=<percent>`.
-
-### 4. SwiftLint (static analysis + formatting)
+### 3. SwiftLint
 ```bash
 swiftlint
 ```
-**Must pass.** Auto-fix with `swiftlint --fix` before committing.
+**Must pass.** Auto-fix with `swiftlint --fix`; never add `// swiftlint:disable` without approval.
 
-### 5. Architecture Rules Check
-```bash
-bash harness/scripts/check-architecture-rules.sh
-```
-**Must pass.** Catches layer boundary violations:
-- DTOs referenced outside the data layer
-- SwiftUI/UIKit framework imports in domain layer
-- ViewModel calling data sources directly
-- Business logic in SwiftUI Views
-
-### 6. Navigation Rules Check
-```bash
-bash harness/scripts/check-navigation-rules.sh
-```
-**Must pass.** Catches navigation violations:
-- Missing typed root `NavigationStack`/`NavigationSplitView` destination handling
-- Non-`Hashable` routes and complex route arguments
-- Conditional root destination swapping and untyped destination links
-- Destination booleans or persistent route state in ViewModels
-- Auth exit paths that fail to clear route state
-
-### 7. SwiftUI Rules Check
-```bash
-bash harness/scripts/check-swiftui-rules.sh
-```
-**Must pass.** Catches SwiftUI-specific violations:
-- Hardcoded strings (must use `LocalizedStringKey`)
-- Hardcoded colors (must use semantic tokens)
-- Interactive elements without `.accessibilityIdentifier(...)`
-- ViewModel or repository calls inside stateless `Content` Views
-- Unstable `accessibilityIdentifier` values (string interpolation)
-
-### 7a. Full Source Rules Bundle
+### 4. Full Source Rules Bundle
 ```bash
 bash harness/scripts/check-full-source-rules.sh
-```
-Windows:
-```powershell
-harness\scripts\check-full-source-rules.cmd
-```
-**Must pass.** This is the required repository-wide source-rule gate used by
-generator, evaluation, fix, and CI flows. It passes `--all` to the architecture,
-SwiftUI, and localization AST checkers, scans test roots for assertion quality,
-runs navigation checks, executes every checker after earlier failures, and returns
-non-zero if any checker reports a violation. Individual checker commands are useful
-for diagnosis but cannot replace this bundle as evidence.
-
-The bundle also runs the AI/WebView security evaluator and its negative-case
-contract test. These checks are mandatory in every flow that invokes the
-full-source bundle; no separate workflow invocation is required. The evaluator
-rejects unsafe cleartext, WebView, Mermaid, AI-input logging, and untrusted-output
-sink patterns, while the contract test proves unsafe fixtures fail and reports do
-not leak fixture content.
-
-### 7b. iOS Security Code Rules
-
-Changes that touch an iOS security boundary must load
-`.agents/rules/ios-security.md` and carry its boundary, failure-mode, and test
-evidence into the review. The full-source bundle is the canonical CI enforcement
-entry point; SwiftLint and the applicable instrumented boundary tests remain
-required. A missing runtime or unavailable platform boundary is blocked evidence,
-not a passing check.
-
-### 8. Localization Check
-```bash
-bash harness/scripts/check-localization-rules.sh
-```
-**Must pass.** Detects hardcoded strings in SwiftUI Views.
-
-### 9. Test Assertions Quality
-```bash
-bash harness/scripts/check-test-assertions-quality.sh
-```
-**Must pass.** Ensures tests do not use envelope-only or shallow assertions.
-
-### 10. No Dummy Code
-```bash
-grep -rn "fatalError.*TODO\|#warning.*stub\|// dummy\|// placeholder\|// stub" NotesTakingAppiOS/ sharedContracts/
-```
-**Must pass.** Must return zero matches. No stubs, `fatalError("TODO")`, `#warning("stub")`, or `// dummy implementation` comments in production code.
-
-### 11. Feature Lifecycle Validation
-```bash
-bash harness/scripts/check-feature-lifecycle.sh
-```
-**Must pass** before selecting a complex feature and after every tracker transition.
-
-### 12. Visual Evidence Contract (when visual verification is required)
-```bash
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR"
-```
-**Must pass.** Every visual verification method in the final owner's `feature_list.json` must have a matching sprint-contract row, acceptance-test ID, successful test evidence, a non-empty screenshot, and reference-anchor proof.
-
-### 13. Keyboard-Visible Planning Mockup (when a planned screen or sheet has text input)
-```bash
-bash harness/scripts/check-keyboard-mockup-contract.sh "$FEATURE_DIR"
-```
-**Must pass during harness planning.** A design with text input must describe the keyboard-visible state and reference distinct non-empty base and keyboard-visible mockup assets.
-
-### 13a. Existing-Surface Planning Baseline (when a planned screen is updated)
-```bash
-bash harness/scripts/check-existing-screen-baseline-contract.sh "$FEATURE_DIR"
-bash harness/scripts/tests/existing-screen-baseline-contract-test.sh
-```
-**Must pass during harness planning.** Every `Updated` screen needs an unchanged, source-fed
-simulator capture produced inside the named instrumented UI test. The design must trace the test file,
-method, test-produced capture name, pulled `design/baseline_*.png` asset, and passing simulator
-execution. Generic mockups and post-test command-line screencaps cannot satisfy this baseline.
-
-### 14. Rule Applicability Harness Contract (when harness guidance changes)
-```bash
-bash harness/scripts/tests/rule-applicability-contract-test.sh
-```
-**Must pass** when changing `AGENTS.md`, workflows, skills, templates, or artifact gates
-that govern requirements, planning, implementation, testing, or review. Ensures requirement
-artifacts carry all ten rule decisions and that the stage gate rejects incomplete matrices.
-
-### 15. Acceptance-Test Traceability Contract
-```bash
-bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate
-```
-**Must pass** before a harness slice is marked tested or evaluated. It proves that
-each acceptance Test ID maps to one declared Swift test method, a suite-scoped
-test command, its declared shared JSON scenario(s), and successful evidence.
-
-### 16. Evaluation/Fix Lifecycle Contract
-```bash
-bash harness/scripts/tests/review-lifecycle-contract-test.sh
-```
-**Must pass** whenever the evaluator/fix workflows, review templates, or their
-artifact validators change. It rejects free-form score/routing mismatches,
-contradictory successful evidence, and fix passes that advance beyond a blocked
-stage or leave review findings without in-report resolution status.
-
-### 17. AST Rule-Checker Contract
-```bash
-bash harness/scripts/tests/ast-rule-checker-contract-test.sh
-```
-**Must pass** whenever one of the Swift-source rule checkers, the harness AST
-package, or its fixtures changes. This resolves the pinned SwiftSyntax package,
-runs visitor unit tests, and verifies valid, invalid, multiline, and
-comment/string false-positive fixtures through the public shell wrappers.
-
-### 18a. Full Source Rules Bundle Contract
-```bash
 bash harness/scripts/tests/full-source-rules-contract-test.sh
 ```
-**Must pass.** Proves the bundle forces full-source scans, runs every checker even
-when an earlier checker fails, and fails on an untouched source violation.
+**Must pass.** The required repository-wide source-rule gate: architecture, SwiftUI, localization, and
+navigation rules (Swift AST checker in `harness/ast-checker/`), test-assertion quality, the UI-test HTTP
+boundary, and the AI/WebView security evaluator with its negative-case contract. Individual checkers are
+for diagnosis only.
 
-### 18b. Role-Profile Alignment Contract
+### 5. Stage artifacts, dated workspaces, and the Rule Applicability Harness Contract
 ```bash
-bash harness/scripts/tests/role-profile-contract-test.sh
+bash harness/scripts/tests/stage-artifacts-lanes-contract-test.sh
+bash harness/scripts/tests/rule-applicability-contract-test.sh
+python3 harness/scripts/tests/ux-design-stage-contract-test.py
+bash harness/scripts/tests/bug-reproduction-stage-contract-test.sh
+bash harness/scripts/tests/single-lane-generator-testing-stage-contract-test.sh
+bash harness/scripts/tests/sliced-lane-generator-artifacts-contract-test.sh
+bash harness/scripts/tests/project-doc-location-contract-test.sh
+python3 harness/scripts/tests/qa-bug-handoff-contract-test.py
 ```
-**Must pass** when role profiles, complex-feature workflows, or named skills change.
-It rejects stale `docs/current` paths, obsolete task-selection instructions, invalid
-template paths, and unavailable evaluator skill names in `.agents/agents/`.
+**Must pass.** `check-stage-artifacts.sh <workflow> <stage> <.scratch workspace>` validates every common
+workflow stage (harness-planning, single/sliced-lane generators, bug-fixing, api-contract-update) for iOS.
 
----
+### 6. Acceptance-test traceability
+```bash
+bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate
+bash harness/scripts/tests/acceptance-test-traceability-contract-test.sh
+```
+**Must pass** before a slice is marked tested or evaluated. Each acceptance Test ID maps to one declared
+XCTest / Swift Testing method under `NotesTakingAppiOSTests/` or `NotesTakingAppiOSUITests/`, an
+`xcodebuild test -only-testing:<Target>/<Class>[/<method>]` selector, its declared shared scenario(s), and
+successful evidence. Single-lane plans are checked by `check-single-lane-traceability.py`, which reads
+passing evidence from the `.xcresult` (or a JUnit report converted from it).
+
+### 7. Rendered output, production journeys, and IME boundary
+```bash
+bash harness/scripts/tests/rendered-output-contract-test.sh
+bash harness/scripts/tests/journey-test-contract-test.sh
+bash harness/scripts/tests/journey-planning-contract-test.sh
+bash harness/scripts/tests/ime-state-boundary-contract-test.sh
+bash harness/scripts/check-journey-planning-contract.sh "$FEATURE_DIR"   # sliced-lane planning
+```
+**Must pass.** `swift_contract_checker.py` enforces the Swift source evidence: attributed-string run
+assertions for rich-text claims; journeys that launch the shipped app, gesture, cross a return boundary,
+and assert after returning; IME tests that drive `app.keyboards` and measure frames against the keyboard.
+
+### 8. Evaluation/fix lifecycle and gate stops
+```bash
+bash harness/scripts/check-evaluation-fix-contract.sh "$FEATURE_DIR" --evaluation
+bash harness/scripts/tests/review-lifecycle-contract-test.sh
+bash harness/scripts/tests/gate-failure-stop-contract-test.sh
+```
+
+### 9. Platform capability evidence (when a platform boundary is in scope)
+```bash
+bash harness/scripts/check-platform-evidence.sh "$FEATURE_DIR" --evaluate
+bash harness/scripts/tests/platform-evidence-contract-test.sh
+```
+**Must pass.** Real boundary tests are XCUITests run with `xcodebuild test -only-testing:NotesTakingAppiOSUITests/<Class>`;
+fake-only tests and pending/skipped environments fail loudly.
+
+### 10. UI conformance review (when the change has UI scope)
+```bash
+bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --planning   # at planning
+bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --evaluate   # before passing
+bash harness/scripts/check-keyboard-mockup-contract.sh "$FEATURE_DIR"              # editable inputs
+bash harness/scripts/tests/ui-contract-contract-test.sh
+bash harness/scripts/tests/ui-screen-frame-capture-contract-test.sh
+bash harness/scripts/tests/ui-verification-artifact-contract-test.sh
+bash harness/scripts/tests/visual-evidence-contract-test.sh
+bash harness/scripts/tests/visual-comparison-contract-test.sh
+bash harness/scripts/tests/keyboard-mockup-contract-test.sh
+python3 harness/scripts/tests/ui-comparison-contract-test.py   # needs Pillow
+```
+**Must pass.** Every `UI_contract.md` state needs a simulator review capture at its Viewport (an XCUITest
+that launches the shipped app and keeps a full-screen screenshot attachment), a passing structural check,
+its components from the iOS Component Registry, and the user's approval. No screenshot golden or
+pixel-similarity score is evidence.
+
+### 11. Quick change (quick-change lane only)
+```bash
+bash harness/scripts/check-quick-change.sh "$CHANGE_DIR"              # scope
+bash harness/scripts/check-quick-change.sh "$CHANGE_DIR" --complete   # close
+bash harness/scripts/tests/quick-change-contract-test.sh
+```
+Run from this app's root (or set `HARNESS_PROJECT_ROOT`): the diff is this app's repo, while the change
+record in `$CHANGE_DIR` lives in the common harness.
 
 ## Conditional Checks
 
-### UI tests (when UI changed)
+### UI tests (when UI or navigation changed)
 ```bash
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOSUITests -destination 'platform=iOS Simulator,name=iPhone 16'
+xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:NotesTakingAppiOSUITests
+bash harness/scripts/check-journey-registry.sh --run-all
 ```
-Run when the change modifies SwiftUI screens or navigation.
+
+### Visual runtime preflight (when a feature uses a visual target)
+```bash
+bash harness/scripts/prepare-visual-runtime.sh --target <visual-target.json>
+bash harness/scripts/tests/visual-runtime-contract-test.sh
+```

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verifies that every acceptance Test ID has a concrete Swift test method,
-# an executable suite selector, and (where declared) a shared JSON scenario.
+# Verifies that each acceptance Test ID maps to a concrete XCTest / Swift Testing method,
+# an xcodebuild -only-testing selector, and (where declared) a shared JSON scenario. iOS port.
 
 set -e
 
@@ -9,6 +9,7 @@ PROJECT_ROOT="${HARNESS_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 FEATURE_DIR_INPUT="${1:-}"
 MODE="${2:---evaluate}"
 SLICE_ID="${3:-}"
+BACKTICK=$(printf '\140')
 
 fail() {
   echo "FAIL: $1" >&2
@@ -27,23 +28,44 @@ case "$MODE" in
 esac
 
 case "$FEATURE_DIR_INPUT" in
-  /*) FEATURE_DIR="$FEATURE_DIR_INPUT" ;;
-  *) FEATURE_DIR="$PROJECT_ROOT/$FEATURE_DIR_INPUT" ;;
+  /*)
+    FEATURE_DIR="$FEATURE_DIR_INPUT"
+    case "$FEATURE_DIR" in
+      "$PROJECT_ROOT"/.scratch/*) ;;
+      *) fail "feature directory must stay under .scratch/" ;;
+    esac
+    ;;
+  *)
+    FEATURE_DIR="${FEATURE_DIR_INPUT#./}"
+    case "$FEATURE_DIR" in
+      .scratch/*) ;;
+      *) fail "feature directory must be under .scratch/" ;;
+    esac
+    FEATURE_DIR="$PROJECT_ROOT/$FEATURE_DIR"
+    ;;
 esac
 
 case "$FEATURE_DIR" in
-  "$PROJECT_ROOT"/docs/product/*) ;;
-  *) fail "feature directory must stay under docs/product/" ;;
+  *..*) fail "feature directory path must not contain '..'" ;;
 esac
 
 FEATURE_JSON="$FEATURE_DIR/feature_list.json"
-CONTRACT="$FEATURE_DIR/sprint-contract.md"
-[ -f "$FEATURE_JSON" ] || fail "missing $FEATURE_JSON"
+CONTRACT="$FEATURE_DIR/test-plan.md"
 [ -f "$CONTRACT" ] || fail "missing $CONTRACT"
+if [ -f "$FEATURE_DIR/implementation-plan.md" ] && grep -Eq '^\*\*Lane\*\*:[[:space:]]*single([[:space:]]|$)' "$FEATURE_DIR/implementation-plan.md"; then
+  exec python3 "$SCRIPT_DIR/check-single-lane-traceability.py" "$FEATURE_DIR" "$MODE" "$PROJECT_ROOT"
+fi
+[ -f "$FEATURE_JSON" ] || fail "missing $FEATURE_JSON"
+
+# An acceptance row that claims opening or navigating to a route/destination
+# exercises the production navigation graph. Such a claim can only be owned by
+# the named production-journey acceptance test; a callback/stub test cannot
+# satisfy the outcome (see harness-retro-2026-09-05-link-tap-route-evidence).
+route_open_signal_pattern='open(s|ed|ing)?[[:space:]]+(the[[:space:]]+)?(existing[[:space:]]+)?(target[[:space:]]+)?(editor[[:space:]]+)?route|navigate(s|d)?[[:space:]]+to|open(s|ed|ing)?[[:space:]]+the[[:space:]]+(target|linked|note)'
 
 HEADER='| Test ID | Covers AC | Test layer | Test file and method | Shared scenario(s) | Setup and action | Required assertions | Exact command |'
 grep -Fq "$HEADER" "$CONTRACT" \
-  || fail "sprint-contract.md must use the acceptance table with Test file and method, Shared scenario(s), and Exact command columns"
+  || fail "test-plan.md must use the acceptance table with Test file and method, Shared scenario(s), and Exact command columns"
 
 if [ -n "$SLICE_ID" ]; then
   jq -e --arg id "$SLICE_ID" 'any(.features[]?; .id == $id)' "$FEATURE_JSON" >/dev/null 2>&1 \
@@ -53,7 +75,10 @@ fi
 rows=$(
   awk -F'|' '
     function trim(value) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", value); return value }
-    /^\| Test ID \| Covers AC \| Test layer \| Test file and method \| Shared scenario\(s\) \| Setup and action \| Required assertions \| Exact command \|[[:space:]]*$/ { in_table = 1; next }
+    /^\|[[:space:]]*Test ID[[:space:]]*\|[[:space:]]*Covers AC[[:space:]]*\|[[:space:]]*Test layer[[:space:]]*\|[[:space:]]*Test file and method[[:space:]]*\|[[:space:]]*Shared scenario\(s\)[[:space:]]*\|[[:space:]]*Setup and action[[:space:]]*\|[[:space:]]*Required assertions[[:space:]]*\|[[:space:]]*Exact command[[:space:]]*\|[[:space:]]*$/ {
+      in_table = 1
+      next
+    }
     in_table && /^\|---/ { next }
     in_table && /^\|/ {
       id = trim($2)
@@ -66,7 +91,7 @@ rows=$(
   ' "$CONTRACT"
 )
 
-[ -n "$rows" ] || fail "sprint-contract.md has no parseable acceptance Test ID rows"
+[ -n "$rows" ] || fail "test-plan.md has no parseable acceptance Test ID rows"
 
 seen_ids=""
 checked=0
@@ -79,10 +104,11 @@ while IFS=$'\t' read -r test_id covers_ac test_layer test_target scenarios setup
     continue
   fi
 
-  case "\n$seen_ids\n" in
-    *"\n$test_id\n"*) fail "$test_id is declared more than once in sprint-contract.md" ;;
-  esac
-  seen_ids="$seen_ids\n$test_id"
+  if printf '%s\n' "$seen_ids" | grep -Fxq "$test_id"; then
+    fail "$test_id is declared more than once in test-plan.md"
+  fi
+  seen_ids="$seen_ids
+$test_id"
 
   [ -n "$covers_ac" ] || fail "$test_id has no covered acceptance criterion"
   [ -n "$test_layer" ] || fail "$test_id has no test layer"
@@ -90,15 +116,16 @@ while IFS=$'\t' read -r test_id covers_ac test_layer test_target scenarios setup
   [ -n "$assertions" ] || fail "$test_id has no required assertions"
   [ -n "$command" ] || fail "$test_id has no exact command"
 
-  target=$(printf '%s' "$test_target" | sed 's/^`//; s/`$//')
-  test_file=${target%%#*}
-  test_method=${target#*#}
+  target=$(printf '%s' "$test_target" | sed "s/^$BACKTICK//; s/$BACKTICK$//")
+  test_file="${target%%#*}"
+  test_method="${target#*#}"
   [ "$test_file" != "$target" ] && [ -n "$test_method" ] \
-    || fail "$test_id must declare Test file and method as NotesTakingAppiOSTests/...swift#method"
+    || fail "$test_id must declare Test file and method as NotesTakingAppiOSTests/.../ClassTests.swift#method"
   case "$test_file" in
     NotesTakingAppiOSTests/*.swift|NotesTakingAppiOSUITests/*.swift) ;;
     *) fail "$test_id test file must be under NotesTakingAppiOSTests/ or NotesTakingAppiOSUITests/" ;;
   esac
+  test_bundle="${test_file%%/*}"
   case "$test_file" in
     *..*|/*) fail "$test_id test file path must stay inside the repository" ;;
   esac
@@ -106,12 +133,16 @@ while IFS=$'\t' read -r test_id covers_ac test_layer test_target scenarios setup
     || fail "$test_id has an invalid Swift test method '$test_method'"
 
   suite=$(basename "$test_file" .swift)
-  printf '%s' "$command" | grep -Eq 'xcodebuild[[:space:]].*test|xcodebuild.*[[:space:]]test' \
-    || fail "$test_id exact command must execute xcodebuild test"
-  printf '%s' "$command" | grep -Fq -- '-only-testing:' \
-    || fail "$test_id exact command must scope execution with -only-testing"
-  printf '%s' "$command" | grep -Eq -- "-only-testing:[^[:space:]]*/$suite(/[^[:space:]]+)?" \
-    || fail "$test_id exact command does not target $suite"
+  only_testing="-only-testing:$test_bundle/$suite(/$test_method(\\(\\))?)?([[:space:]\"'$BACKTICK]|$)"
+  printf '%s' "$command" | grep -Eq '(^|[[:space:]])xcodebuild[[:space:]]' \
+    || fail "$test_id exact command must run xcodebuild"
+  printf '%s' "$command" | grep -Eq '[[:space:]]test([[:space:]]|$)' \
+    || fail "$test_id exact command must run the xcodebuild test action"
+  printf '%s' "$command" | grep -Eq -- "$only_testing" \
+    || fail "$test_id exact command must select -only-testing:$test_bundle/$suite"
+  if printf '%s' "$command" | grep -Eq 'record(ing)?Snapshot|isRecording[[:space:]]*=[[:space:]]*true|SNAPSHOT_RECORD'; then
+    fail "$test_id records a screenshot golden; visual approval is the ui-verification conformance review, not a pixel gate"
+  fi
 
   scenario_paths=$(printf '%s' "$scenarios" | grep -oE 'sharedContracts/test-scenarios/[A-Za-z0-9_.-]+\.json' || true)
   if [ -z "$scenario_paths" ]; then
@@ -124,24 +155,34 @@ while IFS=$'\t' read -r test_id covers_ac test_layer test_target scenarios setup
   ' "$FEATURE_JSON" >/dev/null 2>&1 \
     || fail "$test_id is missing from $owner acceptance_test_ids in feature_list.json"
 
+  signal_text="$setup $assertions"
+  if printf '%s' "$signal_text" | grep -Eiq "$route_open_signal_pattern"; then
+    journey_owner=$(jq -r --arg owner "$owner" '
+      .features[]? | select(.id == $owner) | .production_journey.acceptance_test_id // empty
+    ' "$FEATURE_JSON")
+    [ "$test_id" = "$journey_owner" ] \
+      || fail "$test_id claims an open/navigate-to-route outcome but is not the named production-journey owner ($owner.production_journey.acceptance_test_id)"
+  fi
+
   if [ "$MODE" != "--planning" ]; then
     source_file="$PROJECT_ROOT/$test_file"
     [ -f "$source_file" ] || fail "$test_id declared test source is missing: $test_file"
 
-    method_line=$(grep -n -E "^[[:space:]]*(@Test([[:space:]]*\\([^)]*\\))?[[:space:]]*)?(public|private|internal|fileprivate)?[[:space:]]*func[[:space:]]+$test_method[[:space:]]*\\(" "$source_file" | head -n 1 | cut -d: -f1 || true)
+    method_line=$(grep -n -E "^[[:space:]]*(@[A-Za-z]+(\([^)]*\))?[[:space:]]+)*((public|private|internal|fileprivate|final|override|static|nonisolated)[[:space:]]+)*func[[:space:]]+$test_method[[:space:]]*\(" "$source_file" | head -n 1 | cut -d: -f1 || true)
     [ -n "$method_line" ] || fail "$test_id declared test method is missing: $test_file#$test_method"
 
-    if ! printf '%s' "$test_method" | grep -Eq '^test[A-Z_]'; then
-      context_start=$((method_line - 8))
-      [ "$context_start" -ge 1 ] || context_start=1
-      sed -n "${context_start},${method_line}p" "$source_file" | grep -Fq '@Test' \
-        || fail "$test_id declared method is not a Swift Testing @Test or XCTest test method: $test_file#$test_method"
-    fi
+    test_kind_error=$(python3 "$SCRIPT_DIR/swift_test_source.py" check "$PROJECT_ROOT" "$test_file" "$test_method" 2>&1) \
+      || fail "$test_id declared method is not an XCTest (test… in an XCTestCase subclass) or @Test: $test_file#$test_method ($test_kind_error)"
 
     method_source=$(sed -n "${method_line},\$p" "$source_file" | awk '
-      NR > 1 && /^[[:space:]]*(@Test([[:space:]]*\([^)]*\))?[[:space:]]*)?(public|private|internal|fileprivate)?[[:space:]]*func[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(/ { exit }
+      NR > 1 && /^[[:space:]]*(@[A-Za-z]+[^ ]*[[:space:]]+)*((public|private|internal|fileprivate|final|override|static)[[:space:]]+)*func[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(/ { exit }
       { print }
     ')
+    bash "$SCRIPT_DIR/check-rendered-output-contract.sh" \
+      --project-root "$PROJECT_ROOT" \
+      --test-file "$source_file" \
+      --test-method "$test_method" \
+      --claim "$signal_text"
     while IFS= read -r scenario_path; do
       [ -n "$scenario_path" ] || continue
       [ -f "$PROJECT_ROOT/$scenario_path" ] \
@@ -166,8 +207,7 @@ EOF
     evidence_targets_suite=0
     while IFS= read -r evidence_command; do
       [ -n "$evidence_command" ] || continue
-      if printf '%s' "$evidence_command" | grep -Fq -- '-only-testing:' && \
-        printf '%s' "$evidence_command" | grep -Eq -- "-only-testing:[^[:space:]]*/$suite(/[^[:space:]]+)?"; then
+      if printf '%s' "$evidence_command" | grep -Eq -- "$only_testing"; then
         evidence_targets_suite=1
       fi
     done <<EOF

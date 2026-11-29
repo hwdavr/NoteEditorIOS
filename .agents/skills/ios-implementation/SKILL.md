@@ -23,15 +23,14 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 - `rules/navigation-rules.md`, `rules/analytics-rules.md`, and `rules/observability.md` only when their Rule Applicability decision is `Required` or excepted
 - `rules/ios-security.md` when `SEC` is Required or excepted, or the slice newly triggers Keychain, ATS, WKWebView, AI/model, SDK, or security-sensitive boundaries
 
-**Adhoc workflows** (`feature-delivery`, `bug-fixing`):
-- `docs/current/implementation_plan_v<N>.md` — implementation plan approved by user
-- `docs/current/spec_v<N>.md` — requirement summary, impact analysis, UIState & navigation design
-- `docs/current/design.md` — screen purpose, layout, visual/interaction states, copy, components inventory (if UI changes involved)
-- `docs/current/design/` — user-provided screenshots or AI-generated `mockup_*.png` images (view these for visual layout reference before implementing UI)
+**Single lane** (`single-lane-generator`) and the bug-fixing skill's Implementation stage:
+- `$FEATURE_DIR/implementation-plan.md` — approved plan: Rule Applicability, file list, UI State Stages
+- `$FEATURE_DIR/intent.md`, `design.md`, and `specs/` deltas — approved behavior and screen design (if UI changes involved)
+- `$FEATURE_DIR/design/` — approved mockups and `*.layout.json` (view these before implementing UI)
 
-**Harness workflow** (`harness-generator`):
-- Run `bash harness/scripts/print-context-index.sh --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"` and use its hashes and source pointers.
-- Read only the selected sprint-contract user story, mapped requirement rows, and acceptance rows. Read the selected `feature_list.json` entry for execution flags and verification IDs.
+**Sliced lane** (`sliced-lane-generator`):
+- From the common harness root, run `bash harness/scripts/print-context-index.sh --platform ios --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"` and use its hashes and source pointers.
+- Read only the selected `tasks.md` / `test-plan.md` user story, mapped requirement rows, and acceptance rows. Read the selected `feature_list.json` entry for execution flags and verification IDs.
 - Read the summary only for execution-stage evidence, blockers, and decisions made after approval; never treat it as a second requirement source.
 
 ---
@@ -65,7 +64,7 @@ Analytics and observability are conditional: never add events or logs only to tu
 
 ## Output
 
-Update `summary_{feature_id}.md` (or `summary_v<N>.md` depending on the active workflow): mark the Implementation (Data + Domain + UI) stage complete.
+Update `summary.md` (single lane) or `summary_{feature_id}.md` (sliced lane): mark the Implementation (Data + Domain + UI) stage complete.
 
 ---
 

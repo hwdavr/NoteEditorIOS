@@ -1,69 +1,78 @@
-# Runtime Testing Evidence Rules
+# Runtime Testing Evidence Rules — iOS
+
+iOS mechanics for the common `.agents/rules/testing-runtime-evidence.md` (mobile-harness-engineering
+root), which owns the contract. The gates named here run from this app's root.
 
 ## When to Load
 
 Load this rule when the approved scope or submitted diff touches SwiftUI rendering, user gestures,
 navigation/back stack, navigation state recreation, post-return persistence, iOS SDK behavior,
-hardware/device capabilities, models, locales, permissions, or visual evidence.
+hardware/device capabilities, models, locales, permissions, the software keyboard, or visual evidence.
 
 ## Runtime Selection and Execution
 
-- Use the iOS Simulator (e.g. `iPhone 16`) for instrumented XCUITest flows.
-- Use `XCUIApplication` with stable `accessibilityIdentifier` attributes for all interactive and structural elements.
-- Do not use `sleep()` — use `waitForExistence(timeout:)` or asynchronous expectations.
+- Use the iOS Simulator (e.g. `iPhone 16`) for XCUITest flows; use a physical device only when no
+  simulator runtime is available.
+- Use `XCUIApplication` with stable `accessibilityIdentifier`s for all interactive and structural elements.
+- Do not use `sleep()` — use `waitForExistence(timeout:)`, `waitForNonExistence(timeout:)`, or expectations.
 - Do not call a real production backend; use deterministic local mocked endpoints.
-- When a UI-test loopback server supplies the mocked endpoint, it must start before app launch, pass a validated
-  loopback URL through the composition boundary, record redacted method/path/status receipts, and stop at teardown.
-  Listener failure, missing URL, zero requests, or a live-network fallback is blocked evidence.
+- When a UI-test loopback server supplies the mocked endpoint, it must start before app launch, pass a
+  validated loopback URL through the composition boundary, record redacted method/path/status receipts,
+  and stop at teardown. Listener failure, missing URL, zero requests, or a live-network fallback is
+  blocked evidence (`check-ui-test-http-boundary.sh`).
+- Launch arguments may select deterministic fixture data; they must never boot an isolated screen host,
+  preview, or substitute root view in place of the shipped app entry.
 
 ## Platform-Bound Evidence
 
-A platform-bound feature requires a real instrumented boundary test in addition to deterministic
+A platform-bound feature requires a real XCUITest boundary test under `NotesTakingAppiOSUITests/`, run
+with `xcodebuild test -only-testing:NotesTakingAppiOSUITests/<Class>`, in addition to deterministic
 unit/integration tests. The test must exercise the shipped adapter against the declared iOS API or
-resource and assert an observable platform result.
-
-Fake adapters, fake callbacks, and seam instantiation are supplemental. If a required runtime,
-simulator, model, locale, permission, or service is unavailable, the command must fail or record
-`Blocked`/`Revise`; it cannot pass by skip or warning.
+resource and assert an observable platform result (`check-platform-evidence.sh`). Fake adapters, fake
+callbacks, and seam instantiation are supplemental. If a required runtime, simulator, model, locale,
+permission, or service is unavailable, the command must fail or record `Blocked`/`Revise`.
 
 ## Production Journey Boundary
 
-For navigation, state preservation, back stack, destination recreation, or post-return persistence:
+For navigation, state preservation, back stack, destination recreation, or post-return persistence, the
+XCUITest launches the shipped app (`XCUIApplication().launch()`), performs real gestures through stable
+identifiers, crosses the declared return boundary (navigation-bar back, dismiss, or a second gesture),
+then queries a visible element and asserts it (`check-journey-test-contract.sh`). Direct ViewModel calls,
+internal state mutation, manually invoked closures, and view-only tests are supplemental. Register shipped
+journeys in the common `docs/product/journey-registry.yaml` and run
+`bash harness/scripts/check-journey-registry.sh --run-all` when the workflow requires it.
 
-- Mount the production navigation hierarchy.
-- Perform real UI gestures through stable `accessibilityIdentifier` tags.
-- Cross the declared return boundary.
-- Assert the visible result after returning.
+## IME Window Boundary
 
-Direct ViewModel calls, internal state mutation, manually invoked closures, and view-only tests
-are supplemental. Register shipped required journeys in `docs/product/journey-registry.yaml` and
-run `bash harness/scripts/check-journey-registry.sh --run-all` during verification.
+Keyboard geometry is proven in the shipped app: the XCUITest taps the real input, waits for
+`app.keyboards` to exist, measures the controls' `frame` against the keyboard's top edge, dismisses the
+keyboard (Return key, swipe, or tap outside), waits for it to disappear, and asserts restored geometry.
+Record the open/dismiss methods, the scoped `xcodebuild test -only-testing:` command, and the run result
+(`.xcresult` or a JUnit report converted from it) in the test plan's `IME Production Boundary` table. A
+skipped test (`XCTSkip`, `.disabled`) never counts.
 
-## Visual Evidence Capture
+## UI Conformance Evidence
 
-When `requires_visual_verification` is true, dedicated UI tests must render every contract state and
-capture visual evidence during active rendering using `XCUIScreen.main.screenshot()`. Save screenshots
-to the feature's `visual_evidence/` directory.
+UI appearance is approved by a conformance review, never by a screenshot golden. For every
+`UI_contract.md` state the iOS `ui-verification` skill produces:
 
-Post-test external screencaps are prohibited because the test window has already been destroyed.
-Every visual Test ID requires a non-empty screenshot and a reference-anchor row tied to an
-accessibility identifier, runtime test method, measured relationship, and tolerance.
+- **Review capture**: an XCUITest `…ReviewCaptureTests.swift#<state>` that launches the shipped app on a
+  simulator whose logical size equals the Viewport, drives the real UI to the state, takes
+  `XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment`. Export it from the `.xcresult`
+  into `evidence/ui/<state-id>.png`. Never resize a capture or an export to make them match.
+- **Structural check**: a test asserting required `accessibilityIdentifier`s are present, ordered,
+  visible, unclipped, and within the contract tolerance (default 4pt position/spacing, 5% size).
+- **Approval**: the user's decision per state in `ui_verification.json`, beside the side-by-side image
+  from `ui-comparison.py`.
+
+Snapshot-testing reference images, recording modes, and pixel-similarity scores are not acceptance
+evidence. Post-test external screencaps (`xcrun simctl io booted screenshot`) may support a review but
+are not the review capture of record.
 
 ## Rendered Rich-Text Evidence
 
-Claims that bold, italic, underline, strikethrough, code, monospace, or another inline style is
-visibly rendered require concrete rendered pixels or measured attributes. Assert an explicit checked
-pixel difference or attribute outcome.
-
-Model marks, raw string contents, toolbar selection state, and a non-empty full-screen PNG are
-supplemental and do not prove rendered appearance.
-
-## Visual Comparison Contract
-
-- Structural conformance is binding through reference-anchor bounds assertions.
-- Approved mockup comparison is also binding at similarity >= 0.95 with zero high-severity violations (`compare-visual-evidence.sh`); both conditions are required.
-- `visual_evidence/visual-target.json` is the canonical feature-owned target manifest. It defines appearance, concrete device, logical size, locale, and named deterministic content states. Mockup generation and simulator preflight must both read this manifest (`visual-target-prompt.sh` and `prepare-visual-runtime.sh --target`).
-- `reference-map.json` must map every contract screenshot exactly once to one stable `state_id` from that manifest; filename/token inference, duplicated target metadata, source-baseline references, and `null` anchor-only entries are prohibited. The runtime preflight and anchor report must resolve the same target values.
-- Time, user content, identifiers, and keyboard variation must each be explicitly fixed, cropped, absent, or narrowly masked with an approval rationale.
-- Missing, ambiguous, or mismatched references fail; they are never silently skipped.
-- Preserve actual captures, comparison reports, and diff overlays under `visual_evidence/`.
+Claims that bold, italic, underline, strikethrough, code, monospace, or another inline style is visibly
+rendered require a test asserting the rendered `AttributedString` runs (`inlinePresentationIntent`, font
+traits, underline/strikethrough attributes) plus the state's review capture
+(`check-rendered-output-contract.sh`). Model marks, raw string contents, toolbar state, and a non-empty
+PNG alone are supplemental.

@@ -69,7 +69,7 @@ bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type
 ## Feature and Bug Policy
 
 - Feature and enhancement workflows implement approved behavior before the Testing stage. The Testing stage then creates or completes the planned tests and verifies them GREEN.
-- Bug fixing is the only TDD workflow: `bug-reproduction` must produce a relevant RED test before the approved fix is implemented, and the later Testing stage must prove it GREEN.
+- Bug fixing is the only TDD lane: the common `bug-fixing` skill's Bug Reproduction stage must produce a relevant RED test before the approved fix is implemented, and its later Testing stage must prove it GREEN.
 - Every new feature includes ViewModel/state tests, use-case tests when business logic changes, mapper tests when mapping is non-trivial, and at least one shared-scenario integration test per affected API endpoint.
 - Every bug fix includes at least one regression test that proves the reported behavior.
 

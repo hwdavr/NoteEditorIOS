@@ -5,7 +5,7 @@ description: Migrate Android behavior, logic, and UI interactions to iOS with ve
 # Workflow: Android → iOS Migration
 
 ## When to use
-- Porting an Android feature's behavior from `android/NoteEditorAndroid/` to the iOS app: ViewModels, use
+- Porting an Android feature's behavior from `android/` to the iOS app: ViewModels, use
   cases, repository behavior, screen interactions, loading/empty/error states, navigation, visible controls.
 - Preserving the iOS architecture (`View → ViewModel → Domain ← Data`) and the shared design system.
 - For any affected SwiftUI screen, also invoke `android-to-ios-ui-migration` and verify interactions/states.

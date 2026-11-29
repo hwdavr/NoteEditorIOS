@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Locate the common (platform-neutral) harness that owns workflows, common rules/skills,
-# templates, and common scripts. This app is a submodule of mobile-harness-engineering, so the
-# common harness is normally two directories above the app root.
+# templates, and common scripts. This app lives inside mobile-harness-engineering, so the
+# common harness is normally one directory above the app root.
 #
 # Source this file; it exports:
 #   HARNESS_COMMON_ROOT     root of the common harness (override by exporting it first)
@@ -22,11 +22,11 @@ if [ -n "${HARNESS_COMMON_ROOT:-}" ]; then
     echo "FAIL: HARNESS_COMMON_ROOT=$HARNESS_COMMON_ROOT is not a common harness checkout" >&2
     return 1 2>/dev/null || exit 1
   }
-elif _harness_is_common_root "$_harness_app_root/../.."; then
-  HARNESS_COMMON_ROOT="$(cd "$_harness_app_root/../.." && pwd)"
+elif _harness_is_common_root "$_harness_app_root/.."; then
+  HARNESS_COMMON_ROOT="$(cd "$_harness_app_root/.." && pwd)"
 else
   echo "FAIL: common harness not found above $_harness_app_root; check out mobile-harness-engineering" >&2
-  echo "      with this app as a submodule, or export HARNESS_COMMON_ROOT=<path to it>" >&2
+  echo "      with this app inside it, or export HARNESS_COMMON_ROOT=<path to it>" >&2
   return 1 2>/dev/null || exit 1
 fi
 

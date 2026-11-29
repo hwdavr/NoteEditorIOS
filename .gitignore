@@ -1,0 +1,63 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode user-specific state
+**/xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+*.moved-aside
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+
+# Xcode and test outputs
+/build/
+DerivedData/
+*.xcresult
+*.xcarchive
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.app
+
+# Swift Package Manager generated state
+/.build/
+/.swiftpm/configuration/
+/.swiftpm/xcode/
+
+# Dependency manager outputs
+/Pods/
+/Carthage/Build/
+
+# Local tooling and generated scratch state
+/.freebuff/
+/.trae-html-share-packages/
+/docs/current/
+node_modules/
+**/node_modules/
+
+# Local environment and signing secrets
+.env
+.env.*
+!.env.example
+/Secrets/
+/Config/Local.xcconfig
+Config/Secrets.xcconfig
+*.local.xcconfig
+*.p12
+*.mobileprovision
+*.pem
+*.key
+
+# Editor and temporary files
+*.swp
+*.swo
+*~
+
+# Keep repository infrastructure trackable:
+# .harness, .agents, harness, .gitmodules, AGENTS.md, and docs/

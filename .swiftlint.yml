@@ -1,0 +1,5 @@
+excluded:
+  - Build
+  - .build
+  - .harness/harness/ast-checker/.build
+  - DerivedData

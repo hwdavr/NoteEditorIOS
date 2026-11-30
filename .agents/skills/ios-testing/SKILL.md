@@ -95,7 +95,7 @@ gestures, return boundary, and visible post-return assertion.
 New or updated test files.
 New or updated shared JSON scenarios in `sharedContracts/test-scenarios/`.
 
-Update `summary.md` (single lane) or `summary_{feature_id}.md` (sliced lane): mark the Testing stage complete with test count and coverage.
+Single lane: the `single-lane-generator testing` gate records the Testing stage when it passes. Sliced lane: record `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Test --slice <feature_id> --platform ios -- <the traceability check>`. Write the test count and coverage in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
 
 ---
 

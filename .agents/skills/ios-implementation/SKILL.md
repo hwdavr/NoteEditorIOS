@@ -64,7 +64,7 @@ Analytics and observability are conditional: never add events or logs only to tu
 
 ## Output
 
-Update `summary.md` (single lane) or `summary_{feature_id}.md` (sliced lane): mark the Implementation (Data + Domain + UI) stage complete.
+Record the stage from the common harness root once the build passes: `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Implementation --platform ios -- xcodebuild … build` (sliced lane: `--stage Implement --slice <feature_id>`). It is recorded only on exit 0. List the changed files in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
 
 ---
 

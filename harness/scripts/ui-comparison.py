@@ -43,17 +43,17 @@ def font(size):
     return ImageFont.load_default()
 
 
-def compose(feature_dir):
+def compose(feature_dir, evidence_root="evidence/ui"):
     contract = feature_dir / "UI_contract.md"
     rows = CONTRACT.table(contract, "Screen States", CONTRACT.STATE_COLUMNS)
-    out_dir = feature_dir / "evidence/ui/compare"
+    out_dir = feature_dir / evidence_root / "compare"
     out_dir.mkdir(parents=True, exist_ok=True)
     index = ["# UI comparison index", "", "Design (left) and actual render (right) for each state.", "",
              "| Stage | State | Design | Render | Comparison |", "|---|---|---|---|---|"]
     for row in rows:
         state = row["State ID"]
         design_path = feature_dir / row["Design image"]
-        render_path = feature_dir / "evidence/ui" / f"{state}.png"
+        render_path = feature_dir / evidence_root / f"{state}.png"
         for label, path in (("design image", design_path), ("review capture", render_path)):
             if not path.is_file():
                 raise ValueError(f"missing {label} for {state}: {path}")
@@ -88,12 +88,12 @@ def compose(feature_dir):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__.split("\n\n")[0], file=sys.stderr)
         sys.exit(2)
     try:
-        count = compose(Path(sys.argv[1]))
+        count = compose(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) == 3 else "evidence/ui")
     except ValueError as error:
         print(f"FAIL: {error}", file=sys.stderr)
         sys.exit(1)
-    print(f"PASS: composed {count} side-by-side comparison(s) in {sys.argv[1]}/evidence/ui/compare/")
+    print(f"PASS: composed {count} side-by-side comparison(s) in {sys.argv[1]}/{sys.argv[2] if len(sys.argv) == 3 else 'evidence/ui'}/compare/")

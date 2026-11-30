@@ -294,9 +294,13 @@ def journey_commands(entries):
 
 
 def journey_methods_executed(project_root, start_ns, output, expected_methods):
-    """Registered methods xcodebuild did not report as executed test cases."""
+    """Registered methods xcodebuild did not report as passed test cases.
+
+    Xcode reports Objective-C style (`Test Case '-[Target.Class method]' passed`) and Swift style
+    (`Test case 'Class.method()' passed`); both name the method, optionally with `()` and a closing `]`.
+    """
     return [method for method in expected_methods
-            if not re.search(rf"Test case '.*\.{re.escape(method)}\(\)' ", output)]
+            if not re.search(rf"Test [Cc]ase '[^']*\b{re.escape(method)}(?:\(\))?\]?' passed", output)]
 
 
 def journey_runner_label(cmd):

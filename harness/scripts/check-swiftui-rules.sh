@@ -38,4 +38,4 @@ exec "$PROJECT_ROOT/harness/scripts/run-ast-checker.sh" swiftui \
     --project-root "$PROJECT_ROOT" \
     --source-root "$SOURCE_ROOT" \
     --registry "$REGISTRY" \
-    "${checker_arguments[@]}"
+    ${checker_arguments[@]+"${checker_arguments[@]}"}

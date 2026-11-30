@@ -94,7 +94,7 @@ approval checklist.
 Run UI verification when the slice says `affects_ui`, or when the diff changes a SwiftUI View despite
 that flag. Record a planning defect for the mismatch and continue verification. When visual
 verification is required, run every declared visual command and validator; require the approved
-conformance review per state (simulator review capture at the Viewport, passing structural check,
+conformance review per state (Swiftshot review capture at the Viewport, passing structural check,
 registered components, user approval) and attributed-string run assertions for rich-text appearance
 claims. No screenshot golden or pixel-similarity score is evidence.
 

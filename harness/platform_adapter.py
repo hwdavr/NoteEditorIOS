@@ -355,15 +355,22 @@ def _xcodebuild_selects(command, target):
 
 
 class UI_CONTRACT:
-    DESCRIPTION = "the Pen frame's pt size and density on the iOS Simulator, structural check on the accessibility tree"
+    DESCRIPTION = ("the design frame's pt size and density, rendered by Swiftshot from a named #Preview "
+                   "(XCUITest simulator capture for keyboard-open states), structural check on the accessibility tree")
     REGISTRY_HEADING = "iOS Component Registry"
     REGISTRY_COLUMNS = ["Component", "Pen component", "SwiftUI view", "Required accessibilityIdentifier", "Wraps SwiftUI"]
     REGISTRY_VIEW_COLUMN = "SwiftUI view"
     VIEW_SUFFIX = ".swift"
-    # XCUITest (on-device UI) and unit-test targets; review captures are simulator screenshots taken by UI tests.
+    # XCUITest (on-device UI) and unit-test targets.
     INSTRUMENTED_TARGET = re.compile(rf"{UI_TEST_TARGET}/[A-Za-z0-9_./]+Tests?\.swift#[A-Za-z_][A-Za-z0-9_]*$")
     UNIT_TARGET = re.compile(rf"{UNIT_TEST_TARGET}/[A-Za-z0-9_./]+Tests?\.swift#[A-Za-z_][A-Za-z0-9_]*$")
+    # Review captures: a named #Preview in the app target, rendered by `swiftshot run` (no simulator boot).
+    # Keyboard-open states keep an XCUITest simulator capture, because Swiftshot does not draw the keyboard.
+    PREVIEW_TARGET = re.compile(
+        rf"{APP_TARGET}/(?:[A-Za-z0-9_]+/)*ReviewPreviews/[A-Za-z0-9_]+ReviewPreviews\.swift#[A-Za-z0-9][A-Za-z0-9_-]*$")
     REVIEW_TARGET = re.compile(rf"{UI_TEST_TARGET}/[A-Za-z0-9_./]*?[A-Za-z0-9_]+ReviewCaptureTests?\.swift#[A-Za-z_][A-Za-z0-9_]*$")
+    _SWIFTSHOT_GOLDEN = re.compile(r"(?:^|[\s;&|(`])swiftshot\s+(?:verify|record|accept)\b")
+    _SWIFTSHOT_RUN = re.compile(r"(?:^|[\s;&|(`])swiftshot\s+run\b")
     IME_TARGET_MESSAGE = f"IME {{column}} requires an XCUITest {UI_TEST_TARGET}/…Tests.swift#method target"
     IME_ENTRY_MESSAGE = "IME Production activity must name the shipped app scene or root view"
     IME_MISSING_RESULT = "missing IME result: {ref}; runtime is Blocked"
@@ -411,9 +418,24 @@ class UI_CONTRACT:
 
     @staticmethod
     def review_target_error(stage, review, command):
-        if not UI_CONTRACT.REVIEW_TARGET.fullmatch(review):
-            return f"UI state {stage} review capture must be {UI_TEST_TARGET}/…/<Feature>ReviewCaptureTests.swift#<method>"
+        if UI_CONTRACT._SWIFTSHOT_GOLDEN.search(command.replace("`", " ")):
+            return (f"UI state {stage} command must not run swiftshot verify/record/accept; "
+                    "screenshot goldens are not acceptance evidence")
+        if not (UI_CONTRACT.PREVIEW_TARGET.fullmatch(review) or UI_CONTRACT.REVIEW_TARGET.fullmatch(review)):
+            return (f"UI state {stage} review capture must be {APP_TARGET}/…/ReviewPreviews/<Feature>ReviewPreviews.swift#<preview> "
+                    f"(or, for a keyboard-open state, {UI_TEST_TARGET}/…/<Feature>ReviewCaptureTests.swift#<method>)")
         return None
+
+    @staticmethod
+    def _swiftshot_selects(command, preview):
+        """True when the command runs `swiftshot run` with --devices and a --previews list naming the preview."""
+        if not UI_CONTRACT._SWIFTSHOT_RUN.search(command) or not re.search(r"--devices[\s=]+\S", command):
+            return False
+        for match in re.finditer(r"--previews[\s=]+(?:\"([^\"]*)\"|'([^']*)'|(\S+))", command):
+            names = next(group for group in match.groups() if group is not None)
+            if preview in (name.strip() for name in names.split(",")):
+                return True
+        return False
 
     @staticmethod
     def structural_target_error(stage, structural):
@@ -423,6 +445,12 @@ class UI_CONTRACT:
 
     @staticmethod
     def target_command_error(stage, target, command):
+        if UI_CONTRACT.PREVIEW_TARGET.fullmatch(target):
+            preview = target.partition("#")[2]
+            if not UI_CONTRACT._swiftshot_selects(command.replace("`", " "), preview):
+                return (f"UI state {stage} command must run swiftshot run --devices <device> "
+                        f"--previews \"{preview}\" for {target}")
+            return None
         if not _xcodebuild_selects(command.replace("`", ""), target):
             return f"UI state {stage} command must run xcodebuild test -only-testing for {target}"
         return None
@@ -434,16 +462,72 @@ class UI_CONTRACT:
     _LAUNCH = re.compile(r"\bXCUIApplication\s*\(|\.launch\s*\(\s*\)")
     _SCREENSHOT = re.compile(r"XCUIScreen\.main\.screenshot\s*\(|\bapp\.screenshot\s*\(|\.screenshot\s*\(\s*\)")
     _ATTACHMENT = re.compile(r"\bXCTAttachment\s*\(|\.add\s*\(\s*attachment|\bpngRepresentation\b")
+    _KEYBOARD_WAIT = re.compile(r"\.keyboards\b[^\n]*\.(?:waitForExistence|exists)\b|\.keyboards\.firstMatch\b")
+    _FIXED_LAYOUT = re.compile(r"\.(?:fixedLayout|sizeThatFitsLayout)\b|\.previewLayout\s*\(")
+    _VIEW_DECL = re.compile(r"\bstruct\s+([A-Z][A-Za-z0-9_]*)\s*:\s*(?:[A-Za-z0-9_.]+\s*,\s*)*View\b")
+    _VIEW_CALL = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\s*\(")
+    _SCREEN_NAME = re.compile(r"(?:Screen|ScreenContent)$|^ContentView$")
+
+    @staticmethod
+    def _preview_parts(source, name):
+        """(arguments, body) of `#Preview("<name>", …) { … }`, or None when the preview is not declared."""
+        match = re.search(rf"#Preview\s*\(\s*\"{re.escape(name)}\"(.*?)\)\s*\{{", source, re.S)
+        if match is None:
+            return None
+        depth, start = 1, match.end()
+        for index in range(start, len(source)):
+            depth += {"{": 1, "}": -1}.get(source[index], 0)
+            if depth == 0:
+                return match.group(1), source[start:index]
+        return match.group(1), source[start:]
+
+    @staticmethod
+    def _app_screen_views(project_root):
+        """SwiftUI screen views declared in the app sources outside the review previews."""
+        names = set()
+        for path in (Path(project_root) / MAIN_SOURCE_DIR).rglob("*.swift"):
+            if "ReviewPreviews" in path.parts:
+                continue
+            names.update(name for name in UI_CONTRACT._VIEW_DECL.findall(path.read_text(encoding="utf-8"))
+                         if UI_CONTRACT._SCREEN_NAME.search(name))
+        return names
+
+    @staticmethod
+    def _preview_capture_error(project_root, review_target, state_id):
+        """A Swiftshot capture of a screen-frame renders the shipped screen at the device's full size: the
+        preview must call a production *Screen / *ScreenContent / ContentView and must not shrink the
+        canvas with a fixed or size-that-fits layout, which drops the status bar and safe areas."""
+        path, _, name = review_target.partition("#")
+        parts = UI_CONTRACT._preview_parts((Path(project_root) / path).read_text(encoding="utf-8"), name)
+        if parts is None:
+            return None
+        arguments, body = parts
+        if UI_CONTRACT._FIXED_LAYOUT.search(arguments) or UI_CONTRACT._FIXED_LAYOUT.search(body):
+            return (f"UI state {state_id} is a screen-frame, but its preview {name} uses a fixed or size-that-fits "
+                    "layout; render it at the device size so the status bar and safe areas are drawn")
+        screens = UI_CONTRACT._app_screen_views(project_root)
+        if not any(call in screens for call in UI_CONTRACT._VIEW_CALL.findall(body)):
+            return (f"UI state {state_id} is a screen-frame, but its preview {name} renders no production screen "
+                    f"(a *Screen, *ScreenContent, or ContentView declared in {MAIN_SOURCE_DIR}/); "
+                    "a padded component is not a screen")
+        return None
 
     @staticmethod
     def screen_frame_capture_error(project_root, review_target, state_id, state_controls):
-        """A screen-frame design is a whole screen: its capture must be a real simulator screenshot of the
-        shipped app. The simulator draws the real status bar, safe areas, and sheet/dialog dimming, so no
-        simulated chrome is needed (unlike the Android Robolectric capture)."""
+        """A screen-frame design is a whole screen. A Swiftshot preview capture must render a production
+        screen at the device size (Swiftshot draws the real status bar and safe areas). An XCUITest capture
+        is only for keyboard-open states: it must launch the shipped app, wait for the keyboard, and keep a
+        full-screen simulator screenshot as an attachment."""
+        if UI_CONTRACT.PREVIEW_TARGET.fullmatch(review_target):
+            return UI_CONTRACT._preview_capture_error(project_root, review_target, state_id)
         path, _, method = review_target.partition("#")
         source = (Path(project_root) / path).read_text(encoding="utf-8")
         if not re.search(rf"func\s+{re.escape(method)}\s*\(", source):
             return None
+        if not UI_CONTRACT._KEYBOARD_WAIT.search(source):
+            return (f"UI state {state_id} review capture {method} is an XCUITest capture but never waits for the "
+                    "keyboard (app.keyboards); only keyboard-open states use XCUITest, every other state is a "
+                    "Swiftshot #Preview capture")
         if not UI_CONTRACT._LAUNCH.search(source):
             return (f"UI state {state_id} is a screen-frame, but its review capture {method} does not launch the shipped app "
                     "(XCUIApplication().launch()); a hosted component is not a screen")

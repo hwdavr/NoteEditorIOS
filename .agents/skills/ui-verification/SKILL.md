@@ -1,6 +1,6 @@
 ---
 name: ui-verification
-description: iOS mechanics for the UI conformance review — simulator review captures at the Pen frame size, accessibility structural checks, side-by-side comparison, user approval. No screenshot goldens.
+description: iOS mechanics for the UI conformance review — Swiftshot review captures of named #Previews at the design frame size, accessibility structural checks, side-by-side comparison, user approval. No screenshot goldens.
 ---
 
 # Skill — UI Verification (iOS mechanics)
@@ -14,10 +14,12 @@ gives the iOS mechanics for each step. Run every command from this app's root.
 A design-tool export and a native render never match pixel for pixel, so appearance is approved by
 people and structure is checked by tests:
 
-1. **Review capture** — the shipped app, launched by an XCUITest on a simulator whose logical size
-   equals the state's Viewport (the Pen frame size in pt), with the state's deterministic fixture,
-   appearance, locale, and Dynamic Type size. The simulator draws the real status bar, safe areas,
-   keyboard, and sheet/dialog dimming, so no simulated chrome is added.
+1. **Review capture** — a named `#Preview` of the production screen, rendered by
+   [Swiftshot](https://github.com/LukasAnda/swiftshot) at the state's Viewport (the design frame's size
+   in pt) with the state's deterministic fixture, appearance, locale, and Dynamic Type size. Swiftshot
+   runs the app binary against the iOS Simulator runtime without booting a simulator and draws the real
+   status bar and safe areas, so no simulated chrome is added. **Keyboard-open states** (`system-ime` in
+   Required regions) keep an XCUITest simulator capture, because Swiftshot does not draw the keyboard.
 2. **Structural check** — a test asserts the required `accessibilityIdentifier`s are present, ordered,
    hittable/visible, unclipped, with frames within the contract tolerance (default 4pt position/spacing,
    5% size). Expected values come from the state's `*.layout.json`, not from measuring the PNG.
@@ -26,6 +28,10 @@ people and structure is checked by tests:
 
 Never record, commit, or compare a screenshot golden: no snapshot-testing reference images, no
 recording mode, and no pixel-similarity score is acceptance evidence.
+
+The design image is whatever the state's `Design image` in `UI_contract.md` names. Which design tool
+exported it is decided by `UX/design-tool.json` through the `ui-design-tool` skill; this skill never
+opens a design file.
 
 ## Load
 
@@ -45,28 +51,66 @@ swiftlint
 bash harness/scripts/check-swiftui-rules.sh
 ```
 
-All must exit 0. A missing simulator runtime for a required check is Blocked, never PASS.
+All must exit 0. Confirm Swiftshot and the device for each Viewport:
+
+```bash
+swiftshot --version          # 1.0 or later (brew install lukasanda/tap/swiftshot; Apple silicon)
+swiftshot devices            # installed iOS runtimes and each device's pt size
+```
+
+A missing Swiftshot, iOS Simulator runtime, or device whose pt size equals a Viewport is Blocked,
+never PASS. Never run `swiftshot list`: it creates and boots a simulator.
 
 ### 2. Render review captures
 
-Each state's review capture is a method in `NotesTakingAppiOSUITests/<Feature>ReviewCaptureTests.swift`.
-It launches the shipped app with `XCUIApplication().launch()` (launch arguments may select deterministic
-fixture data, never an isolated screen host), drives the real UI to the state, takes
-`XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment` with `lifetime = .keepAlways`.
-Pick the simulator whose logical size matches the Viewport (e.g. iPhone 16 = 393x852 pt). Run the
-capture and export its attachment into the workspace:
+**Swiftshot capture (every state except keyboard-open).** Each state's review capture is a named preview
+in `NotesTakingAppiOS/ReviewPreviews/<Feature>ReviewPreviews.swift`, named after the state ID:
+
+```swift
+#if DEBUG
+#Preview("invite-expiry-selected") {
+    ShareInviteScreen(model: .reviewFixture(.expirySelected))
+}
+#endif
+```
+
+- The file and every review fixture it uses are wrapped in `#if DEBUG` (this is the approved use, not a
+  workaround), and the file is added to the app target.
+- A `screen-frame` preview calls the production `*Screen`, `*ScreenContent`, or `ContentView` with the
+  state's fixture, never a component padded to the viewport. It uses no `.fixedLayout`,
+  `.sizeThatFitsLayout`, or `.previewLayout`: those drop the status bar and safe areas.
+- Appearance, locale, and Dynamic Type come from Swiftshot flags, not preview modifiers.
+
+Render it on the device whose pt size equals the Viewport (e.g. iPhone 16e = 390x844 pt):
+
+```bash
+swiftshot run --project NotesTakingAppiOS.xcodeproj --scheme NotesTakingAppiOS \
+  --devices "<device>" --previews "<state-id>" \
+  [--appearances dark] [--languages <locale>] [--text-sizes <size>] --output Build/ui-review
+```
+
+The PNG is `Build/ui-review/<locale>/<device>-<state-id>.png`. Never run `swiftshot verify`, `record`,
+or `accept`, and never commit a `screenshots-baseline/`: those are screenshot goldens.
+
+**XCUITest capture (keyboard-open states only).** A method in
+`NotesTakingAppiOSUITests/<Feature>ReviewCaptureTests.swift` launches the shipped app with
+`XCUIApplication().launch()` (launch arguments may select deterministic fixture data), focuses the input,
+waits for `app.keyboards`, takes `XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment` with
+`lifetime = .keepAlways`. Run it on the simulator whose pt size equals the Viewport and export it:
 
 ```bash
 xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS \
-  -destination 'platform=iOS Simulator,name=iPhone 16' -resultBundlePath Build/ui-review.xcresult \
+  -destination 'platform=iOS Simulator,name=<device>' -resultBundlePath Build/ui-review.xcresult \
   -only-testing:NotesTakingAppiOSUITests/<Feature>ReviewCaptureTests
 xcrun xcresulttool export attachments --path Build/ui-review.xcresult --output-path Build/ui-review-attachments
 ```
 
 Copy each state's PNG to `$FEATURE_DIR/evidence/ui/<state-id>.png`. Never resize a capture or a design
 export to make them match — a size mismatch is a contract error to fix. `check-ui-contract.py` rejects a
-screen-frame capture that does not launch the shipped app, take a full-screen screenshot, and keep it as
-an attachment.
+review capture that is not one of these two forms, a command that does not run `swiftshot run` with the
+state's `--previews` and a `--devices`, any `swiftshot verify`/`record`/`accept`, a screen-frame preview
+that renders no production screen or shrinks the canvas, and an XCUITest capture that never waits for
+the keyboard.
 
 ### 3. Structural checks
 
@@ -99,7 +143,9 @@ bash harness/scripts/check-rendered-output-contract.sh --platform ios \
 ## Output
 
 Fill `$FEATURE_DIR/ui_verification.json` from the common `harness/templates/ui-verification-template.json`
-(set `review_capture_test` to the XCUITest `…ReviewCaptureTests.swift#method`) and validate:
+(set `capture.renderer` to `swiftshot` with its `device`, or `xcuitest` for a keyboard-open-only run;
+set `review_capture_test` to the planned `…ReviewPreviews.swift#<state-id>` or keyboard-open
+`…ReviewCaptureTests.swift#method`) and validate:
 
 ```bash
 # from the common harness root
@@ -110,7 +156,8 @@ bash harness/scripts/check-visual-evidence-contract.sh --platform ios "$FEATURE_
 ## Done When
 
 - Build, SwiftLint, and SwiftUI rules exit 0.
-- Every state has a simulator capture at its Viewport, a passing structural check, and its registered
+- Every state has a Swiftshot capture at its Viewport (an XCUITest simulator capture for a keyboard-open
+  state), a passing structural check, and its registered
   components called from the planned UI files.
 - The user approved every state; no Critical or unaccepted Major difference remains.
 - `ui_verification.json` passes both validators with no placeholders.

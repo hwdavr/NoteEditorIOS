@@ -108,8 +108,9 @@ bash ios/harness/scripts/tests/visual-comparison-contract-test.sh
 bash harness/scripts/tests/platform/ios/keyboard-mockup-contract-test.sh
 python3 ios/harness/scripts/tests/ui-comparison-contract-test.py   # needs Pillow
 ```
-**Must pass.** Every `UI_contract.md` state needs a simulator review capture at its Viewport (an XCUITest
-that launches the shipped app and keeps a full-screen screenshot attachment), a passing structural check,
+**Must pass.** Every `UI_contract.md` state needs a review capture at its Viewport (a Swiftshot render of
+its named `#Preview` of the production screen; a keyboard-open state uses an XCUITest that launches the
+shipped app, waits for the keyboard, and keeps a full-screen screenshot attachment), a passing structural check,
 its components from the iOS Component Registry, and the user's approval. No screenshot golden or
 pixel-similarity score is evidence.
 

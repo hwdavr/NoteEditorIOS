@@ -55,17 +55,21 @@ skipped test (`XCTSkip`, `.disabled`) never counts.
 UI appearance is approved by a conformance review, never by a screenshot golden. For every
 `UI_contract.md` state the iOS `ui-verification` skill produces:
 
-- **Review capture**: an XCUITest `…ReviewCaptureTests.swift#<state>` that launches the shipped app on a
-  simulator whose logical size equals the Viewport, drives the real UI to the state, takes
-  `XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment`. Export it from the `.xcresult`
-  into `evidence/ui/<state-id>.png`. Never resize a capture or an export to make them match.
+- **Review capture**: a named `#Preview` in `…/ReviewPreviews/<Feature>ReviewPreviews.swift#<state-id>`
+  that renders the production screen with the state's fixture, rendered by `swiftshot run --devices
+  <device> --previews "<state-id>"` on the device whose pt size equals the Viewport, copied to
+  `evidence/ui/<state-id>.png`. A keyboard-open state instead uses an XCUITest
+  `…ReviewCaptureTests.swift#<state>` that launches the shipped app on that simulator, waits for
+  `app.keyboards`, takes `XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment`, exported from
+  the `.xcresult`. Never resize a capture or an export to make them match. A missing Swiftshot, runtime,
+  or device is Blocked.
 - **Structural check**: a test asserting required `accessibilityIdentifier`s are present, ordered,
   visible, unclipped, and within the contract tolerance (default 4pt position/spacing, 5% size).
 - **Approval**: the user's decision per state in `ui_verification.json`, beside the side-by-side image
   from `ui-comparison.py`.
 
-Snapshot-testing reference images, recording modes, and pixel-similarity scores are not acceptance
-evidence. Post-test external screencaps (`xcrun simctl io booted screenshot`) may support a review but
+Snapshot-testing reference images, recording modes (including `swiftshot verify`/`record`/`accept`),
+and pixel-similarity scores are not acceptance evidence. Post-test external screencaps (`xcrun simctl io booted screenshot`) may support a review but
 are not the review capture of record.
 
 ## Rendered Rich-Text Evidence

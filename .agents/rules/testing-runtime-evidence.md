@@ -39,7 +39,7 @@ identifiers, crosses the declared return boundary (navigation-bar back, dismiss,
 then queries a visible element and asserts it (`check-journey-test-contract.sh`). Direct ViewModel calls,
 internal state mutation, manually invoked closures, and view-only tests are supplemental. Register shipped
 journeys in the common `docs/product/journey-registry.yaml` and run
-`bash harness/scripts/check-journey-registry.sh --run-all` when the workflow requires it.
+`bash harness/scripts/check-journey-registry.sh --platform ios --run-all` when the workflow requires it.
 
 ## IME Window Boundary
 

@@ -3,8 +3,9 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 PROJECT_ROOT="${IOS_HARNESS_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
-if [[ ! -d "$PROJECT_ROOT/NotesTakingAppiOS" && -d "$PROJECT_ROOT/../NotesTakingAppiOS" ]]; then
+if [[ ! -d "$PROJECT_ROOT/${IOS_APP_TARGET}" && -d "$PROJECT_ROOT/../${IOS_APP_TARGET}" ]]; then
     PROJECT_ROOT="$(cd "$PROJECT_ROOT/.." && pwd)"
 fi
 
@@ -30,7 +31,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-SOURCE_ROOT="${explicit_source_root:-${SWIFTUI_SOURCE_ROOT:-$PROJECT_ROOT/NotesTakingAppiOS}}"
+SOURCE_ROOT="${explicit_source_root:-${SWIFTUI_SOURCE_ROOT:-$PROJECT_ROOT/${IOS_APP_TARGET}}}"
 REGISTRY="${DOCUMENTED_DYNAMIC_ACCESSIBILITY_IDS_REGISTRY:-$PROJECT_ROOT/docs/harness/documented-dynamic-accessibility-identifiers.json}"
 
 exec "$PROJECT_ROOT/harness/scripts/run-ast-checker.sh" swiftui \

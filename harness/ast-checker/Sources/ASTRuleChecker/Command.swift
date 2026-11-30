@@ -48,8 +48,9 @@ public enum CheckerCommand {
         guard let mode = RuleMode(rawValue: rawMode) else { throw CheckerCommandError.unknownMode(rawMode) }
 
         let options = try parseOptions(Array(arguments.dropFirst()))
-        let sourceRoot = options.sourceRoot ?? URL(fileURLWithPath: options.projectRoot)
-            .appendingPathComponent("NotesTakingAppiOS").path
+        // The app target directory is named in harness/platform_adapter.py; the check-*-rules.sh
+        // wrappers pass it, so the checker never guesses it.
+        guard let sourceRoot = options.sourceRoot else { throw CheckerCommandError.missingValue("--source-root") }
         return CheckerConfiguration(
             mode: mode,
             projectRoot: options.projectRoot,

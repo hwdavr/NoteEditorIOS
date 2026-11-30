@@ -77,14 +77,14 @@ bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type
 Record the exact command, exit code, test count, and coverage percentage in the stage evidence. Keep verbose tool output in a referenced log or generated report; do not copy it into the summary.
 
 For the harness workflow, after writing tests and before leaving this stage, run the
-acceptance-test traceability checker in evaluation mode:
+acceptance-test traceability checker (a common gate) in evaluation mode from the common harness root:
 ```bash
-bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate "$FEATURE_ID"
+bash harness/scripts/check-acceptance-test-traceability.sh --platform ios "$FEATURE_DIR" --evaluate "$FEATURE_ID"
 ```
 The gate requires every selected acceptance Test ID to name a real test method and
 suite-scoped command. A shared scenario declared by that Test ID must be referenced
 from the named method. For a required production journey, also run
-`bash harness/scripts/check-journey-test-contract.sh` with the planned test file,
+`bash harness/scripts/check-journey-test-contract.sh --platform ios` with the planned test file,
 method, and production entry point; the source checker must find the real navigation,
 gestures, return boundary, and visible post-return assertion.
 

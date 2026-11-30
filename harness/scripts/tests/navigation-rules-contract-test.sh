@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 
 set -u
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-if [[ ! -d "$PROJECT_ROOT/NotesTakingAppiOS" && -d "$PROJECT_ROOT/../NotesTakingAppiOS" ]]; then
+if [[ ! -d "$PROJECT_ROOT/${IOS_APP_TARGET}" && -d "$PROJECT_ROOT/../${IOS_APP_TARGET}" ]]; then
     PROJECT_ROOT="$(cd "$PROJECT_ROOT/.." && pwd)"
 fi
 CHECKER="$PROJECT_ROOT/harness/scripts/check-navigation-rules.sh"

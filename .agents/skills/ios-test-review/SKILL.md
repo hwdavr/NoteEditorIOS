@@ -43,10 +43,11 @@ is blocked, not passing.
 
 For harness evaluation, run the acceptance-test traceability validator in evaluation
 mode before accepting the review. It must prove each acceptance Test ID maps to a real
-Swift test method, a suite-scoped command, its declared scenario, and successful evidence:
+Swift test method, a suite-scoped command, its declared scenario, and successful evidence (common gate, run
+from the common harness root):
 
 ```bash
-bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate
+bash harness/scripts/check-acceptance-test-traceability.sh --platform ios "$FEATURE_DIR" --evaluate
 ```
 
 1. Record the current commit, changed files, selected feature/slice, and the source paths used for review.

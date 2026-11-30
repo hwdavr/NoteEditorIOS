@@ -1,10 +1,13 @@
 # CI Checks — iOS
 
 ## Purpose
-The iOS platform checks that must pass, from this app's root, before an iOS change is ready to merge.
-The common checks (spec/plan consistency, lifecycle, evidence receipts, instruction contracts) are in the
-common `.agents/gates/ci-checks.md` and run from the mobile-harness-engineering root. Gates that need a
-common script or the shared product docs find them through `harness/scripts/harness-common.sh`.
+The iOS platform checks that must pass before an iOS change is ready to merge. Sections 1–4 run from this
+app's root. Sections 5–11 are the common workflow gates and their iOS contract tests: they live in the
+mobile-harness-engineering `harness/scripts/` and run from that root with `--platform ios`; this app's
+facts for them (test targets, `xcodebuild` selectors, the Swift source checker) are in
+`harness/platform_adapter.py`. The other common checks (spec/plan consistency, lifecycle, evidence
+receipts, instruction contracts) are in the common `.agents/gates/ci-checks.md`. App scripts that need the
+shared product docs find them through `harness/scripts/harness-common.sh`.
 
 ---
 
@@ -42,22 +45,22 @@ for diagnosis only.
 
 ### 5. Stage artifacts, dated workspaces, and the Rule Applicability Harness Contract
 ```bash
-bash harness/scripts/tests/stage-artifacts-lanes-contract-test.sh
+bash harness/scripts/tests/platform/ios/stage-artifacts-lanes-contract-test.sh
 bash harness/scripts/tests/rule-applicability-contract-test.sh
-python3 harness/scripts/tests/ux-design-stage-contract-test.py
-bash harness/scripts/tests/bug-reproduction-stage-contract-test.sh
+python3 harness/scripts/tests/platform/ios/ux-design-stage-contract-test.py
+bash harness/scripts/tests/platform/ios/bug-reproduction-stage-contract-test.sh
 bash harness/scripts/tests/single-lane-generator-testing-stage-contract-test.sh
 bash harness/scripts/tests/sliced-lane-generator-artifacts-contract-test.sh
-bash harness/scripts/tests/project-doc-location-contract-test.sh
+bash harness/scripts/tests/platform/ios/project-doc-location-contract-test.sh
 python3 harness/scripts/tests/qa-bug-handoff-contract-test.py
 ```
-**Must pass.** `check-stage-artifacts.sh <workflow> <stage> <.scratch workspace>` validates every common
+**Must pass.** `check-stage-artifacts.sh --platform ios <workflow> <stage> <.scratch workspace>` validates every common
 workflow stage (harness-planning, single/sliced-lane generators, bug-fixing, api-contract-update) for iOS.
 
 ### 6. Acceptance-test traceability
 ```bash
-bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate
-bash harness/scripts/tests/acceptance-test-traceability-contract-test.sh
+bash harness/scripts/check-acceptance-test-traceability.sh --platform ios "$FEATURE_DIR" --evaluate
+bash harness/scripts/tests/platform/ios/acceptance-test-traceability-contract-test.sh
 ```
 **Must pass** before a slice is marked tested or evaluated. Each acceptance Test ID maps to one declared
 XCTest / Swift Testing method under `NotesTakingAppiOSTests/` or `NotesTakingAppiOSUITests/`, an
@@ -67,11 +70,11 @@ passing evidence from the `.xcresult` (or a JUnit report converted from it).
 
 ### 7. Rendered output, production journeys, and IME boundary
 ```bash
-bash harness/scripts/tests/rendered-output-contract-test.sh
-bash harness/scripts/tests/journey-test-contract-test.sh
-bash harness/scripts/tests/journey-planning-contract-test.sh
-bash harness/scripts/tests/ime-state-boundary-contract-test.sh
-bash harness/scripts/check-journey-planning-contract.sh "$FEATURE_DIR"   # sliced-lane planning
+bash harness/scripts/tests/platform/ios/rendered-output-contract-test.sh
+bash harness/scripts/tests/platform/ios/journey-test-contract-test.sh
+bash harness/scripts/tests/platform/ios/journey-planning-contract-test.sh
+bash harness/scripts/tests/platform/ios/ime-state-boundary-contract-test.sh
+bash harness/scripts/check-journey-planning-contract.sh --platform ios "$FEATURE_DIR"   # sliced-lane planning
 ```
 **Must pass.** `swift_contract_checker.py` enforces the Swift source evidence: attributed-string run
 assertions for rich-text claims; journeys that launch the shipped app, gesture, cross a return boundary,
@@ -79,31 +82,31 @@ and assert after returning; IME tests that drive `app.keyboards` and measure fra
 
 ### 8. Evaluation/fix lifecycle and gate stops
 ```bash
-bash harness/scripts/check-evaluation-fix-contract.sh "$FEATURE_DIR" --evaluation
-bash harness/scripts/tests/review-lifecycle-contract-test.sh
+bash harness/scripts/check-evaluation-fix-contract.sh --platform ios "$FEATURE_DIR" --evaluation
+bash harness/scripts/tests/platform/ios/review-lifecycle-contract-test.sh
 bash harness/scripts/tests/gate-failure-stop-contract-test.sh
 ```
 
 ### 9. Platform capability evidence (when a platform boundary is in scope)
 ```bash
-bash harness/scripts/check-platform-evidence.sh "$FEATURE_DIR" --evaluate
-bash harness/scripts/tests/platform-evidence-contract-test.sh
+bash harness/scripts/check-platform-evidence.sh --platform ios "$FEATURE_DIR" --evaluate
+bash harness/scripts/tests/platform/ios/platform-evidence-contract-test.sh
 ```
 **Must pass.** Real boundary tests are XCUITests run with `xcodebuild test -only-testing:NotesTakingAppiOSUITests/<Class>`;
 fake-only tests and pending/skipped environments fail loudly.
 
 ### 10. UI conformance review (when the change has UI scope)
 ```bash
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --planning   # at planning
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --evaluate   # before passing
-bash harness/scripts/check-keyboard-mockup-contract.sh "$FEATURE_DIR"              # editable inputs
-bash harness/scripts/tests/ui-contract-contract-test.sh
-bash harness/scripts/tests/ui-screen-frame-capture-contract-test.sh
-bash harness/scripts/tests/ui-verification-artifact-contract-test.sh
+bash harness/scripts/check-visual-evidence-contract.sh --platform ios "$FEATURE_DIR" --planning   # at planning
+bash harness/scripts/check-visual-evidence-contract.sh --platform ios "$FEATURE_DIR" --evaluate   # before passing
+bash harness/scripts/check-keyboard-mockup-contract.sh --platform ios "$FEATURE_DIR"              # editable inputs
+bash harness/scripts/tests/platform/ios/ui-contract-contract-test.sh
+bash harness/scripts/tests/platform/ios/ui-screen-frame-capture-contract-test.sh
+bash harness/scripts/tests/platform/ios/ui-verification-artifact-contract-test.sh
 bash harness/scripts/tests/visual-evidence-contract-test.sh
-bash harness/scripts/tests/visual-comparison-contract-test.sh
-bash harness/scripts/tests/keyboard-mockup-contract-test.sh
-python3 harness/scripts/tests/ui-comparison-contract-test.py   # needs Pillow
+bash ios/harness/scripts/tests/visual-comparison-contract-test.sh
+bash harness/scripts/tests/platform/ios/keyboard-mockup-contract-test.sh
+python3 ios/harness/scripts/tests/ui-comparison-contract-test.py   # needs Pillow
 ```
 **Must pass.** Every `UI_contract.md` state needs a simulator review capture at its Viewport (an XCUITest
 that launches the shipped app and keeps a full-screen screenshot attachment), a passing structural check,
@@ -112,19 +115,19 @@ pixel-similarity score is evidence.
 
 ### 11. Quick change (quick-change lane only)
 ```bash
-bash harness/scripts/check-quick-change.sh "$CHANGE_DIR"              # scope
-bash harness/scripts/check-quick-change.sh "$CHANGE_DIR" --complete   # close
-bash harness/scripts/tests/quick-change-contract-test.sh
+bash harness/scripts/check-quick-change.sh --platform ios "$CHANGE_DIR"              # scope
+bash harness/scripts/check-quick-change.sh --platform ios "$CHANGE_DIR" --complete   # close
+bash harness/scripts/tests/platform/ios/quick-change-contract-test.sh
 ```
-Run from this app's root (or set `HARNESS_PROJECT_ROOT`): the diff is this app's repo, while the change
-record in `$CHANGE_DIR` lives in the common harness.
+Run from the common harness root (or set `HARNESS_PROJECT_ROOT`): the diff is this app's repo, while the
+change record in `$CHANGE_DIR` lives in the common harness.
 
 ## Conditional Checks
 
 ### UI tests (when UI or navigation changed)
 ```bash
 xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:NotesTakingAppiOSUITests
-bash harness/scripts/check-journey-registry.sh --run-all
+bash harness/scripts/check-journey-registry.sh --platform ios --run-all   # from the common harness root
 ```
 
 ### Visual runtime preflight (when a feature uses a visual target)

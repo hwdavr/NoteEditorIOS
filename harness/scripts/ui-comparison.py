@@ -11,6 +11,7 @@ ratios disagree is a contract error and fails.
 """
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -20,8 +21,9 @@ except ImportError:  # pragma: no cover - environment check
     print("FAIL: ui-comparison.py needs Pillow (python3 -m pip install pillow)", file=sys.stderr)
     sys.exit(2)
 
-SCRIPTS = Path(__file__).resolve().parent
-SPEC = importlib.util.spec_from_file_location("check_ui_contract", SCRIPTS / "check-ui-contract.py")
+# The UI-contract parser is a common workflow gate (mobile-harness-engineering/harness/scripts).
+COMMON_SCRIPTS = Path(os.environ.get("HARNESS_COMMON_ROOT") or Path(__file__).resolve().parents[3]) / "harness" / "scripts"
+SPEC = importlib.util.spec_from_file_location("check_ui_contract", COMMON_SCRIPTS / "check-ui-contract.py")
 CONTRACT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CONTRACT)
 

@@ -7,11 +7,12 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 
 find_project_root() {
   local candidate="$SCRIPT_DIR"
   while [ "$candidate" != "/" ]; do
-    if [ -d "$candidate/NotesTakingAppiOS.xcodeproj" ] || [ -f "$candidate/Package.swift" ]; then
+    if [ -d "$candidate/${IOS_XCODE_PROJECT}" ] || [ -f "$candidate/Package.swift" ]; then
       cd "$candidate" && pwd -P
       return 0
     fi

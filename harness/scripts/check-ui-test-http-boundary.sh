@@ -5,6 +5,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 PROJECT_ROOT="${UI_TEST_HTTP_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 
 while [[ "$#" -gt 0 ]]; do
@@ -25,8 +26,8 @@ while [[ "$#" -gt 0 ]]; do
     esac
 done
 
-APP_ROOT="$PROJECT_ROOT/NotesTakingAppiOS"
-UI_TEST_ROOT="$PROJECT_ROOT/NotesTakingAppiOSUITests"
+APP_ROOT="$PROJECT_ROOT/${IOS_APP_TARGET}"
+UI_TEST_ROOT="$PROJECT_ROOT/${IOS_UI_TEST_TARGET}"
 CONFIG="$APP_ROOT/Support/UITestLaunchConfiguration.swift"
 HARNESS="$UI_TEST_ROOT/UITestHTTPTestCase.swift"
 

@@ -4,6 +4,7 @@
 # violation, instead of reproducing the old changed-file false pass.
 
 set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/harness-common.sh"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -82,10 +83,10 @@ grep -Fq 'rule `SEC`' "$REPO_ROOT/.agents/skills/security-and-hardening/SKILL.md
 grep -Fq 'rule `SEC`' "$REPO_ROOT/.agents/gates/review-checklist.md" \
   || fail "review checklist does not require iOS security code rules when triggered"
 
-mkdir -p "$fixture_root/NotesTakingAppiOS/Views"
-mkdir -p "$fixture_root/NotesTakingAppiOSTests"
+mkdir -p "$fixture_root/${IOS_APP_TARGET}/Views"
+mkdir -p "$fixture_root/${IOS_UNIT_TEST_TARGET}"
 
-cat > "$fixture_root/NotesTakingAppiOS/Views/ExistingViolation.swift" <<'SWIFT'
+cat > "$fixture_root/${IOS_APP_TARGET}/Views/ExistingViolation.swift" <<'SWIFT'
 import SwiftUI
 
 struct ExistingViolation: View {
@@ -101,7 +102,7 @@ SWIFT
 git -C "$fixture_root" init -q
 git -C "$fixture_root" config user.email harness-contract@example.invalid
 git -C "$fixture_root" config user.name harness-contract
-git -C "$fixture_root" add NotesTakingAppiOS
+git -C "$fixture_root" add ${IOS_APP_TARGET}
 git -C "$fixture_root" commit -qm baseline
 
 if output=$(bash "$BUNDLE" --project-root "$fixture_root" 2>&1); then

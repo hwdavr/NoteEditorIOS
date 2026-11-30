@@ -4,6 +4,7 @@
 # fixture branches and fixture-dependent suites bypassing the common harness.
 
 set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 CHECKER="$REPO_ROOT/harness/scripts/check-ui-test-http-boundary.sh"
@@ -20,31 +21,31 @@ fail() {
 bash "$CHECKER" --project-root "$REPO_ROOT"
 
 mkdir -p \
-    "$fixture_root/NotesTakingAppiOS/Support" \
-    "$fixture_root/NotesTakingAppiOSUITests"
+    "$fixture_root/${IOS_APP_TARGET}/Support" \
+    "$fixture_root/${IOS_UI_TEST_TARGET}"
 
-cat > "$fixture_root/NotesTakingAppiOS/Support/UITestLaunchConfiguration.swift" <<'SWIFT'
+cat > "$fixture_root/${IOS_APP_TARGET}/Support/UITestLaunchConfiguration.swift" <<'SWIFT'
 guard arguments.contains(uiTestingArgument) else { return nil }
 host == "127.0.0.1" || host == "::1"
 return .uiTestFailure
 SWIFT
 
-cat > "$fixture_root/NotesTakingAppiOS/Support/NotesAppComposition.swift" <<'SWIFT'
+cat > "$fixture_root/${IOS_APP_TARGET}/Support/NotesAppComposition.swift" <<'SWIFT'
 let apiConfig = UITestLaunchConfiguration.apiConfiguration() ?? .live
 SWIFT
 
-cat > "$fixture_root/NotesTakingAppiOS/Support/LegacyFixture.swift" <<'SWIFT'
+cat > "$fixture_root/${IOS_APP_TARGET}/Support/LegacyFixture.swift" <<'SWIFT'
 let usesUITestFixtureStore = true
 SWIFT
 
-cat > "$fixture_root/NotesTakingAppiOSUITests/UITestHTTPTestCase.swift" <<'SWIFT'
+cat > "$fixture_root/${IOS_UI_TEST_TARGET}/UITestHTTPTestCase.swift" <<'SWIFT'
 try fixture.start()
 fixture.stop()
 fixture.configure(for: launchArguments)
 "-UITestAPIBaseURL"
 SWIFT
 
-cat > "$fixture_root/NotesTakingAppiOSUITests/BadFixtureUITests.swift" <<'SWIFT'
+cat > "$fixture_root/${IOS_UI_TEST_TARGET}/BadFixtureUITests.swift" <<'SWIFT'
 let fixtureArgument = "-UITestSeed"
 final class BadFixtureUITests: XCTestCase {}
 SWIFT

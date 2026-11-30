@@ -3,7 +3,7 @@ Platform index. Read the common `AGENTS.md` (mobile-harness-engineering root) fi
 
 **Stack**: SwiftUI · SwiftData · URLSession · Swift Testing · XCTest · XCUITest · Xcode 16+ · iOS 18+. Sources `NotesTakingAppiOS/`, project `NotesTakingAppiOS.xcodeproj`.
 
-**Load**: L1 rule `ARCH`; UI work rule `SUI`; SEC triggers rule `SEC` (resolve IDs with the common `.agents/project-rules.yml`). This repo's `.agents/` (`ios-*` skills, `ui-verification`, `security-and-hardening`) holds the iOS detail; `harness/scripts/` + `harness/ast-checker/` hold the iOS gates. Gates that need common scripts or the shared product docs find them via `harness/scripts/harness-common.sh`; Swift test evidence is checked by `swift_contract_checker.py`.
+**Load**: L1 rule `ARCH`; UI work rule `SUI`; SEC triggers rule `SEC` (resolve IDs with the common `.agents/project-rules.yml`). This repo's `.agents/` (`ios-*` skills, `ui-verification`, `security-and-hardening`) holds the iOS detail; `harness/scripts/` + `harness/ast-checker/` hold the iOS source-rule gates; `harness/platform_adapter.py` feeds the common workflow gates (`--platform ios`). Gates that need common scripts or the shared product docs find them via `harness/scripts/harness-common.sh`; Swift test evidence is checked by `swift_contract_checker.py`.
 
 **Concrete APIs**: secrets `Config/Secrets.xcconfig` (untracked) via `Info.plist`; strings `String(localized:)` / String Catalog; test IDs `accessibilityIdentifier`; approval needed for `// swiftlint:disable`, `@preconcurrency import`, `#if DEBUG` workarounds.
 

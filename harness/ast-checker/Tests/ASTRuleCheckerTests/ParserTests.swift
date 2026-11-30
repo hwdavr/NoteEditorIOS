@@ -32,23 +32,23 @@ final class ParserTests: XCTestCase {
         let configuration = try CheckerCommand.parse(arguments: [
             "navigation",
             "--project-root", "/tmp/project",
-            "--source-root", "/tmp/project/NotesTakingAppiOS",
+            "--source-root", "/tmp/project/App",
             "--all"
         ])
 
         XCTAssertEqual(configuration.mode, .navigation)
         XCTAssertEqual(configuration.projectRoot, "/tmp/project")
-        XCTAssertEqual(configuration.sourceRoot, "/tmp/project/NotesTakingAppiOS")
+        XCTAssertEqual(configuration.sourceRoot, "/tmp/project/App")
         XCTAssertTrue(configuration.scanAll)
     }
 
-    func testCommandParserDerivesSourceRootWhenOnlyProjectRootIsProvided() throws {
-        let configuration = try CheckerCommand.parse(arguments: [
+    func testCommandParserRequiresSourceRoot() throws {
+        XCTAssertThrowsError(try CheckerCommand.parse(arguments: [
             "architecture",
             "--project-root", "/tmp/project"
-        ])
-
-        XCTAssertEqual(configuration.sourceRoot, "/tmp/project/NotesTakingAppiOS")
+        ])) { error in
+            XCTAssertEqual((error as? CheckerCommandError)?.description, "missing value for --source-root")
+        }
     }
 
     private func temporarySourcePath(_ suffix: String) -> String {

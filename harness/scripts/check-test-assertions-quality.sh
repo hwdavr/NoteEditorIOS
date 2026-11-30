@@ -13,6 +13,7 @@
 # Exits 0 if all tests have adequate semantic assertions, 1 otherwise.
 
 set -e
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 
 PROJECT_ROOT=""
 TEST_DIR=""
@@ -35,9 +36,9 @@ done
 
 if [ -z "$TEST_DIR" ]; then
   if [ -n "$PROJECT_ROOT" ]; then
-    TEST_DIR="$PROJECT_ROOT/NotesTakingAppiOSTests"
+    TEST_DIR="$PROJECT_ROOT/${IOS_UNIT_TEST_TARGET}"
   else
-    TEST_DIR="NotesTakingAppiOSTests"
+    TEST_DIR="${IOS_UNIT_TEST_TARGET}"
   fi
 fi
 

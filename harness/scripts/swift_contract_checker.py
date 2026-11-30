@@ -20,8 +20,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import swift_test_source  # noqa: E402
 
-UI_TEST_TARGET = "NotesTakingAppiOSUITests"
-TEST_TARGETS = ("NotesTakingAppiOSTests", UI_TEST_TARGET)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import platform_adapter  # noqa: E402  (harness/platform_adapter.py: the app's Xcode names)
+
+UI_TEST_TARGET = platform_adapter.UI_TEST_TARGET
+TEST_TARGETS = (platform_adapter.UNIT_TEST_TARGET, UI_TEST_TARGET)
 
 RENDERED_RICH_TEXT_CLAIM_PATTERN = re.compile(
     r"(?:"

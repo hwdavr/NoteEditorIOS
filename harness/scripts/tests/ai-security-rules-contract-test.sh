@@ -2,6 +2,7 @@
 # Contract tests for the AI security source evaluator (iOS).
 
 set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECKER="$SCRIPT_DIR/../check-ai-security-rules.sh"
@@ -20,11 +21,11 @@ fail() {
 [ -x "$CHECKER" ] || fail "missing executable checker: $CHECKER"
 
 # --- Safe fixture: everything correctly configured ---
-mkdir -p "$FIXTURE_ROOT/NotesTakingAppiOS/Data/Mermaid" \
-  "$FIXTURE_ROOT/NotesTakingAppiOS/Resources/Mermaid" \
+mkdir -p "$FIXTURE_ROOT/${IOS_APP_TARGET}/Data/Mermaid" \
+  "$FIXTURE_ROOT/${IOS_APP_TARGET}/Resources/Mermaid" \
   "$FIXTURE_ROOT/build/reports/ai-security"
 
-cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Info.plist" <<'EOF'
+cat > "$FIXTURE_ROOT/${IOS_APP_TARGET}/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -32,7 +33,7 @@ cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Info.plist" <<'EOF'
 <key>NSAllowsArbitraryLoads</key><false/>
 </dict></dict></plist>
 EOF
-cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Data/Mermaid/SafeRenderer.swift" <<'EOF'
+cat > "$FIXTURE_ROOT/${IOS_APP_TARGET}/Data/Mermaid/SafeRenderer.swift" <<'EOF'
 import WebKit
 class SafeRenderer {
     func configure() {
@@ -43,7 +44,7 @@ class SafeRenderer {
     }
 }
 EOF
-cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Resources/Mermaid/index.html" <<'EOF'
+cat > "$FIXTURE_ROOT/${IOS_APP_TARGET}/Resources/Mermaid/index.html" <<'EOF'
 mermaid.initialize({ securityLevel: 'strict' })
 EOF
 
@@ -53,7 +54,7 @@ bash "$CHECKER" --root "$FIXTURE_ROOT" --format markdown --output "$safe_report"
 [ -s "$safe_report" ] || fail "safe fixture did not produce a report"
 
 # --- Unsafe fixture: all violations present ---
-cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Info.plist" <<'EOF'
+cat > "$FIXTURE_ROOT/${IOS_APP_TARGET}/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -62,7 +63,7 @@ cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Info.plist" <<'EOF'
 <true />
 </dict></dict></plist>
 EOF
-cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Data/Mermaid/UnsafeRenderer.swift" <<'EOF'
+cat > "$FIXTURE_ROOT/${IOS_APP_TARGET}/Data/Mermaid/UnsafeRenderer.swift" <<'EOF'
 import WebKit
 class UnsafeRenderer {
     private let fixtureSecret = "PRIVATE_FIXTURE_NOTE"
@@ -77,7 +78,7 @@ class UnsafeRenderer {
     }
 }
 EOF
-cat > "$FIXTURE_ROOT/NotesTakingAppiOS/Resources/Mermaid/index.html" <<'EOF'
+cat > "$FIXTURE_ROOT/${IOS_APP_TARGET}/Resources/Mermaid/index.html" <<'EOF'
 mermaid.initialize({ securityLevel: 'loose' })
 EOF
 

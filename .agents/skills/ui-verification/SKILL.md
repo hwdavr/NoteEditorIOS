@@ -91,8 +91,9 @@ A claim that formatted text is visible needs a test asserting the rendered `Attr
 (`inlinePresentationIntent`, font traits, underline/strikethrough attributes), plus the review capture:
 
 ```bash
-bash harness/scripts/check-rendered-output-contract.sh \
-  --project-root . --test-file <file> --test-method <method> --claim <claim>
+# from the common harness root
+bash harness/scripts/check-rendered-output-contract.sh --platform ios \
+  --project-root ios --test-file <file> --test-method <method> --claim <claim>
 ```
 
 ## Output
@@ -101,8 +102,9 @@ Fill `$FEATURE_DIR/ui_verification.json` from the common `harness/templates/ui-v
 (set `review_capture_test` to the XCUITest `…ReviewCaptureTests.swift#method`) and validate:
 
 ```bash
+# from the common harness root
 bash harness/scripts/check-ui-verification-artifact.sh "$FEATURE_DIR"
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --evaluate
+bash harness/scripts/check-visual-evidence-contract.sh --platform ios "$FEATURE_DIR" --evaluate
 ```
 
 ## Done When

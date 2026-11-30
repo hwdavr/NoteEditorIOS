@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/platform_adapter.py
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 CHECKER="$REPO_ROOT/harness/scripts/check-coverage.sh"
@@ -13,18 +14,18 @@ trap 'rm -rf "$fixture_root"' EXIT
 fixture_json='{
   "targets": [
     {
-      "name": "NotesTakingAppiOS.app",
+      "name": "'"${IOS_APP_TARGET}"'.app",
       "lineCoverage": 0.70,
       "files": [
-        {"name": "NewViewModel.swift", "path": "/project/NotesTakingApp/ViewModels/NewViewModel.swift", "coveredLines": 9, "executableLines": 10},
-        {"name": "AppSupport.swift", "path": "/project/NotesTakingApp/AppSupport.swift", "coveredLines": 5, "executableLines": 10}
+        {"name": "NewViewModel.swift", "path": "/project/'"${IOS_APP_TARGET}"'/ViewModels/NewViewModel.swift", "coveredLines": 9, "executableLines": 10},
+        {"name": "AppSupport.swift", "path": "/project/'"${IOS_APP_TARGET}"'/AppSupport.swift", "coveredLines": 5, "executableLines": 10}
       ]
     },
     {
-      "name": "NotesTakingAppiOSTests.xctest",
+      "name": "'"${IOS_UNIT_TEST_TARGET}"'.xctest",
       "lineCoverage": 1.0,
       "files": [
-        {"name": "NewViewModelTests.swift", "path": "/project/NotesTakingAppTests/NewViewModelTests.swift", "coveredLines": 10, "executableLines": 10}
+        {"name": "NewViewModelTests.swift", "path": "/project/'"${IOS_UNIT_TEST_TARGET}"'/NewViewModelTests.swift", "coveredLines": 10, "executableLines": 10}
       ]
     },
     {

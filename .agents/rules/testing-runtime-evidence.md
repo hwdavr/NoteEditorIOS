@@ -1,7 +1,6 @@
 # Runtime Testing Evidence Rules — iOS
 
-iOS mechanics for the common `.agents/rules/testing-runtime-evidence.md` (mobile-harness-engineering
-root), which owns the contract. The gates named here run from this app's root.
+iOS mechanics for split rule `RUNTIME-EVIDENCE` (`.agents/project-rules.yml`, mobile-harness-engineering root): its common file owns the contract. The gates named here run from this app's root.
 
 ## When to Load
 

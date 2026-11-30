@@ -18,15 +18,15 @@ completes and verifies the planned tests GREEN.
 ## Load
 
 **At a new session, load L1:**
-- `rules/testing-strategy.md` is auto-loaded as a system rule — do not re-read
+- rule `TEST` is auto-loaded as a system rule — do not re-read
 
 **Then load only the selected test-layer guidance:**
-- `rules/testing-practices.md` for test structure, doubles, reliability, and assertion quality
+- rule `TEST-PRACTICES` for test structure, doubles, reliability, and assertion quality
 - `skills/ios-unit-test/SKILL.md` for unit or integration coverage
 - `skills/ios-ui-test/SKILL.md` for UI, navigation, visual, or platform-bound coverage
-- `rules/testing-runtime-evidence.md` only for UI, navigation, visual, platform, or runtime claims
+- rule `RUNTIME-EVIDENCE` only for UI, navigation, visual, platform, or runtime claims
 - `skills/shared-json-scenarios/SKILL.md` only when an API endpoint or shared fixture is in scope
-- `rules/ios-security.md` when the test covers a security boundary; use its
+- rule `SEC` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
 **Single lane** (`single-lane-generator`):

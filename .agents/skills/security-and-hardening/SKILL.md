@@ -5,7 +5,7 @@ description: Harden iOS security and privacy boundaries for untrusted input, Key
 
 # Security and Hardening
 
-Authoritative project code constraints are defined in `.agents/rules/ios-security.md`. Use this skill for threat modeling, architectural checklists, and hardening guidance; do not contradict the code rule.
+Authoritative project code constraints are defined in rule `SEC`. Use this skill for threat modeling, architectural checklists, and hardening guidance; do not contradict the code rule.
 
 ## Overview
 
@@ -13,7 +13,7 @@ Security-first development practices for iOS applications. Treat every external 
 
 ## Governing Rule
 
-Before applying this skill, load `.agents/rules/ios-security.md` whenever the
+Before applying this skill, load rule `SEC` whenever the
 change touches one of its iOS trust boundaries. That rule is the authoritative
 baseline and evidence contract; this skill provides the operational guidance and
 must not weaken, suppress, or replace it.

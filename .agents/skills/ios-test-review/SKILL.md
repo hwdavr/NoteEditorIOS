@@ -14,12 +14,12 @@ live in `harness/templates/test-review-template.md`.
 ## Load
 
 - All test files mapped by the active plan or sprint contract, plus the production files that implement the mapped behavior.
-- `rules/testing-strategy.md` is auto-loaded as a system rule — do not re-read. Also load `rules/testing-practices.md`,
+- rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
   `harness/templates/test-review-template.md`, and
   `harness/templates/rule-applicability-template.md`.
-- Load `rules/testing-runtime-evidence.md` only when the plan or diff makes a
+- Load rule `RUNTIME-EVIDENCE` only when the plan or diff makes a
   platform, instrumented runtime, end-to-end journey, or visual claim.
-- Load `rules/ios-security.md` when the approved `SEC` row is `Required` or
+- Load rule `SEC` when the approved `SEC` row is `Required` or
   excepted, or when the changed behavior newly triggers a security boundary.
 
 If a required baseline or test-evidence artifact is missing, record it as a blocking finding. Do not substitute a prior `test_review_*.md` for the missing source evidence.

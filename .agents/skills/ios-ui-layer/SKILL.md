@@ -16,12 +16,12 @@ expands beyond its lane.
 ---
 
 ## Load
-- `rules/ios-architecture.md` (skip if already loaded this session — L1 is session-scoped)
-- `rules/swiftui-rules.md`
-- `rules/navigation-rules.md`
-- `rules/localization-rules.md`
-- `rules/analytics-rules.md`
-- `rules/observability.md`
+- rule `ARCH` (skip if already loaded this session — L1 is session-scoped)
+- rule `SUI`
+- rule `NAV`
+- rule `L10N`
+- rule `ANL`
+- rule `OBS`
 - `harness/templates/rule-applicability-template.md`
 - `docs/product/design_system.md`
 

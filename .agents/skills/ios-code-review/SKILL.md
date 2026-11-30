@@ -17,9 +17,9 @@ static quality after Test Review. The canonical report structure and per-rule ch
 - `skills/code-review-and-quality/SKILL.md` and `skills/ios-code-quality-checks/SKILL.md`.
 - `harness/templates/code-review-template.md` and `gates/review-checklist.md`.
 - The approved Rule Applicability matrix and exact conditional rule paths selected from it.
-- `rules/testing-practices.md`; add `rules/testing-runtime-evidence.md` when a runtime claim is in
+- rule `TEST-PRACTICES`; add rule `RUNTIME-EVIDENCE` when a runtime claim is in
   scope.
-- `rules/ios-security.md` only when the approved scope or diff touches a security boundary.
+- rule `SEC` only when the approved scope or diff touches a security boundary.
 - The active diff, merge base/reviewed commit, changed production files, and mapped tests.
 - Single-lane baseline: `$FEATURE_DIR/intent.md`, `specs/` deltas, `implementation-plan.md`,
   `test-plan.md`, and `test_review.md`.

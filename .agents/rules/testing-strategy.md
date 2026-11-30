@@ -4,8 +4,7 @@ trigger: always_on
 
 # Testing Strategy Rules — iOS
 
-iOS mechanics for the common `.agents/rules/testing-strategy.md` (mobile-harness-engineering root),
-which owns the contract: execution intent, layer selection, coverage thresholds, feature and bug
+iOS mechanics for split rule `TEST` (`.agents/project-rules.yml`, mobile-harness-engineering root): its common file owns the contract: execution intent, layer selection, coverage thresholds, feature and bug
 policy, evidence invariants, and shared JSON scenarios. Read it first; this file adds only where and
 how those layers run on iOS. Gates named here run from this app's root.
 

@@ -70,11 +70,16 @@ grep -Fq 'WKWebView' "$security_rule" \
   || fail "iOS security code rules do not define WKWebView policy"
 grep -Fq 'check-ai-security-rules.sh' "$security_rule" \
   || fail "iOS security code rules do not identify the mechanical evaluator"
-grep -Fq 'ios-security.md' "$REPO_ROOT/AGENTS.md" \
+grep -Fq 'rule `SEC`' "$REPO_ROOT/AGENTS.md" \
   || fail "root context map does not index iOS security code rules"
-grep -Fq 'ios-security.md' "$REPO_ROOT/.agents/skills/security-and-hardening/SKILL.md" \
+COMMON_ROOT="$(cd "$REPO_ROOT/.." && pwd)"
+[ -f "$COMMON_ROOT/harness/scripts/resolve-rules.py" ] \
+  || fail "common harness rule resolver is missing; check out ios inside mobile-harness-engineering"
+[ "$(python3 "$COMMON_ROOT/harness/scripts/resolve-rules.py" --platform ios SEC)" = "ios/.agents/rules/ios-security.md" ] \
+  || fail "rule registry does not resolve iOS rule SEC to ios-security.md"
+grep -Fq 'rule `SEC`' "$REPO_ROOT/.agents/skills/security-and-hardening/SKILL.md" \
   || fail "security hardening skill does not defer to iOS security code rules"
-grep -Fq 'ios-security.md' "$REPO_ROOT/.agents/gates/review-checklist.md" \
+grep -Fq 'rule `SEC`' "$REPO_ROOT/.agents/gates/review-checklist.md" \
   || fail "review checklist does not require iOS security code rules when triggered"
 
 mkdir -p "$fixture_root/NotesTakingAppiOS/Views"

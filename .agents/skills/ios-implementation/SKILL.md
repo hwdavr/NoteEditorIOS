@@ -13,15 +13,15 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 ## Load
 
 **At a new session, load L1:**
-- `rules/ios-architecture.md` (skip if already loaded this session — L1 is session-scoped)
-- `rules/implementation-rules.md` (skip if already loaded this session)
-- `rules/testing-strategy.md` is auto-loaded as a system rule — do not re-read
+- rule `ARCH` (skip if already loaded this session — L1 is session-scoped)
+- rule `IMPL` (skip if already loaded this session)
+- rule `TEST` is auto-loaded as a system rule — do not re-read
 
 **Then load only triggered context:**
-- `rules/api-contract-rules.md` when API is `Required` or excepted
-- `rules/swiftui-rules.md`, `rules/localization-rules.md`, `docs/product/design_system.md`, `design.md`, and mockups when the slice affects UI
-- `rules/navigation-rules.md`, `rules/analytics-rules.md`, and `rules/observability.md` only when their Rule Applicability decision is `Required` or excepted
-- `rules/ios-security.md` when `SEC` is Required or excepted, or the slice newly triggers Keychain, ATS, WKWebView, AI/model, SDK, or security-sensitive boundaries
+- rule `API` when API is `Required` or excepted
+- rules `SUI`, `L10N`, `docs/product/design_system.md`, `design.md`, and mockups when the slice affects UI
+- rules `NAV`, `ANL`, and `OBS` only when their Rule Applicability decision is `Required` or excepted
+- rule `SEC` when `SEC` is Required or excepted, or the slice newly triggers Keychain, ATS, WKWebView, AI/model, SDK, or security-sensitive boundaries
 
 **Single lane** (`single-lane-generator`) and the bug-fixing skill's Implementation stage:
 - `$FEATURE_DIR/implementation-plan.md` — approved plan: Rule Applicability, file list, UI State Stages

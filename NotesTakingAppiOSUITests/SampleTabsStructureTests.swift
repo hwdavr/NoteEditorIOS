@@ -1,9 +1,13 @@
 import XCTest
 
-final class SampleTabsStructureTests: XCTestCase {
-    private func check(tab: String, item: String, expected: CGRect, expectedContent: CGRect) {
-        let app = XCUIApplication()
-        app.launch()
+/// Structural tab geometry on the 390 × 844 review viewport. Runs behind a signed-in session (see
+/// `UITestPreconditions.requireSignedInTabs`). The shell sits inside `MainTabView` (hidden navigation bar) with the
+/// account-era theme: Home shows the notes heading at the 16 pt content inset, Folders its illustrative row at the
+/// same inset, and Settings fills the area above the tab bar. Frames were measured on the signed-in shell on
+/// iPhone 16e (iOS 26.5) and follow the shipped screens (`HomeScreen` 16 pt leading inset, `FoldersScreen`, `SettingsScreen`).
+final class SampleTabsStructureTests: UITestHTTPTestCase {
+    private func check(tab: String, item: String, expected: CGRect, expectedContent: CGRect) throws {
+        try UITestPreconditions.requireSignedInTabs(app)
         let screen = app.frame
         XCTAssertEqual(screen.width, 390, accuracy: 0.1, "Review requires the exact 390×844 viewport")
         XCTAssertEqual(screen.height, 844, accuracy: 0.1, "Review requires the exact 390×844 viewport")
@@ -24,21 +28,21 @@ final class SampleTabsStructureTests: XCTestCase {
         XCTAssertEqual(content.frame.height, expectedContent.height, accuracy: expectedContent.height * 0.05)
     }
 
-    func testHome() {
-        check(tab: "sample_tab_home", item: "sample_home_note",
-              expected: CGRect(x: 21, y: 767, width: 110.7, height: 54),
-              expectedContent: CGRect(x: 30, y: 343, width: 146, height: 40))
+    func testHome() throws {
+        try check(tab: "sample_tab_home", item: "home_notes_heading",
+                  expected: CGRect(x: 21, y: 767, width: 112.7, height: 54),
+                  expectedContent: CGRect(x: 16, y: 74.8, width: 59.3, height: 26.3))
     }
 
-    func testFolders() {
-        check(tab: "sample_tab_folders", item: "sample_folders_item",
-              expected: CGRect(x: 138.9, y: 769.2, width: 112.1, height: 49.9),
-              expectedContent: CGRect(x: 15, y: 296.25, width: 350, height: 37))
+    func testFolders() throws {
+        try check(tab: "sample_tab_folders", item: "sample_folders_item",
+                  expected: CGRect(x: 138.7, y: 771, width: 112.7, height: 50),
+                  expectedContent: CGRect(x: 16, y: 298, width: 358, height: 37))
     }
 
-    func testSettings() {
-        check(tab: "sample_tab_settings", item: "sample_settings_row",
-              expected: CGRect(x: 258.3, y: 767, width: 110.7, height: 54),
-              expectedContent: CGRect(x: 80, y: 271, width: 45, height: 19))
+    func testSettings() throws {
+        try check(tab: "sample_tab_settings", item: "sample_settings_content",
+                  expected: CGRect(x: 256.3, y: 767, width: 112.7, height: 54),
+                  expectedContent: CGRect(x: 0, y: 0, width: 390, height: 762))
     }
 }

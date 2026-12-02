@@ -1,0 +1,4 @@
+// App.xcconfig — committed build configuration for the app target.
+// Optionally includes the untracked Config/Secrets.xcconfig (see Secrets.example.xcconfig). When it is absent the
+// tenant and Notes service values stay empty and the app fails closed at sign-in instead of using defaults.
+#include? "Secrets.xcconfig"

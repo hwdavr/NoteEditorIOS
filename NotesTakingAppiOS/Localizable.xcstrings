@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "sample_home": {
+    "tabs_home_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11,7 +11,7 @@
         }
       }
     },
-    "sample_folders": {
+    "tabs_folders_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -21,7 +21,7 @@
         }
       }
     },
-    "sample_settings": {
+    "tabs_settings_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31,7 +31,7 @@
         }
       }
     },
-    "sample_search": {
+    "search_notes_field_placeholder": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -41,7 +41,7 @@
         }
       }
     },
-    "sample_recent": {
+    "home_recent_folders_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -51,7 +51,7 @@
         }
       }
     },
-    "sample_all": {
+    "folders_all_notes_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -61,7 +61,7 @@
         }
       }
     },
-    "sample_ideas": {
+    "folders_ideas_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -71,7 +71,7 @@
         }
       }
     },
-    "sample_favorites": {
+    "folders_favorites_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -81,7 +81,7 @@
         }
       }
     },
-    "sample_personal": {
+    "folders_personal_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -91,7 +91,7 @@
         }
       }
     },
-    "sample_work": {
+    "folders_work_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -101,7 +101,7 @@
         }
       }
     },
-    "sample_travel": {
+    "folders_travel_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -111,7 +111,7 @@
         }
       }
     },
-    "sample_76": {
+    "home_all_notes_count_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -121,7 +121,7 @@
         }
       }
     },
-    "sample_24": {
+    "home_ideas_count_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -131,7 +131,7 @@
         }
       }
     },
-    "sample_12": {
+    "folders_twelve_notes_count_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -141,7 +141,7 @@
         }
       }
     },
-    "sample_9": {
+    "home_personal_count_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -151,7 +151,7 @@
         }
       }
     },
-    "sample_3": {
+    "folders_favorites_count_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -161,7 +161,7 @@
         }
       }
     },
-    "sample_0": {
+    "folders_archive_count_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -171,7 +171,7 @@
         }
       }
     },
-    "sample_notes_ideas": {
+    "home_ideas_notes_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -181,7 +181,7 @@
         }
       }
     },
-    "sample_project": {
+    "home_project_note_title": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -191,7 +191,7 @@
         }
       }
     },
-    "sample_project_body": {
+    "home_project_note_body": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -201,17 +201,17 @@
         }
       }
     },
-    "sample_project_meta": {
+    "home_project_note_meta": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favorites \u00b7 2h ago"
+            "value": "Favorites · 2h ago"
           }
         }
       }
     },
-    "sample_palette": {
+    "home_palette_note_title": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -221,17 +221,17 @@
         }
       }
     },
-    "sample_palette_body": {
+    "home_palette_note_body": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Surface F9F9F9 \u00b7 Primary 5F5E5E \u00b7 Container EBEEEF"
+            "value": "Surface F9F9F9 · Primary 5F5E5E · Container EBEEEF"
           }
         }
       }
     },
-    "sample_brutalist": {
+    "home_brutalist_note_title": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -241,7 +241,7 @@
         }
       }
     },
-    "sample_brutalist_body": {
+    "home_brutalist_note_body": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -251,17 +251,17 @@
         }
       }
     },
-    "sample_brutalist_meta": {
+    "home_brutalist_note_meta": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ideas \u00b7 Yesterday"
+            "value": "Ideas · Yesterday"
           }
         }
       }
     },
-    "sample_travel_ideas": {
+    "home_travel_note_title": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -271,7 +271,7 @@
         }
       }
     },
-    "sample_travel_body": {
+    "home_travel_note_body": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -281,17 +281,17 @@
         }
       }
     },
-    "sample_travel_meta": {
+    "home_travel_note_meta": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ideas \u00b7 1 week ago"
+            "value": "Ideas · 1 week ago"
           }
         }
       }
     },
-    "sample_collections": {
+    "folders_collections_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -301,7 +301,7 @@
         }
       }
     },
-    "sample_archive": {
+    "folders_archive_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -311,7 +311,7 @@
         }
       }
     },
-    "sample_my_notes": {
+    "folders_my_notes_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -321,7 +321,7 @@
         }
       }
     },
-    "sample_shared": {
+    "folders_shared_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -331,7 +331,7 @@
         }
       }
     },
-    "sample_travel_plans": {
+    "folders_travel_plans_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -341,7 +341,7 @@
         }
       }
     },
-    "sample_hong_kong": {
+    "folders_hong_kong_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -351,7 +351,7 @@
         }
       }
     },
-    "sample_health": {
+    "folders_health_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -361,7 +361,7 @@
         }
       }
     },
-    "sample_alex": {
+    "folders_alex_notes_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -371,7 +371,7 @@
         }
       }
     },
-    "sample_client": {
+    "folders_client_feedback_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -381,7 +381,7 @@
         }
       }
     },
-    "sample_roadmap": {
+    "folders_roadmap_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -391,7 +391,7 @@
         }
       }
     },
-    "sample_pro": {
+    "settings_pro_badge_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -401,7 +401,7 @@
         }
       }
     },
-    "sample_pro_title": {
+    "settings_pro_card_title": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -411,7 +411,7 @@
         }
       }
     },
-    "sample_pro_body": {
+    "settings_pro_card_body": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -421,7 +421,7 @@
         }
       }
     },
-    "sample_upgrade": {
+    "settings_upgrade_button_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -431,7 +431,7 @@
         }
       }
     },
-    "sample_account": {
+    "settings_account_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -441,37 +441,7 @@
         }
       }
     },
-    "sample_guest": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guest"
-          }
-        }
-      }
-    },
-    "sample_not_signed": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not signed in"
-          }
-        }
-      }
-    },
-    "sample_sign_in": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in"
-          }
-        }
-      }
-    },
-    "sample_connected": {
+    "settings_connected_apps_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -481,7 +451,7 @@
         }
       }
     },
-    "sample_notion": {
+    "settings_notion_name_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -491,7 +461,7 @@
         }
       }
     },
-    "sample_not_connected": {
+    "settings_notion_status_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -501,7 +471,7 @@
         }
       }
     },
-    "sample_connect": {
+    "settings_connect_button_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -511,7 +481,7 @@
         }
       }
     },
-    "sample_notion_info": {
+    "settings_notion_info_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -521,7 +491,7 @@
         }
       }
     },
-    "sample_general": {
+    "settings_general_heading": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -531,7 +501,7 @@
         }
       }
     },
-    "sample_languages": {
+    "settings_languages_row_label": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -541,12 +511,152 @@
         }
       }
     },
-    "sample_restore": {
+    "settings_restore_row_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Restore Purchase"
+          }
+        }
+      }
+    },
+    "home_notes_heading_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        }
+      }
+    },
+    "onboarding_title_accent_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write"
+          }
+        }
+      }
+    },
+    "onboarding_title_rest_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your ideas"
+          }
+        }
+      }
+    },
+    "onboarding_headline_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and share notes"
+          }
+        }
+      }
+    },
+    "onboarding_create_account_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create account"
+          }
+        }
+      }
+    },
+    "onboarding_login_prompt_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Have an account?"
+          }
+        }
+      }
+    },
+    "onboarding_log_in_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log in"
+          }
+        }
+      }
+    },
+    "onboarding_auth_pending_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening sign-in…"
+          }
+        }
+      }
+    },
+    "onboarding_auth_error_message_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't sign in. Try again."
+          }
+        }
+      }
+    },
+    "session_restore_status_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading session…"
+          }
+        }
+      }
+    },
+    "settings_account_status_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in"
+          }
+        }
+      }
+    },
+    "settings_sign_out_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out"
+          }
+        }
+      }
+    },
+    "settings_sign_out_progress_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing out…"
+          }
+        }
+      }
+    },
+    "settings_sign_out_error_message_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't sign out. Try again."
           }
         }
       }

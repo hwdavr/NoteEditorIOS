@@ -1,0 +1,77 @@
+import XCTest
+
+/// A prerequisite this environment does not provide. A test that reaches it fails with this reason. It is never
+/// skipped and never reported as passing.
+struct UITestBlocked: Error, CustomStringConvertible {
+    let reason: String
+
+    var description: String { "BLOCKED: \(reason). Not skipped, not passing." }
+}
+
+/// Builds the `-UITesting` launch arguments that compose the app's fake Auth0 gateway and session store. Values are
+/// read from `sharedContracts/test-scenarios`; the app target holds no fixture data.
+enum UITestAuth {
+    /// Fixture account JSON (subject, tokens, profile) for the named `auth0-token-grants.json` case.
+    static func grantJSON(_ grantCase: String, file: StaticString = #filePath) throws -> String {
+        let grant = try SharedScenario.load("auth0-token-grants.json", file: file).caseNamed(grantCase)
+        let tokens = grant["tokens"] as? [String: Any] ?? [:]
+        let profile = grant["profile"] as? [String: Any] ?? [:]
+        var stub: [String: Any] = ["subject": grant["subject"] as? String ?? ""]
+        stub["accessToken"] = tokens["accessToken"]
+        stub["refreshToken"] = tokens["refreshToken"]
+        stub["idToken"] = tokens["idToken"]
+        stub["name"] = profile["name"]
+        stub["email"] = profile["email"]
+        let data = try JSONSerialization.data(withJSONObject: stub.filter { !($0.value is NSNull) })
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Arguments that reset the stored session and seed the account of `grantCase` before the app resolves it.
+    static func seededSession(_ grantCase: String, file: StaticString = #filePath) throws -> [String] {
+        ["-UITestResetSession", "-UITestInitialSession", try grantJSON(grantCase, file: file)]
+    }
+
+    static let freshSession = ["-UITestResetSession"]
+
+    /// Arguments that make the fake gateway behave as the `auth0-authorization.json` case `authorizationCase`.
+    static func hostedLogin(_ authorizationCase: String, file: StaticString = #filePath) throws -> [String] {
+        let hosted = try SharedScenario.load("auth0-authorization.json", file: file).caseNamed(authorizationCase)
+        guard let result = hosted["hostedResult"] as? String else {
+            throw SharedScenarioError.malformed("auth0-authorization.json#\(authorizationCase)")
+        }
+        var arguments = ["-UITestHostedLogin", result]
+        if let grantCase = hosted["grant"] as? String {
+            arguments += ["-UITestHostedGrant", try grantJSON(grantCase, file: file)]
+        }
+        if let failure = hosted["storageFailure"] as? String {
+            arguments += ["-UITestStorageFailure", failure]
+        }
+        return arguments
+    }
+
+    /// Arguments that make the fake gateway behave as the `auth0-logout.json` case `logoutCase`.
+    static func hostedLogout(_ logoutCase: String, file: StaticString = #filePath) throws -> [String] {
+        let hosted = try SharedScenario.load("auth0-logout.json", file: file).caseNamed(logoutCase)
+        guard let result = hosted["hostedLogout"] as? String else {
+            throw SharedScenarioError.malformed("auth0-logout.json#\(logoutCase)")
+        }
+        return ["-UITestHostedLogout", result]
+    }
+}
+
+enum UITestPreconditions {
+    /// Launches the shipping app with a stored session for `grant` (the app's own Keychain store, written before the
+    /// session is resolved) plus any scripted gateway behavior in `extra`. A launch that shows onboarding is BLOCKED.
+    static func requireSignedInTabs(
+        _ app: XCUIApplication,
+        grant: String = "authorizationCodeGrant",
+        extra: [String] = [],
+        file: StaticString = #filePath
+    ) throws {
+        app.launchArguments += try UITestAuth.seededSession(grant, file: file) + extra
+        app.launch()
+        guard app.buttons["sample_tab_home"].waitForExistence(timeout: 15) else {
+            throw UITestBlocked(reason: "the seeded session did not open the signed-in tabs")
+        }
+    }
+}

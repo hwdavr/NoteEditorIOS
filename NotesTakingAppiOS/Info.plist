@@ -32,6 +32,8 @@
 	<string>$(AUTH0_AUDIENCE)</string>
 	<key>AUTH0_SCOPE</key>
 	<string>$(AUTH0_SCOPE)</string>
+	<key>NOTES_API_HOST</key>
+	<string>$(NOTES_API_HOST)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

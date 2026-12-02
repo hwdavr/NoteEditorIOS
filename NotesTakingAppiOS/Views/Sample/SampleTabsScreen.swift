@@ -2,9 +2,20 @@ import SwiftUI
 
 struct SampleTabsScreen: View {
     @State private var model: SampleTabsViewModel
+    let account: AccountDisplayModel
+    let signOutStatus: SignOutStatus
+    let onSignOut: () -> Void
 
-    init(model: SampleTabsViewModel = SampleTabsViewModel()) {
+    init(
+        model: SampleTabsViewModel = SampleTabsViewModel(),
+        account: AccountDisplayModel,
+        signOutStatus: SignOutStatus,
+        onSignOut: @escaping () -> Void
+    ) {
         _model = State(initialValue: model)
+        self.account = account
+        self.signOutStatus = signOutStatus
+        self.onSignOut = onSignOut
     }
 
     var body: some View {
@@ -14,7 +25,7 @@ struct SampleTabsScreen: View {
                 switch model.selectedTab {
                 case .home: HomeScreen()
                 case .folders: FoldersScreen()
-                case .settings: SettingsScreen()
+                case .settings: SettingsScreen(account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
                 }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 if model.selectedTab == .home {
@@ -28,9 +39,9 @@ struct SampleTabsScreen: View {
                 }
             }
             HStack(spacing: 5) {
-                tab(.home, title: "sample_home", symbol: "house", identifier: "sample_tab_home")
-                tab(.folders, title: "sample_folders", symbol: "folder", identifier: "sample_tab_folders")
-                tab(.settings, title: "sample_settings", symbol: "gearshape", identifier: "sample_tab_settings")
+                tab(.home, title: "tabs_home_label", symbol: "house", identifier: "sample_tab_home")
+                tab(.folders, title: "tabs_folders_label", symbol: "folder", identifier: "sample_tab_folders")
+                tab(.settings, title: "tabs_settings_label", symbol: "gearshape", identifier: "sample_tab_settings")
             }
             .padding(5)
             .background(.white, in: Capsule())

@@ -17,7 +17,7 @@ struct SampleCard<Content: View>: View {
 struct SampleSearch: View {
     var body: some View {
         HStack(spacing: 8) {
-            Label(String(localized: "sample_search"), systemImage: "magnifyingglass")
+            Label(String(localized: "search_notes_field_placeholder"), systemImage: "magnifyingglass")
                 .font(.subheadline)
                 .foregroundStyle(SampleColors.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

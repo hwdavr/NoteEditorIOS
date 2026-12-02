@@ -6,23 +6,23 @@ struct FoldersScreen: View {
             VStack(alignment: .leading, spacing: 12) {
                 // Design frame: search 66–103.
                 SampleSearch().frame(height: 37)
-                Text("sample_collections").font(.headline)
+                Text("folders_collections_heading").font(.headline)
                 HStack(spacing: 8) {
-                    SampleCard(color: SampleColors.gray) { Image(systemName: "note.text"); Text("sample_all"); Text("sample_12").font(.caption) }
-                    SampleCard(color: SampleColors.yellow) { Image(systemName: "star"); Text("sample_favorites"); Text("sample_3").font(.caption) }
-                    SampleCard(color: SampleColors.purple) { Image(systemName: "archivebox"); Text("sample_archive"); Text("sample_0").font(.caption) }
+                    SampleCard(color: SampleColors.gray) { Image(systemName: "note.text"); Text("folders_all_notes_label"); Text("folders_twelve_notes_count_label").font(.caption) }
+                    SampleCard(color: SampleColors.yellow) { Image(systemName: "star"); Text("folders_favorites_label"); Text("folders_favorites_count_label").font(.caption) }
+                    SampleCard(color: SampleColors.purple) { Image(systemName: "archivebox"); Text("folders_archive_label"); Text("folders_archive_count_label").font(.caption) }
                 }
-                sectionTitle("sample_my_notes")
-                row("sample_personal", symbol: "folder", identifier: "sample_folders_item")
-                row("sample_travel_plans", symbol: "folder", nested: true)
-                row("sample_hong_kong", symbol: "doc.text", nested: true)
-                row("sample_health", symbol: "folder", nested: true)
-                row("sample_work", symbol: "folder")
-                row("sample_ideas", symbol: "folder")
-                sectionTitle("sample_shared")
-                row("sample_alex", symbol: "doc.text")
-                row("sample_client", symbol: "doc.text")
-                row("sample_roadmap", symbol: "doc.text")
+                sectionTitle("folders_my_notes_heading")
+                row("folders_personal_label", symbol: "folder", identifier: "sample_folders_item")
+                row("folders_travel_plans_label", symbol: "folder", nested: true)
+                row("folders_hong_kong_label", symbol: "doc.text", nested: true)
+                row("folders_health_label", symbol: "folder", nested: true)
+                row("folders_work_label", symbol: "folder")
+                row("folders_ideas_label", symbol: "folder")
+                sectionTitle("folders_shared_heading")
+                row("folders_alex_notes_label", symbol: "doc.text")
+                row("folders_client_feedback_label", symbol: "doc.text")
+                row("folders_roadmap_label", symbol: "doc.text")
             }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 19, leading: 16, bottom: 16, trailing: 16))
         }.accessibilityIdentifier("sample_folders_content")
     }

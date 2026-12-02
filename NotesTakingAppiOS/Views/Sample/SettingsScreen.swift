@@ -29,14 +29,18 @@ struct SettingsScreen: View {
                 Color.clear.frame(height: 20)
                 sectionTitle("settings_account_heading").frame(height: 17, alignment: .leading)
                 Color.clear.frame(height: 5)
-                SampleCard(color: .white, spacing: 12, insets: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
-                    accountIdentity
-                    Divider().padding(.leading, 48)
-                    signOutRow
+                // Design account card: identity row 12 pt from the top, divider 12 pt below it, then the 48 pt
+                // Sign out row 3 pt under the divider and spanning the card inside an 8 pt inset.
+                SampleCard(color: .white, spacing: 0, insets: EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8)) {
+                    accountIdentity.padding(.horizontal, 8)
+                    Divider().padding(.leading, 56).padding(.trailing, 8).padding(.top, 12)
+                    signOutRow.padding(.top, 2)
                     if signOutStatus == .failed {
                         Text("settings_sign_out_error_message_label")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(ThemeColors.error)
+                            .padding(.leading, 56)
+                            .padding(.top, 6)
                             .accessibilityIdentifier("settings_sign_out_error")
                     }
                 }
@@ -63,7 +67,7 @@ struct SettingsScreen: View {
                     Divider().padding(.leading, 48)
                     row("settings_restore_row_label", symbol: "cart", color: SampleColors.mint)
                 }
-            }.padding(EdgeInsets(top: 25, leading: 16, bottom: 16, trailing: 16))
+            }.padding(EdgeInsets(top: DesignChrome.statusBarHeight + 10, leading: 16, bottom: 16, trailing: 16))
         }.accessibilityIdentifier("sample_settings_content")
     }
 
@@ -92,16 +96,20 @@ struct SettingsScreen: View {
     @ViewBuilder private var signOutRow: some View {
         if signOutStatus == .pending {
             HStack(spacing: 12) {
-                ProgressView().tint(ThemeColors.primary).frame(width: 36, height: 36)
-                    .accessibilityHidden(true)
+                StatusProgressView(diameter: 36)
                 Text("settings_sign_out_progress_label").font(.system(size: 14))
                     .foregroundStyle(ThemeColors.textSecondary)
                 Spacer()
             }
-            .frame(minHeight: 48)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.updatesFrequently)
-            .accessibilityIdentifier("settings_sign_out_progress")
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            // The identifier sits on an element the size of the whole 342 x 48 row (a combined element shrinks to
+            // its children).
+            .background {
+                Color.clear.accessibilityElement()
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("settings_sign_out_progress")
+            }
         } else {
             Button(action: onSignOut) {
                 HStack(spacing: 12) {
@@ -110,7 +118,8 @@ struct SettingsScreen: View {
                         .foregroundStyle(ThemeColors.error)
                     Spacer()
                 }
-                .frame(minHeight: 48)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

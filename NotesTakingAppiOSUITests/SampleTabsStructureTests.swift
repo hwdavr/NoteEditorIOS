@@ -6,6 +6,13 @@ import XCTest
 /// same inset, and Settings fills the area above the tab bar. Frames were measured on the signed-in shell on
 /// iPhone 16e (iOS 26.5) and follow the shipped screens (`HomeScreen` 16 pt leading inset, `FoldersScreen`, `SettingsScreen`).
 final class SampleTabsStructureTests: UITestHTTPTestCase {
+    /// Home answers the shared `emptyList` case, the approved status state that shows the notes heading whose frame
+    /// is measured below. Loaded titles replace the heading, so the loaded state is not measured here.
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        fixture.registerNotesSteps(try NotesFixture.steps("emptyList"), scenario: "default")
+    }
+
     private func check(tab: String, item: String, expected: CGRect, expectedContent: CGRect) throws {
         try UITestPreconditions.requireSignedInTabs(app)
         let screen = app.frame
@@ -31,7 +38,7 @@ final class SampleTabsStructureTests: UITestHTTPTestCase {
     func testHome() throws {
         try check(tab: "sample_tab_home", item: "home_notes_heading",
                   expected: CGRect(x: 21, y: 767, width: 112.7, height: 54),
-                  expectedContent: CGRect(x: 16, y: 74.8, width: 59.3, height: 26.3))
+                  expectedContent: CGRect(x: 16, y: 79.8, width: 59.3, height: 26.3))
     }
 
     func testFolders() throws {

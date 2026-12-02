@@ -335,7 +335,8 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     /// TC-US-1-27
     func testSampleTabsRemoveIllustrativeHomeNotes() throws {
         try launchSignedIn()
-        XCTAssertTrue(app.descendants(matching: .any)["home_notes_heading"].waitForExistence(timeout: 5))
+        // Home content container: exposed in every Home state (titles, empty, loading, error).
+        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["Project Synthesis: Phase 01"].exists, "illustrative Home note is still shown")
         XCTAssertFalse(app.descendants(matching: .any)["sample_home_note"].exists, "illustrative Home note is still shown")
     }

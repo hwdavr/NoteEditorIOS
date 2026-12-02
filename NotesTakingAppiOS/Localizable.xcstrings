@@ -660,6 +660,96 @@
           }
         }
       }
+    },
+    "onboarding_session_expired_message_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your session has expired. Please log in again."
+          }
+        }
+      }
+    },
+    "home_loading_status_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading notes…"
+          }
+        }
+      }
+    },
+    "home_empty_message_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No notes yet"
+          }
+        }
+      }
+    },
+    "home_error_message_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load notes."
+          }
+        }
+      }
+    },
+    "home_retry_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
+    "home_untitled_note_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled note"
+          }
+        }
+      }
+    },
+    "home_work_count_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 notes"
+          }
+        }
+      }
+    },
+    "home_travel_count_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 notes"
+          }
+        }
+      }
+    },
+    "home_favorites_count_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 notes"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

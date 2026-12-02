@@ -1,13 +1,20 @@
 import SwiftUI
 
 struct OnboardingScreen: View {
-    let viewModel: AuthViewModel
     let status: SignInStatus
+    let onAccountAction: () -> Void
+
+    init(viewModel: AuthViewModel, status: SignInStatus) {
+        self.init(status: status) { Task { await viewModel.signIn() } }
+    }
+
+    init(status: SignInStatus, onAccountAction: @escaping () -> Void) {
+        self.status = status
+        self.onAccountAction = onAccountAction
+    }
 
     var body: some View {
-        OnboardingContent(status: status) {
-            Task { await viewModel.signIn() }
-        }
+        OnboardingContent(status: status, onAccountAction: onAccountAction)
     }
 }
 
@@ -26,8 +33,9 @@ struct OnboardingContent: View {
                 .font(.system(size: 28))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, 28)
-                OnboardingIllustration()
+                .padding(.top, DesignChrome.statusBarHeight + 28)
+                Image("onboarding_hero")
+                    .resizable()
                     .frame(width: 220, height: 220)
                     .padding(.top, 28)
                     .accessibilityHidden(true)
@@ -42,12 +50,17 @@ struct OnboardingContent: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) { accountActions }
-        .background(ThemeColors.background.ignoresSafeArea())
+        .background(ThemeColors.background)
+        // Design frame coordinates: the bottom group sits 33.5 pt above the screen edge, not above the home indicator.
+        .ignoresSafeArea(.container)
     }
 
     private var accountActions: some View {
-        VStack(spacing: 18) {
+        // Design bottom section: status area 40 pt, 10 pt to the 58 pt action, 18 pt to the login row (19 pt of
+        // text inside a 48 pt target, so the target overlaps 14.5 pt above and below the text).
+        VStack(spacing: 0) {
             statusMessage
+                .frame(height: 40)
             Button(action: onAccountAction) {
                 Text("onboarding_create_account_button_label")
                     .font(.system(size: 14, weight: .medium))
@@ -57,6 +70,7 @@ struct OnboardingContent: View {
             }
             .disabled(isPending)
             .accessibilityIdentifier("onboarding_create_account")
+            .padding(.top, 10)
             HStack(spacing: 6) {
                 Text("onboarding_login_prompt_label")
                     .foregroundStyle(ThemeColors.textPrimary)
@@ -69,9 +83,10 @@ struct OnboardingContent: View {
                 .accessibilityIdentifier("onboarding_log_in")
             }
             .font(.system(size: 16))
+            .padding(.top, 3.5)
         }
         .padding(.horizontal, 16)
-        .padding(.bottom, 16)
+        .padding(.bottom, 33.5)
         .frame(maxWidth: .infinity)
     }
 
@@ -82,46 +97,29 @@ struct OnboardingContent: View {
         case .ready:
             EmptyView()
         case .pending:
+            // Design: the indicator starts 22 pt inside the 194 pt action column, text 10 pt after it.
             HStack(spacing: 10) {
-                ProgressView().tint(ThemeColors.primary)
-                    .accessibilityIdentifier("onboarding_auth_progress")
+                StatusProgressView(diameter: 16, identifier: "onboarding_auth_progress")
                 Text("onboarding_auth_pending_label")
                     .font(.system(size: 14))
                     .foregroundStyle(ThemeColors.textSecondary)
             }
-            .accessibilityElement(children: .combine)
+            .padding(.leading, 22)
+            .frame(width: 194, alignment: .leading)
+            .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.updatesFrequently)
+        case .expired:
+            Text("onboarding_session_expired_message_label")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(ThemeColors.error)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("onboarding_session_expired")
         case .failed:
             Text("onboarding_auth_error_message_label")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(ThemeColors.error)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("onboarding_auth_error")
-        }
-    }
-}
-
-/// Decorative hero art from the onboarding design frame.
-private struct OnboardingIllustration: View {
-    var body: some View {
-        ZStack {
-            Circle().fill(SampleColors.background)
-            Ellipse().fill(SampleColors.gray).frame(width: 136, height: 28).offset(y: 70)
-            HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 6).fill(SampleColors.background).frame(width: 42, height: 78)
-                RoundedRectangle(cornerRadius: 6).fill(SampleColors.background).frame(width: 42, height: 78)
-            }
-            .frame(width: 132, height: 106)
-            .background(.white, in: RoundedRectangle(cornerRadius: 14))
-            .offset(y: 8)
-            RoundedRectangle(cornerRadius: 9).fill(SampleColors.primary)
-                .frame(width: 18, height: 118)
-                .rotationEffect(.degrees(-27))
-                .offset(x: 0, y: -4)
-            RoundedRectangle(cornerRadius: 3).fill(SampleColors.yellow)
-                .frame(width: 22, height: 22)
-                .rotationEffect(.degrees(-27))
-                .offset(x: 6, y: 28)
         }
     }
 }

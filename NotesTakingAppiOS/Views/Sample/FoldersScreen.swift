@@ -4,7 +4,7 @@ struct FoldersScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // Design frame: search 66–103.
+                // Design frame: search 66–103 below the 62 pt status-bar chrome.
                 SampleSearch().frame(height: 37)
                 Text("folders_collections_heading").font(.headline)
                 HStack(spacing: 8) {
@@ -23,7 +23,7 @@ struct FoldersScreen: View {
                 row("folders_alex_notes_label", symbol: "doc.text")
                 row("folders_client_feedback_label", symbol: "doc.text")
                 row("folders_roadmap_label", symbol: "doc.text")
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 19, leading: 16, bottom: 16, trailing: 16))
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: DesignChrome.statusBarHeight + 4, leading: 16, bottom: 16, trailing: 16))
         }.accessibilityIdentifier("sample_folders_content")
     }
 

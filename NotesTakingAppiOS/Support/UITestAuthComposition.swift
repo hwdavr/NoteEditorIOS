@@ -8,6 +8,9 @@ import Foundation
 /// - `-UITestInitialSession <json>`: store one session before the app resolves it (`StubSession` shape).
 /// - `-UITestHostedLogin <success|cancelled|failed|pending>` with `-UITestHostedGrant <json>` for `success`.
 /// - `-UITestHostedLogout <success|failed|pending>`.
+/// - `-UITestRenewal <rejected|temporary>` with optional `-UITestRenewalGrant <json>`: outcome of a refresh-token
+///   grant (a grant alone succeeds; no grant and no outcome is a temporary failure).
+/// - `-UITestHoldRestore`: the launch-time session restore never completes, so the restoring screen stays visible.
 /// - `-UITestStorageFailure save`: the session store rejects writes (storage failure after a granted sign-in).
 ///
 /// The UI-test session lives in its own Keychain service so it never touches a real user session.
@@ -17,10 +20,17 @@ struct UITestAuthConfiguration {
     static let hostedLoginArgument = "-UITestHostedLogin"
     static let hostedGrantArgument = "-UITestHostedGrant"
     static let hostedLogoutArgument = "-UITestHostedLogout"
+    static let renewalArgument = "-UITestRenewal"
+    static let renewalGrantArgument = "-UITestRenewalGrant"
+    static let holdRestoreArgument = "-UITestHoldRestore"
     static let storageFailureArgument = "-UITestStorageFailure"
 
     enum HostedOutcome: String {
         case success, cancelled, failed, pending
+    }
+
+    enum RenewalOutcome: String {
+        case succeed, rejected, temporary
     }
 
     enum LogoutOutcome: String {
@@ -55,7 +65,10 @@ struct UITestAuthConfiguration {
     let hostedLogin: HostedOutcome
     let hostedGrant: StubSession?
     let hostedLogout: LogoutOutcome
+    let renewalOutcome: RenewalOutcome
+    let renewalGrant: StubSession?
     let failStorageWrites: Bool
+    let holdRestore: Bool
 
     /// `nil` when the app was not launched for UI testing.
     init?(arguments: [String]) {
@@ -72,11 +85,19 @@ struct UITestAuthConfiguration {
         hostedLogin = value(Self.hostedLoginArgument).flatMap(HostedOutcome.init) ?? .failed
         hostedGrant = session(Self.hostedGrantArgument)
         hostedLogout = value(Self.hostedLogoutArgument).flatMap(LogoutOutcome.init) ?? .success
+        renewalGrant = session(Self.renewalGrantArgument)
+        renewalOutcome = value(Self.renewalArgument).flatMap(RenewalOutcome.init)
+            ?? (renewalGrant == nil ? .temporary : .succeed)
+        holdRestore = arguments.contains(Self.holdRestoreArgument)
         failStorageWrites = value(Self.storageFailureArgument) == "save"
     }
 
     func makeGateway() -> BrowserAuthGateway {
         FakeBrowserAuthGateway(login: hostedLogin, grant: hostedGrant, logout: hostedLogout)
+    }
+
+    func makeRenewer() -> TokenRenewing {
+        FakeTokenRenewer(outcome: renewalOutcome, grant: renewalGrant)
     }
 
     /// Applies reset and seed before the session is resolved, then returns the store the app will use.
@@ -126,6 +147,40 @@ struct FakeBrowserAuthGateway: BrowserAuthGateway {
             throw BrowserAuthError.failed
         }
     }
+}
+
+/// Stands in for the Auth0 refresh-token grant.
+struct FakeTokenRenewer: TokenRenewing {
+    let outcome: UITestAuthConfiguration.RenewalOutcome
+    let grant: UITestAuthConfiguration.StubSession?
+
+    func renew(refreshToken: String) async throws -> RenewedCredentials {
+        switch outcome {
+        case .rejected: throw TokenRenewalError.rejected
+        case .temporary: throw TokenRenewalError.temporary
+        case .succeed:
+            guard let grant else { throw TokenRenewalError.temporary }
+            return RenewedCredentials(
+                accessToken: grant.accessToken,
+                refreshToken: grant.refreshToken,
+                idToken: grant.idToken,
+                expiresAt: Date(timeIntervalSinceNow: 3_600)
+            )
+        }
+    }
+}
+
+/// Session repository whose launch-time restore never finishes; every other call passes through.
+struct HoldingRestoreSessionRepository: SessionRepository {
+    let base: SessionRepository
+
+    func restoreSession() async -> ActiveAccount? {
+        try? await Task.sleep(for: .seconds(3_600))
+        return await base.restoreSession()
+    }
+
+    func signIn() async throws -> ActiveAccount? { try await base.signIn() }
+    func signOut(_ identity: SessionIdentity) async throws { try await base.signOut(identity) }
 }
 
 /// Reads and deletes pass through; saving fails, which exercises the storage-failure-after-grant path.

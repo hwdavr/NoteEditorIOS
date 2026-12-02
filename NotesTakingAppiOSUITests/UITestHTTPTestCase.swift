@@ -19,11 +19,22 @@ struct FixtureRoute {
     }
 }
 
-/// Redacted record of a request the app made: method, path and whether credentials were present, never their values.
+/// One ordered step of a scripted Notes endpoint (`notes-authenticated-titles.json` `notes`). It answers the first
+/// unused request whose bearer token equals `authorization`. `hold` withholds the response until the test releases it.
+struct NotesStep {
+    let authorization: String
+    let status: Int
+    let body: Data
+    let hold: Bool
+}
+
+/// Redacted record of a request the app made: method, path, whether credentials were present and which scripted step
+/// answered it (its index, the masked authorization generation). Token values are never recorded.
 struct FixtureReceipt: Equatable {
     let method: String
     let path: String
     let hasAuthorization: Bool
+    var step: Int? = nil
 }
 
 enum FixtureServerError: Error {
@@ -32,14 +43,23 @@ enum FixtureServerError: Error {
 }
 
 /// Minimal HTTP server bound to the IPv4 loopback interface only. Routes are selected per scenario
-/// (`-UITestScenario <name>`, default `default`); unregistered requests get 404.
+/// (`-UITestScenario <name>`, default `default`); unregistered requests get 404. `GET /v1/items` can instead be
+/// answered from ordered `NotesStep`s that match the bearer token.
 final class LoopbackFixtureServer: @unchecked Sendable {
     static let scenarioArgument = "-UITestScenario"
+
+    private struct HeldResponse {
+        let connection: NWConnection
+        let data: Data
+    }
 
     private let queue = DispatchQueue(label: "ui-test.loopback-fixture")
     private let lock = NSLock()
     private var listener: NWListener?
     private var routesByScenario: [String: [FixtureRoute]] = [:]
+    private var notesStepsByScenario: [String: [NotesStep]] = [:]
+    private var usedSteps: [String: Set<Int>] = [:]
+    private var heldResponses: [HeldResponse] = []
     private var activeScenario = "default"
     private var recorded: [FixtureReceipt] = []
     private var port: NWEndpoint.Port?
@@ -60,14 +80,33 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         routesByScenario[scenario, default: []] += routes
     }
 
+    /// Replaces the ordered `GET /v1/items` steps of `scenario`. A request with no matching unused step gets 404 and
+    /// its receipt carries no step index, so the test fails on the unexpected request.
+    func registerNotesSteps(_ steps: [NotesStep], scenario: String = "default") {
+        lock.lock(); defer { lock.unlock() }
+        notesStepsByScenario[scenario] = steps
+    }
+
     /// Selects the server state for the launch arguments the app is about to receive and clears earlier receipts.
     func configure(for launchArguments: [String]) {
         lock.lock(); defer { lock.unlock() }
         recorded = []
+        usedSteps = [:]
         if let index = launchArguments.firstIndex(of: Self.scenarioArgument), launchArguments.indices.contains(index + 1) {
             activeScenario = launchArguments[index + 1]
         } else {
             activeScenario = "default"
+        }
+    }
+
+    /// Sends every response withheld by a `hold` step, in arrival order.
+    func releaseHeldResponses() {
+        lock.lock()
+        let pending = heldResponses
+        heldResponses = []
+        lock.unlock()
+        for held in pending {
+            held.connection.send(content: held.data, completion: .contentProcessed { _ in held.connection.cancel() })
         }
     }
 
@@ -104,7 +143,10 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         lock.lock()
         let current = listener
         listener = nil
+        let withheld = heldResponses
+        heldResponses = []
         lock.unlock()
+        for held in withheld { held.connection.cancel() }
         current?.cancel()
     }
 
@@ -117,29 +159,62 @@ final class LoopbackFixtureServer: @unchecked Sendable {
                 connection.cancel()
                 return
             }
-            connection.send(content: self.respond(to: request), completion: .contentProcessed { _ in connection.cancel() })
+            let answer = self.respond(to: request)
+            if answer.hold {
+                self.lock.lock()
+                self.heldResponses.append(HeldResponse(connection: connection, data: answer.data))
+                self.lock.unlock()
+                return
+            }
+            connection.send(content: answer.data, completion: .contentProcessed { _ in connection.cancel() })
         }
     }
 
-    private func respond(to request: String) -> Data {
+    private func respond(to request: String) -> (data: Data, hold: Bool) {
         let lines = request.components(separatedBy: "\r\n")
         let requestLine = (lines.first ?? "").split(separator: " ")
         let method = requestLine.first.map(String.init) ?? ""
         let target = requestLine.count > 1 ? String(requestLine[1]) : ""
         let path = target.split(separator: "?", maxSplits: 1).first.map(String.init) ?? target
-        let hasAuthorization = lines.contains { $0.lowercased().hasPrefix("authorization:") }
+        let authorizationLine = lines.first { $0.lowercased().hasPrefix("authorization:") }
+        let bearer: String? = authorizationLine
+            .map { String($0.dropFirst("authorization:".count)).trimmingCharacters(in: .whitespaces) }
+            .flatMap { $0.hasPrefix("Bearer ") ? String($0.dropFirst("Bearer ".count)) : nil }
+
+        var status = 404
+        var body = Data()
+        var headers: [String: String] = [:]
+        var hold = false
 
         lock.lock()
-        recorded.append(FixtureReceipt(method: method, path: path, hasAuthorization: hasAuthorization))
-        let route = routesByScenario[activeScenario]?.first { $0.method == method && $0.path == path }
+        var step: Int?
+        if method == "GET", path == "/v1/items", let scripted = notesStepsByScenario[activeScenario] {
+            let used = usedSteps[activeScenario, default: []]
+            if let index = scripted.indices.first(where: { !used.contains($0) && scripted[$0].authorization == bearer }) {
+                usedSteps[activeScenario, default: []].insert(index)
+                step = index
+                status = scripted[index].status
+                body = scripted[index].body
+                headers = ["Content-Type": "application/json"]
+                hold = scripted[index].hold
+            }
+        } else if let route = routesByScenario[activeScenario]?.first(where: { $0.method == method && $0.path == path }) {
+            status = route.status
+            body = route.body
+            headers = route.headers
+        }
+        recorded.append(FixtureReceipt(
+            method: method,
+            path: path,
+            hasAuthorization: authorizationLine != nil,
+            step: step
+        ))
         lock.unlock()
 
-        let status = route?.status ?? 404
-        let body = route?.body ?? Data()
         var head = "HTTP/1.1 \(status) \(HTTPURLResponse.localizedString(forStatusCode: status))\r\n"
         head += "Content-Length: \(body.count)\r\nConnection: close\r\n"
-        for (name, value) in route?.headers ?? [:] { head += "\(name): \(value)\r\n" }
-        return Data(head.utf8) + Data("\r\n".utf8) + body
+        for (name, value) in headers { head += "\(name): \(value)\r\n" }
+        return (Data(head.utf8) + Data("\r\n".utf8) + body, hold)
     }
 }
 

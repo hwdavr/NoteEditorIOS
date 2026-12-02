@@ -19,6 +19,8 @@ enum SignInStatus: Equatable {
     case ready
     case pending
     case failed
+    /// The rejected session was cleared; the user must sign in again.
+    case expired
 }
 
 enum SignOutStatus: Equatable {
@@ -51,6 +53,17 @@ final class AuthViewModel {
         guard !restoreStarted else { return }
         restoreStarted = true
         apply(await repository.restoreSession())
+    }
+
+    /// Identity of the current session, for session-scoped screen state.
+    var activeIdentity: SessionIdentity? { activeAccount?.identity }
+
+    /// A protected request proved `identity` can no longer be used. Ignored when another session is current.
+    func sessionEnded(_ identity: SessionIdentity) {
+        guard activeAccount?.identity == identity else { return }
+        activeAccount = nil
+        signOutStatus = .idle
+        phase = .signedOut(.expired)
     }
 
     func signIn() async {

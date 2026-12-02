@@ -8,10 +8,16 @@ final class AppServices {
     /// Notes service endpoint. `nil` when release configuration is absent: callers must treat that as unavailable
     /// and never substitute a placeholder URL.
     let notesAPI: NotesAPIConfiguration?
+    let noteTitleRepository: NoteTitleRepository
 
-    init(sessionRepository: SessionRepository, notesAPI: NotesAPIConfiguration?) {
+    init(
+        sessionRepository: SessionRepository,
+        notesAPI: NotesAPIConfiguration?,
+        noteTitleRepository: NoteTitleRepository
+    ) {
         self.sessionRepository = sessionRepository
         self.notesAPI = notesAPI
+        self.noteTitleRepository = noteTitleRepository
     }
 
     static func live(
@@ -28,20 +34,35 @@ final class AppServices {
             authConfiguration = nil
         }
         let repository: DefaultSessionRepository
+        var restoring: SessionRepository?
         if let uiTest = UITestAuthConfiguration(arguments: arguments) {
             repository = DefaultSessionRepository(
                 gateway: uiTest.makeGateway(),
-                store: uiTest.makeStore(service: "\(bundleIdentifier).uitest.session")
+                store: uiTest.makeStore(service: "\(bundleIdentifier).uitest.session"),
+                renewer: uiTest.makeRenewer()
             )
+            if uiTest.holdRestore { restoring = HoldingRestoreSessionRepository(base: repository) }
         } else {
             repository = DefaultSessionRepository(
                 gateway: Auth0Gateway(configuration: authConfiguration),
-                store: KeychainSessionStore(service: "\(bundleIdentifier).session")
+                store: KeychainSessionStore(service: "\(bundleIdentifier).session"),
+                renewer: Auth0TokenRenewer(configuration: authConfiguration)
             )
         }
         let notesAPI = UITestLaunchConfiguration.apiConfiguration(arguments: arguments)
             ?? NotesAPIConfiguration.production(from: info)
-        return AppServices(sessionRepository: repository, notesAPI: notesAPI)
+        let noteTitles = DefaultNoteTitleRepository(
+            service: NotesService(configuration: notesAPI),
+            credentials: repository
+        )
+        return AppServices(sessionRepository: restoring ?? repository, notesAPI: notesAPI, noteTitleRepository: noteTitles)
+    }
+
+    func makeHomeViewModel(
+        identity: SessionIdentity,
+        onSessionEnded: @escaping (SessionIdentity) -> Void
+    ) -> HomeViewModel {
+        HomeViewModel(identity: identity, repository: noteTitleRepository, onSessionEnded: onSessionEnded)
     }
 
     func makeAuthViewModel() -> AuthViewModel {

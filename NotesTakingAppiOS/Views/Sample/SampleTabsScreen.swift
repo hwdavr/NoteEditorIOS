@@ -2,17 +2,24 @@ import SwiftUI
 
 struct SampleTabsScreen: View {
     @State private var model: SampleTabsViewModel
+    let homeModel: HomeViewModel
+    /// False only in the review preview of the idle Home state.
+    let loadsHomeOnAppear: Bool
     let account: AccountDisplayModel
     let signOutStatus: SignOutStatus
     let onSignOut: () -> Void
 
     init(
         model: SampleTabsViewModel = SampleTabsViewModel(),
+        homeModel: HomeViewModel,
+        loadsHomeOnAppear: Bool = true,
         account: AccountDisplayModel,
         signOutStatus: SignOutStatus,
         onSignOut: @escaping () -> Void
     ) {
         _model = State(initialValue: model)
+        self.homeModel = homeModel
+        self.loadsHomeOnAppear = loadsHomeOnAppear
         self.account = account
         self.signOutStatus = signOutStatus
         self.onSignOut = onSignOut
@@ -20,24 +27,14 @@ struct SampleTabsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .bottomTrailing) {
-                Group {
+            Group {
                 switch model.selectedTab {
-                case .home: HomeScreen()
+                case .home: HomeScreen(model: homeModel, loadsOnAppear: loadsHomeOnAppear)
                 case .folders: FoldersScreen()
                 case .settings: SettingsScreen(account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
                 }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                if model.selectedTab == .home {
-                    Image(systemName: "plus")
-                        .font(.title2)
-                        .foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
-                        .background(SampleColors.primary, in: RoundedRectangle(cornerRadius: 18))
-                        .padding(16)
-                        .accessibilityHidden(true)
-                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 5) {
                 tab(.home, title: "tabs_home_label", symbol: "house", identifier: "sample_tab_home")
                 tab(.folders, title: "tabs_folders_label", symbol: "folder", identifier: "sample_tab_folders")
@@ -50,7 +47,8 @@ struct SampleTabsScreen: View {
         }
         .foregroundStyle(SampleColors.text)
         .background(SampleColors.background.ignoresSafeArea())
-        .ignoresSafeArea(.container, edges: .bottom)
+        // Frame coordinates: content and the pinned tab bar are placed from the design edges, not the native insets.
+        .ignoresSafeArea(.container)
     }
 
     private func tab(_ value: SampleTab, title: LocalizedStringKey, symbol: String, identifier: String) -> some View {

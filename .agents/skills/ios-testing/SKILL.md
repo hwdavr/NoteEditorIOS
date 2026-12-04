@@ -29,7 +29,7 @@ completes and verifies the planned tests GREEN.
 - rule `SEC` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
-**Single lane** (`single-lane-generator`):
+**Single-change plan (`api-contract-update`)**:
 - `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
 - `$FEATURE_DIR/implementation-plan.md` — approved Rule Applicability decisions and triggers
 
@@ -42,7 +42,7 @@ completes and verifies the planned tests GREEN.
 ## Execute
 
 ### 1. Execute Planned Tests
-For the single lane, read the approved `$FEATURE_DIR/test-plan.md` and the Rule Applicability
+For a single-change plan, read the approved `$FEATURE_DIR/test-plan.md` and the Rule Applicability
 matrix in `implementation-plan.md`. For the sliced lane, read the selected
 user story and its acceptance-test rows in `$FEATURE_DIR/test-plan.md`, the
 matching `verification` and `production_journey` entries in `$FEATURE_DIR/feature_list.json`,
@@ -95,7 +95,7 @@ gestures, return boundary, and visible post-return assertion.
 New or updated test files.
 New or updated shared JSON scenarios in `sharedContracts/test-scenarios/`.
 
-Single lane: the `single-lane-generator testing` gate records the Testing stage when it passes. Sliced lane: record `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Test --slice <feature_id> --platform ios -- <the traceability check>`. Write the test count and coverage in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
+Single-change plan: the `api-contract-update testing` gate records the Testing stage when it passes. Sliced lane: record `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Test --slice <feature_id> --platform ios -- <the traceability check>`. Write the test count and coverage in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
 
 ---
 

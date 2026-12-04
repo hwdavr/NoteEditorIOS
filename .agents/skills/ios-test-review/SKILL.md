@@ -112,7 +112,7 @@ For bug fixes, confirm that the reproduction test was red before the fix, is gre
 
 Produce a report from `harness/templates/test-review-template.md`:
 
-- **Single lane** (`feature-review`): `$FEATURE_DIR/test_review.md`
+- **Single-change plan** (`feature-review`): `$FEATURE_DIR/test_review.md`
 - **Sliced lane** (`harness-evaluation`): `$FEATURE_DIR/test_review_{feature_id}.md`
 
 The report must include evidence provenance, the complete traceability matrix, test-quality findings, coverage distribution, and an overall verdict. Update the active summary only after both test and code review verdicts are known.

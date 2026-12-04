@@ -23,7 +23,7 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 - rules `NAV`, `ANL`, and `OBS` only when their Rule Applicability decision is `Required` or excepted
 - rule `SEC` when `SEC` is Required or excepted, or the slice newly triggers Keychain, ATS, WKWebView, AI/model, SDK, or security-sensitive boundaries
 
-**Single lane** (`single-lane-generator`) and the bug-fixing skill's Implementation stage:
+**Single-change plan** (`api-contract-update`) and the bug-fixing skill's Implementation stage:
 - `$FEATURE_DIR/implementation-plan.md` — approved plan: Rule Applicability, file list, UI State Stages
 - `$FEATURE_DIR/intent.md`, `design.md`, and `specs/` deltas — approved behavior and screen design (if UI changes involved)
 - `$FEATURE_DIR/design/` — approved mockups and `*.layout.json` (view these before implementing UI)

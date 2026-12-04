@@ -49,7 +49,7 @@ bash harness/scripts/tests/platform/ios/stage-artifacts-lanes-contract-test.sh
 bash harness/scripts/tests/rule-applicability-contract-test.sh
 python3 harness/scripts/tests/platform/ios/ux-design-stage-contract-test.py
 bash harness/scripts/tests/platform/ios/bug-reproduction-stage-contract-test.sh
-bash harness/scripts/tests/single-lane-generator-testing-stage-contract-test.sh
+bash harness/scripts/tests/api-contract-update-testing-stage-contract-test.sh
 bash harness/scripts/tests/sliced-lane-generator-artifacts-contract-test.sh
 bash harness/scripts/tests/platform/ios/project-doc-location-contract-test.sh
 python3 harness/scripts/tests/qa-bug-handoff-contract-test.py
@@ -65,7 +65,7 @@ bash harness/scripts/tests/platform/ios/acceptance-test-traceability-contract-te
 **Must pass** before a slice is marked tested or evaluated. Each acceptance Test ID maps to one declared
 XCTest / Swift Testing method under `NotesTakingAppiOSTests/` or `NotesTakingAppiOSUITests/`, an
 `xcodebuild test -only-testing:<Target>/<Class>[/<method>]` selector, its declared shared scenario(s), and
-successful evidence. Single-lane plans are checked by `check-single-lane-traceability.py`, which reads
+successful evidence. Single-change plans (bug fix, API update) are checked by `check-single-lane-traceability.py`, which reads
 passing evidence from the `.xcresult` (or a JUnit report converted from it).
 
 ### 7. Rendered output, production journeys, and IME boundary

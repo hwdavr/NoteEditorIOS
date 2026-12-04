@@ -316,6 +316,7 @@ class QUICK_CHANGE:
     STRINGS = re.compile(rf"^{APP_TARGET}/.*(?:\.xcstrings|/[\w-]+\.lproj/Localizable\.strings)$")
     EXTRA_ALLOWED = {
         "behavior": [STRINGS],
+        "screen": [STRINGS],
         "appearance": [STRINGS, re.compile(rf"^{APP_TARGET}/.*\.xcassets/"), re.compile(rf"^{APP_TARGET}/.*/Fonts?/[^/]+$")],
     }
     APPEARANCE_FORBIDDEN = re.compile(r"ViewModel|UiState|UIState|Mapper|UseCase|/Data/|/Domain/|/Services/|Navigation")
@@ -324,14 +325,22 @@ class QUICK_CHANGE:
                                r"\bNavigationStack\s*[({]|\.navigationDestination\s*\(")
     SWIFTUI_VIEW = re.compile(r":\s*(?:some\s+)?View\b[^\n]*\{|\bvar\s+body\s*:\s*some\s+View\b")
     SCOPE = f"{APP_TARGET} Swift{{extra}}, test targets"
-    EXTRA_LABELS = {"behavior": ", String Catalog", "appearance": ", String Catalog, asset catalogs, fonts"}
+    EXTRA_LABELS = {"behavior": ", String Catalog", "screen": ", String Catalog",
+                    "appearance": ", String Catalog, asset catalogs, fonts"}
+    # screen kind (a low-risk new screen): an existing NavigationStack may gain one destination; the change may
+    # not add a stack or split view or handle URLs (counted against the base); the app entry and root view stay out.
+    SCREEN_NAV_CODE = re.compile(r"\bNavigationStack\s*[({]|\.navigationDestination\s*\(")
+    SCREEN_FORBIDDEN_ADDED = re.compile(r"\bNavigationStack\s*[({]|\bNavigationSplitView\b|\.onOpenURL\b|"
+                                        r"\.handlesExternalEvents\b")
+    SCREEN_ROOT_NAV = re.compile(rf"^{APP_TARGET}/(?:{APP_TARGET}App|ContentView)\.swift$")
+    SCREEN_NEW_FILE_FORBIDDEN = re.compile(r"/Data/|/Services/")
     APPEARANCE_PATH_MESSAGE = ("an appearance change edits SwiftUI views under Views/ or DesignSystem/ only (no ViewModel, "
                                "UI state, mapper, use case, data, domain, service, or navigation file)")
     NEW_APPEARANCE_FILE = "new file; an appearance change edits existing SwiftUI view files only"
     NOT_UI_FILE = "not a SwiftUI view file; an appearance change edits SwiftUI views only"
     CONTAINS_UI = "contains a SwiftUI view; only a behavior or appearance quick change may edit existing screens"
     NEW_UI_FILE = ("new SwiftUI view file; quick change edits existing screens only "
-                   "(new screens/components use harness-planning)")
+                   "(a low-risk new screen uses the screen kind; new components use harness-planning)")
     CONTRACT_CODE_SCOPE = "SwiftData schema/migration, API, or navigation changes are outside quick-change scope"
     STRUCTURAL_TEST = "structural accessibility test"
 

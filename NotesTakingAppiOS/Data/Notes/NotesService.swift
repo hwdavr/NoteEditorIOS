@@ -12,6 +12,9 @@ struct NoteItemDTO: Decodable, Sendable {
     let id: String?
     let type: String?
     let name: String?
+    var content: String? = nil
+    let parentId: String?
+    let updatedAt: String?
     let deletedAt: String?
 }
 
@@ -32,7 +35,7 @@ enum NotesServiceError: Error, Equatable, Sendable {
     case malformedBody
 }
 
-/// `GET /v1/items?type=note` with a bearer token, per `sharedContracts/openapi.yaml`.
+/// `GET /v1/items` with a bearer token, per `sharedContracts/openapi.yaml`.
 struct NotesService: Sendable {
     static let maxResponseBytes = 4 * 1_024 * 1_024
 
@@ -63,7 +66,7 @@ struct NotesService: Sendable {
             throw NotesServiceError.notConfigured
         }
         components.path = "/v1/items"
-        components.queryItems = [URLQueryItem(name: "type", value: "note")]
+        components.queryItems = nil
         guard let url = components.url else { throw NotesServiceError.notConfigured }
 
         var request = URLRequest(url: url)

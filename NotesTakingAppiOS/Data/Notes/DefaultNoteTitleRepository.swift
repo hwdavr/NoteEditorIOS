@@ -10,6 +10,10 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
     let credentials: SessionCredentialProviding
 
     func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle] {
+        try await loadHome(for: identity).titles
+    }
+
+    func loadHome(for identity: SessionIdentity) async throws -> HomePreview {
         var grant = try await grant { try await credentials.accessGrant(for: identity) }
         var replayed = false
         while true {
@@ -23,7 +27,7 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
             case .items(let items):
                 // A sign-out or newer sign-in during the request makes this result stale.
                 _ = try await self.grant { try await credentials.accessGrant(for: identity) }
-                return Self.map(items)
+                return Self.mapHome(items)
             case .unauthorized:
                 if replayed {
                     await credentials.invalidate(grant)
@@ -48,13 +52,53 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
     }
 
     static func map(_ items: [NoteItemDTO]) -> [NoteTitle] {
-        var seen = Set<String>()
-        var titles: [NoteTitle] = []
-        for item in items where item.deletedAt == nil && (item.type == nil || item.type == "note") {
-            guard let title = NoteTitle(id: item.id, title: item.name), seen.insert(title.id).inserted else { continue }
-            titles.append(title)
-            if titles.count == maxTitles { break }
+        mapHome(items).titles
+    }
+
+    static func mapHome(_ items: [NoteItemDTO]) -> HomePreview {
+        var unique: [String: NoteItemDTO] = [:]
+        for item in items where item.deletedAt == nil {
+            guard let rawID = item.id, !rawID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  item.type == "folder" || item.type == "note", unique[rawID] == nil else { continue }
+            unique[rawID] = item
         }
-        return titles
+        let formatter = ISO8601DateFormatter()
+        let fractionalFormatter = ISO8601DateFormatter()
+        fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var folders: [String: (name: String, date: Date)] = [:]
+        for (id, item) in unique where item.type == "folder" {
+            guard let name = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+                  let timestamp = item.updatedAt,
+                  let date = fractionalFormatter.date(from: timestamp) ?? formatter.date(from: timestamp) else { continue }
+            folders[id] = (name, date)
+        }
+        var counts: [String: Int] = [:]
+        var titles: [NoteTitle] = []
+        var seenNotes = Set<String>()
+        for item in items where item.deletedAt == nil && item.type == "note" {
+            guard let id = item.id, let canonical = unique[id], canonical.type == "note",
+                  let title = NoteTitle(
+                    id: id,
+                    title: item.name,
+                    body: HomePreviewContentMapper.toPreviewText(item.content)
+                  ), seenNotes.insert(title.id).inserted else { continue }
+            titles.append(title)
+            var parent = item.parentId
+            var visited = Set<String>()
+            while let folderID = parent, visited.insert(folderID).inserted, folders[folderID] != nil {
+                counts[folderID, default: 0] += 1
+                parent = unique[folderID]?.parentId
+            }
+        }
+        var previews: [FolderPreview] = []
+        for (id, folder) in folders {
+            previews.append(FolderPreview(id: id, name: folder.name, updatedAt: folder.date,
+                                          noteCount: counts[id, default: 0]))
+        }
+        previews.sort { left, right in
+            if left.updatedAt == right.updatedAt { return left.id < right.id }
+            return left.updatedAt > right.updatedAt
+        }
+        return HomePreview(folders: previews, titles: titles)
     }
 }

@@ -5,6 +5,13 @@ import Testing
 /// Ordered Notes answers for one test. Each request is matched to the first unused step whose authorization equals its
 /// bearer token; a held step is withheld until the test releases it. Receipts keep the matched step index only.
 final class NotesStubScript: @unchecked Sendable {
+    struct RequestReceipt: Equatable {
+        let method: String
+        let path: String
+        let query: String?
+        let hasBearerAuthorization: Bool
+    }
+
     struct Step {
         let authorization: String
         let status: Int
@@ -29,6 +36,7 @@ final class NotesStubScript: @unchecked Sendable {
     private var withheld: [Withheld] = []
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private var matched: [Int?] = []
+    private var requests: [RequestReceipt] = []
 
     init(steps: [Step]) {
         self.steps = steps
@@ -37,10 +45,18 @@ final class NotesStubScript: @unchecked Sendable {
     /// Matched step index per request, in arrival order; `nil` for a request no step answered.
     var receiptSteps: [Int?] { lock.withLock { matched } }
 
+    var requestReceipts: [RequestReceipt] { lock.withLock { requests } }
+
     var unmatchedCount: Int { lock.withLock { matched.filter { $0 == nil }.count } }
 
-    func answer(token: String, proto: NotesStubURLProtocol) -> Answer {
+    func answer(request: URLRequest, token: String, proto: NotesStubURLProtocol) -> Answer {
         lock.lock()
+        requests.append(RequestReceipt(
+            method: request.httpMethod ?? "",
+            path: request.url?.path ?? "",
+            query: request.url?.query,
+            hasBearerAuthorization: (request.value(forHTTPHeaderField: "Authorization") ?? "").hasPrefix("Bearer ")
+        ))
         guard let index = steps.indices.first(where: { !used.contains($0) && steps[$0].authorization == token }) else {
             matched.append(nil)
             lock.unlock()
@@ -119,7 +135,7 @@ final class NotesStubURLProtocol: URLProtocol {
         }
         let header = request.value(forHTTPHeaderField: "Authorization") ?? ""
         let token = header.hasPrefix("Bearer ") ? String(header.dropFirst("Bearer ".count)) : ""
-        switch script.answer(token: token, proto: self) {
+        switch script.answer(request: request, token: token, proto: self) {
         case .deliver(let step):
             deliver(step)
         case .held:
@@ -292,6 +308,111 @@ private func signedIn(
 /// `DefaultSessionRepository` together; only the HTTP answers (`notes-authenticated-titles.json`), the renewal provider
 /// (fixture renewal responses) and the hosted browser (fixture grants) are doubles.
 struct NotesSessionIntegrationTests {
+    @Test func testHomePreviewExtractsReadableBody() async throws {
+        let scenario = try SharedScenario.load("home-preview-rich-content.json")
+        try scenario.requireScenarioID("home-preview-rich-content")
+        let mock = try #require((scenario.json["apiMocks"] as? [[String: Any]])?.first)
+        let responseItems = try #require(mock["response"] as? [[String: Any]])
+        let body = try JSONSerialization.data(withJSONObject: responseItems)
+        let expectedRoot = try #require(scenario.json["expected"] as? [String: Any])
+        let expectedDomain = try #require(expectedRoot["domain"] as? [String: Any])
+        let expectedNotes = try #require(expectedDomain["notes"] as? [[String: Any]])
+        let expectedIDs = expectedNotes.compactMap { $0["id"] as? String }
+        let expectedTitles = expectedNotes.compactMap { $0["title"] as? String }
+        let expectedBodies = expectedNotes.map { $0["body"] as? String }
+        let grants = try SharedScenario.load("auth0-token-grants.json")
+        let account = try accountResult("authorizationCodeGrant", in: grants)
+        let (sessionRepository, _, identity) = try await signedIn(account, renewer: nil)
+        let (service, script) = try makeNotesService([
+            NotesStubScript.Step(authorization: account.credentials.accessToken, status: 200, body: body, hold: false)
+        ])
+
+        let home = try await DefaultNoteTitleRepository(service: service, credentials: sessionRepository).loadHome(for: identity)
+
+        #expect(home.titles.map(\.id) == expectedIDs)
+        #expect(home.titles.map(\.title) == expectedTitles)
+        #expect(home.titles.map(\.body) == expectedBodies)
+        #expect(script.requestReceipts == [NotesStubScript.RequestReceipt(
+            method: "GET", path: "/v1/items", query: nil, hasBearerAuthorization: true
+        )])
+        #expect(script.receiptSteps == [0])
+        #expect(script.unmatchedCount == 0)
+    }
+
+    @Test func loadsMixedItems() async throws {
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        try scenario.requireScenarioID("home-preview-items")
+        let mock = try #require((scenario.json["apiMocks"] as? [[String: Any]])?.first)
+        let responseItems = try #require(mock["response"] as? [[String: Any]])
+        let body = try JSONSerialization.data(withJSONObject: responseItems)
+        let grants = try SharedScenario.load("auth0-token-grants.json")
+        let account = try accountResult("authorizationCodeGrant", in: grants)
+        let (sessionRepository, _, identity) = try await signedIn(account, renewer: nil)
+        let (service, script) = try makeNotesService([
+            NotesStubScript.Step(authorization: account.credentials.accessToken, status: 200, body: body, hold: false)
+        ])
+
+        let home = try await DefaultNoteTitleRepository(service: service, credentials: sessionRepository).loadHome(for: identity)
+
+        #expect(script.requestReceipts == [NotesStubScript.RequestReceipt(
+            method: "GET", path: "/v1/items", query: nil, hasBearerAuthorization: true
+        )])
+        #expect(script.receiptSteps == [0])
+        #expect(script.unmatchedCount == 0)
+        #expect(home.folders.map(\.id) == ["empty", "root", "nested"])
+        #expect(home.folders.map(\.noteCount) == [0, 2, 1])
+        #expect(home.titles.map(\.id) == ["note-1", "note-2"])
+        #expect(home.titles.map(\.title) == ["Direct", "Nested"])
+        #expect(home.titles.map(\.body) == ["Direct body", "Nested body"])
+    }
+
+    @Test func countsDeepDescendantsOnceAndTerminatesFolderCycles() async throws {
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        try scenario.requireScenarioID("home-preview-items")
+        let mock = try #require((scenario.json["apiMocks"] as? [[String: Any]])?.first)
+        var items = try #require(mock["response"] as? [[String: Any]])
+        let folderTemplate = try #require(items.first { $0["type"] as? String == "folder" })
+        let noteTemplate = try #require(items.first { $0["type"] as? String == "note" })
+        var deep = folderTemplate
+        deep["id"] = "deep"
+        deep["parentId"] = "nested"
+        deep["name"] = "Deep"
+        var deepNote = noteTemplate
+        deepNote["id"] = "note-deep"
+        deepNote["parentId"] = "deep"
+        deepNote["name"] = "Deep note"
+        var cycleA = folderTemplate
+        cycleA["id"] = "cycle-a"
+        cycleA["parentId"] = "cycle-b"
+        cycleA["name"] = "Cycle A"
+        var cycleB = folderTemplate
+        cycleB["id"] = "cycle-b"
+        cycleB["parentId"] = "cycle-a"
+        cycleB["name"] = "Cycle B"
+        var cycleNote = noteTemplate
+        cycleNote["id"] = "cycle-note"
+        cycleNote["parentId"] = "cycle-a"
+        cycleNote["name"] = "Cycle note"
+        items.append(contentsOf: [deep, deepNote, cycleA, cycleB, cycleNote])
+        let body = try JSONSerialization.data(withJSONObject: items)
+        let grants = try SharedScenario.load("auth0-token-grants.json")
+        let account = try accountResult("authorizationCodeGrant", in: grants)
+        let (sessionRepository, _, identity) = try await signedIn(account, renewer: nil)
+        let (service, script) = try makeNotesService([
+            NotesStubScript.Step(authorization: account.credentials.accessToken, status: 200, body: body, hold: false)
+        ])
+
+        let home = try await DefaultNoteTitleRepository(service: service, credentials: sessionRepository).loadHome(for: identity)
+
+        #expect(Dictionary(uniqueKeysWithValues: home.folders.map { ($0.id, $0.noteCount) }) == [
+            "root": 3, "nested": 2, "deep": 1, "cycle-a": 1, "cycle-b": 1, "empty": 0
+        ])
+        #expect(home.titles.map(\.id) == ["note-1", "note-2", "note-deep", "cycle-note"])
+        #expect(script.requestReceipts.count == 1)
+        #expect(script.requestReceipts.first?.path == "/v1/items")
+        #expect(script.unmatchedCount == 0)
+    }
+
     @Test func testAuthenticationPreserveRenewalCredentials() async throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")

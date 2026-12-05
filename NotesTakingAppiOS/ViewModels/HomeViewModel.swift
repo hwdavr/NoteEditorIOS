@@ -5,6 +5,7 @@ import Observation
 struct NoteTitleItem: Equatable, Identifiable {
     let id: String
     let title: String
+    var body: String? = nil
 }
 
 enum HomeNotesState: Equatable {
@@ -22,6 +23,7 @@ enum HomeNotesState: Equatable {
 @Observable
 final class HomeViewModel {
     private(set) var state: HomeNotesState = .idle
+    private(set) var folders: [FolderPreview] = []
 
     @ObservationIgnored private let identity: SessionIdentity
     @ObservationIgnored private let repository: NoteTitleRepository
@@ -55,11 +57,12 @@ final class HomeViewModel {
         loadTask?.cancel()
         requestID += 1
         let request = requestID
+        folders = []
         state = .loading
         loadTask = Task { [repository, identity] in
-            let outcome: Result<[NoteTitle], NoteTitleError>
+            let outcome: Result<HomePreview, NoteTitleError>
             do {
-                outcome = .success(try await repository.loadTitles(for: identity))
+                outcome = .success(try await repository.loadHome(for: identity))
             } catch let error as NoteTitleError {
                 outcome = .failure(error)
             } catch {
@@ -69,11 +72,12 @@ final class HomeViewModel {
         }
     }
 
-    private func finish(_ outcome: Result<[NoteTitle], NoteTitleError>, request: Int) {
+    private func finish(_ outcome: Result<HomePreview, NoteTitleError>, request: Int) {
         guard request == requestID, !Task.isCancelled else { return }
         switch outcome {
-        case .success(let titles):
-            state = titles.isEmpty ? .empty : .loaded(Self.items(from: titles))
+        case .success(let preview):
+            folders = preview.folders
+            state = .loaded(Self.items(from: preview.titles))
         case .failure(.sessionChanged):
             // The session this model belongs to is gone; the owner replaces the model.
             state = .idle
@@ -86,6 +90,6 @@ final class HomeViewModel {
     }
 
     static func items(from titles: [NoteTitle]) -> [NoteTitleItem] {
-        titles.map { NoteTitleItem(id: $0.id, title: $0.title ?? String(localized: "home_untitled_note_label")) }
+        titles.map { NoteTitleItem(id: $0.id, title: $0.title ?? String(localized: "home_untitled_note_label"), body: $0.body) }
     }
 }

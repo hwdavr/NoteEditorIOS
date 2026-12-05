@@ -13,7 +13,7 @@ live in `harness/templates/test-review-template.md`.
 
 ## Load
 
-- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification` or `## Tests` is the test mapping, `## Result` the runs) and its `specs/` deltas or cited `AC-###`.
+- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
 - All test files mapped by the active plan, sprint contract, or `intent.md`, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
   `harness/templates/test-review-template.md`, and
@@ -117,7 +117,7 @@ When the source requirements include the category below, verify both the success
 
 From evidence with clear provenance, assess whether coverage is concentrated on trivial code rather than behavior branches. Flag new domain use cases and ViewModels below 90% and overall coverage below 80%.
 
-For bug fixes, confirm that the reproduction test was red before the fix, is green afterward, and contains no uncontrolled timing or threading. A fast `behavior`, `bug-fix`, or `screen` change records both runs as `RED:` and `GREEN:` under `## Tests`.
+For bug fixes, confirm that the reproduction test was red before the fix, is green afterward, and contains no uncontrolled timing or threading. A fast `behavior`, `bug-fix`, or `screen` change records both runs as `RED:` and `GREEN:` under `## Verification`.
 
 ## Output
 

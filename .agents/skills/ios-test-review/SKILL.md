@@ -13,7 +13,8 @@ live in `harness/templates/test-review-template.md`.
 
 ## Load
 
-- All test files mapped by the active plan or sprint contract, plus the production files that implement the mapped behavior.
+- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification` or `## Tests` is the test mapping, `## Result` the runs) and its `specs/` deltas or cited `AC-###`.
+- All test files mapped by the active plan, sprint contract, or `intent.md`, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
   `harness/templates/test-review-template.md`, and
   `harness/templates/rule-applicability-template.md`.
@@ -50,16 +51,18 @@ from the common harness root):
 bash harness/scripts/check-acceptance-test-traceability.sh --platform ios "$FEATURE_DIR" --evaluate
 ```
 
+Fast/standard: `check-quick-change.sh --platform ios` proves every delta `AC-###` is mapped; confirm each mapped test exists, ran, and proves its outcome.
+
 1. Record the current commit, changed files, selected feature/slice, and the source paths used for review.
 2. For every recorded test or coverage result, capture the command, exit code, timestamp, commit (when available), and whether it was:
    - **Independently executed** during this review;
    - **Recorded testing-stage evidence**; or
    - **Up-to-date / not executed**.
-3. Do not call recorded or up-to-date evidence a fresh passing execution. Runtime commands belong to Stage 4 of the active review workflow; cite their result once that stage has run.
+3. Never call recorded or up-to-date evidence a fresh passing run; cite runtime results once the review workflow has run them.
 
 ### B2. Build complete requirement-to-test traceability
 
-List every functional requirement, acceptance criterion, and documented edge case from the active `specs/` deltas, `implementation-plan.md`, and `test-plan.md`. Add one row per requirement to the review report with:
+List every functional requirement, acceptance criterion, and documented edge case from the active `specs/` deltas, `implementation-plan.md`, and `test-plan.md` (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
 
 | Source ID | Required behavior | Test file + method | Production trigger exercised | Observable assertion | Evidence status | Result |
 |---|---|---|---|---|---|---|
@@ -74,7 +77,15 @@ Mark a row **REVISION REQUIRED** when any of the following is true:
 - The test clicks a control but does not assert the callback result, state transition, navigation result, system permission result, or user-visible outcome required by the source requirement.
 - The test asserts a callback was invoked but does not assert the resulting UI or lifecycle effect where the requirement is user-visible.
 - The test is the only caller of a completion callback or state transition that has no production call site.
-- The FR names multiple outcomes (e.g. a serialization round-trip *and* graceful fallback for missing/unknown fields, or a happy path *and* an error/fallback path) but only one of them is mapped to a test — the untested outcome must be marked `REVISION REQUIRED`, even when the happy-path test passes.
+- The FR names several outcomes (happy path and a fallback, error, or boundary; see B2a) but only one is mapped to a test.
+
+### B2a. Derive edge cases from the requirements
+
+From each FR/AC text (`WHEN`, `THEN`, `SHALL`, conditions, limits, failures), derive its outcomes:
+success, each error, each boundary or limit, empty input, and each state branch the text implies.
+Add a row tagged `derived` per outcome; one without an exercising test is `REVISION REQUIRED`. Do not
+invent requirements: report a missing one as a specification gap. This is the edge-case review for
+fast and standard changes, which have no `test-plan.md`.
 
 ### B3. Review test quality and boundaries
 
@@ -106,14 +117,13 @@ When the source requirements include the category below, verify both the success
 
 From evidence with clear provenance, assess whether coverage is concentrated on trivial code rather than behavior branches. Flag new domain use cases and ViewModels below 90% and overall coverage below 80%.
 
-For bug fixes, confirm that the reproduction test was red before the fix, is green afterward, and contains no uncontrolled timing or threading.
+For bug fixes, confirm that the reproduction test was red before the fix, is green afterward, and contains no uncontrolled timing or threading. A fast `behavior`, `bug-fix`, or `screen` change records both runs as `RED:` and `GREEN:` under `## Tests`.
 
 ## Output
 
 Produce a report from `harness/templates/test-review-template.md`:
 
-- **Single-change plan** (`feature-review`): `$FEATURE_DIR/test_review.md`
-- **Sliced lane** (`harness-evaluation`): `$FEATURE_DIR/test_review_{feature_id}.md`
+- **Standard**: placement and labelling follow `standard-change` (Completion checklist, Review); untested derived outcomes block. Independent review: `$CHANGE_DIR/test_review.md` (also single-change plan); sliced: `$FEATURE_DIR/test_review_{feature_id}.md`.
 
 The report must include evidence provenance, the complete traceability matrix, test-quality findings, coverage distribution, and an overall verdict. Update the active summary only after both test and code review verdicts are known.
 
@@ -122,7 +132,7 @@ The report must include evidence provenance, the complete traceability matrix, t
 All of the following are mechanically verifiable:
 
 - [ ] Every FR, AC, and documented edge case in the active baseline has a traceability row.
-- [ ] Every named outcome within an FR (happy path, fallback, error, boundary, compatibility) is covered by its own test; no FR is approved on a happy-path test alone when it promises more.
+- [ ] Every named or derived (B2a) outcome within an FR (happy path, fallback, error, boundary, compatibility) is covered by its own test; no FR is approved on a happy-path test alone when it promises more.
 - [ ] Every row identifies a real production trigger and an observable assertion, or is explicitly marked `REVISION REQUIRED`.
 - [ ] Test, coverage, and runtime-check evidence records command, exit code, provenance, and scope.
 - [ ] No mapped test is approved when it is setter-only, assertion-free, test-only callback wiring, or otherwise detached from the specified behavior.
@@ -130,6 +140,6 @@ All of the following are mechanically verifiable:
 - [ ] Regression reproduction is confirmed for bug fixes.
 - [ ] The active workflow's test-review report exists with an evidence-based verdict.
 
-**APPROVED →** Return to the active workflow and proceed to Code Review.
+**APPROVED →** Return to the active workflow and proceed to code review. Unscored: no open blocking finding.
 
-**REVISION REQUIRED →** Return to Testing or Implementation according to the missing behavior's root cause. Do not approve a feature with an unverified required traceability row.
+**REVISION REQUIRED →** Rigorous: return to Testing or Implementation according to the missing behavior's root cause. Fast/standard: fix tests, re-run, repeat. Do not approve a feature with an unverified required traceability row.

@@ -60,6 +60,24 @@ fi
 
 assert_contains "$valid_output" "All navigation rules passed"
 
+no_routes_output=$(NAVIGATION_SOURCE_ROOT="$FIXTURE_ROOT/no-routes" bash "$CHECKER" 2>&1) || \
+    fail "a root stack without routes should pass: $no_routes_output"
+assert_contains "$no_routes_output" "All navigation rules passed"
+
+set +e
+unhandled_output=$(NAVIGATION_SOURCE_ROOT="$FIXTURE_ROOT/unhandled-route" bash "$CHECKER" 2>&1)
+unhandled_status=$?
+set -e
+[[ $unhandled_status -ne 0 ]] || fail "an unhandled value-based route unexpectedly passed"
+assert_contains "$unhandled_output" "root navigation must handle typed routes"
+
+set +e
+path_output=$(NAVIGATION_SOURCE_ROOT="$FIXTURE_ROOT/unhandled-path" bash "$CHECKER" 2>&1)
+path_status=$?
+set -e
+[[ $path_status -ne 0 ]] || fail "an unhandled navigation path unexpectedly passed"
+assert_contains "$path_output" "root navigation must handle typed routes"
+
 set +e
 production_output=$(bash "$CHECKER" 2>&1)
 production_status=$?

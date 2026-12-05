@@ -44,8 +44,8 @@ private struct ReviewTitleRepository: NoteTitleRepository {
     )
 }
 
-@MainActor private func onboardingReviewTabsModel(_ tab: SampleTab) -> SampleTabsViewModel {
-    let model = SampleTabsViewModel()
+@MainActor private func onboardingReviewTabsModel(_ tab: AppTab) -> TabSelectionViewModel {
+    let model = TabSelectionViewModel()
     model.selectTab(tab)
     return model
 }
@@ -73,7 +73,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("home-signed-in") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.home),
         homeModel: onboardingReviewHome(.pending),
         loadsHomeOnAppear: false,
@@ -85,7 +85,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("home-loading-titles") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.home),
         homeModel: onboardingReviewHome(.pending),
         loadsHomeOnAppear: true,
@@ -97,7 +97,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("home-loaded-titles") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.home),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,
@@ -109,7 +109,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("home-empty-titles") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.home),
         homeModel: onboardingReviewHome(.empty),
         loadsHomeOnAppear: true,
@@ -121,7 +121,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("home-title-load-error") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.home),
         homeModel: onboardingReviewHome(.failure),
         loadsHomeOnAppear: true,
@@ -133,7 +133,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("folders-signed-in-preview") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.folders),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,
@@ -145,7 +145,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("settings-signed-in") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.settings),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,
@@ -157,7 +157,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("settings-signed-in-single-identity") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.settings),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,
@@ -169,7 +169,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("settings-signed-in-profile-unavailable") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.settings),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,
@@ -181,7 +181,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("settings-signing-out") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.settings),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,
@@ -193,7 +193,7 @@ private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", e
 }
 
 #Preview("settings-sign-out-error") {
-    SampleTabsScreen(
+    MainTabsScreen(
         model: onboardingReviewTabsModel(.settings),
         homeModel: onboardingReviewHome(.titles),
         loadsHomeOnAppear: true,

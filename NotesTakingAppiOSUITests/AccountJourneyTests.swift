@@ -3,7 +3,7 @@ import XCTest
 /// XCUITest rows TC-US-1-01 to TC-US-1-34 (US-1). Rows that need the hosted Auth0 browser are MOCK-VERIFIED: the app
 /// is launched with `-UITesting`, which composes a fake Auth0 gateway and an isolated Keychain session store (see
 /// `UITestAuthComposition`); the repository, view models and screens are production code. Real hosted login is not
-/// verified by automation. TC-US-1-15 needs replacement-install builds and fails as BLOCKED.
+/// verified by automation. TC-US-1-15 (replacement install) is verified manually, not here.
 final class AccountJourneyTests: UITestHTTPTestCase {
     private var baseArguments: [String] = []
 
@@ -211,11 +211,6 @@ final class AccountJourneyTests: UITestHTTPTestCase {
         expectNoTabs()
     }
 
-    /// TC-US-1-15
-    func testAuthenticationRetainCredentialsAcrossUpdates() throws {
-        throw UITestBlocked(reason: "replacement-install verification needs a signed earlier debug build and a newer signed build under the same app identity; neither artifact is configured")
-    }
-
     // MARK: App navigation and Settings (app-navigation-and-settings.md)
 
     /// TC-US-1-16
@@ -261,13 +256,13 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     // MARK: Sample tabs (sample-tabs.md)
 
     /// TC-US-1-20
-    func testSampleTabsOpenTheSignedInTabs() throws {
+    func testAppTabsOpenTheSignedInTabs() throws {
         try launchSignedIn()
         expectTabShellWithHomeSelected()
     }
 
     /// TC-US-1-21
-    func testSampleTabsSelectATab() throws {
+    func testAppTabsSelectATab() throws {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
@@ -281,7 +276,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     /// TC-US-1-22
-    func testSampleTabsReselectTheCurrentTab() throws {
+    func testAppTabsReselectTheCurrentTab() throws {
         try launchSignedIn()
         app.buttons["sample_tab_home"].tap()
         app.buttons["sample_tab_home"].tap()
@@ -290,7 +285,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     /// TC-US-1-23
-    func testSampleTabsKeepTheTabsBehindOnboarding() throws {
+    func testAppTabsKeepTheTabsBehindOnboarding() throws {
         launch()
         expectOnboarding()
         expectNoTabs()
@@ -303,7 +298,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     /// TC-US-1-24
-    func testSampleTabsViewRetainedIllustrativeContent() throws {
+    func testAppTabsViewRetainedIllustrativeContent() throws {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
@@ -314,7 +309,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     /// TC-US-1-25
-    func testSampleTabsUnrelatedSecondaryActionsRemainInactive() throws {
+    func testAppTabsUnrelatedSecondaryActionsRemainInactive() throws {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
@@ -325,7 +320,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     /// TC-US-1-26
-    func testSampleTabsRemoveSignedOutAccountPlaceholders() throws {
+    func testAppTabsRemoveSignedOutAccountPlaceholders() throws {
         try launchSignedIn()
         openSettings()
         XCTAssertFalse(app.buttons["onboarding_log_in"].exists, "signed-out placeholder shown in a signed-in session")
@@ -333,7 +328,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     /// TC-US-1-27
-    func testSampleTabsRemoveIllustrativeHomeNotes() throws {
+    func testAppTabsRemoveIllustrativeHomeNotes() throws {
         try launchSignedIn()
         // Home content container: exposed in every Home state (titles, empty, loading, error).
         XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].waitForExistence(timeout: 15))

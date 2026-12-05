@@ -51,8 +51,12 @@ xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -desti
 swiftlint
 bash harness/scripts/check-full-source-rules.sh
 xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath Build test -enableCodeCoverage YES
-bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)" --exclude-target SwiftMath
+bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)"
 ```
+
+The coverage checker applies the shared TEST rule's non-UI unit-coverage scope by default, excluding SwiftUI views,
+DesignSystem rendering components, review previews, and UI-test-only app composition. Add an explicit target
+exclusion only for a third-party target present in the `.xcresult` report.
 
 The full-source bundle is mandatory and scans all production and test sources. Record command,
 exit code, commit, evidence path, and actionable failure details. Reuse a previous successful

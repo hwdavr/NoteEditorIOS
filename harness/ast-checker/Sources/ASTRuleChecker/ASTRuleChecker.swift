@@ -25,6 +25,7 @@ public struct CheckerContext {
     public let catalog: StringCatalog?
     public let hashableTypes: Set<String>
     public let hasNavigationDefaultValue: Bool
+    public let hasValueNavigationLink: Bool
 
     public init(
         projectRoot: String,
@@ -32,7 +33,8 @@ public struct CheckerContext {
         registry: DynamicIdentifierRegistry? = nil,
         catalog: StringCatalog? = nil,
         hashableTypes: Set<String> = [],
-        hasNavigationDefaultValue: Bool = false
+        hasNavigationDefaultValue: Bool = false,
+        hasValueNavigationLink: Bool = false
     ) {
         self.projectRoot = projectRoot
         self.sourceRoot = sourceRoot
@@ -40,5 +42,6 @@ public struct CheckerContext {
         self.catalog = catalog
         self.hashableTypes = hashableTypes
         self.hasNavigationDefaultValue = hasNavigationDefaultValue
+        self.hasValueNavigationLink = hasValueNavigationLink
     }
 }

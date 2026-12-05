@@ -180,30 +180,32 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
     func testHomeSignedIn() throws {
         try launchSignedInNotes("loadingPending")
         expectViewport()
-        leftTop("Notes heading", try element("home_notes_heading", "signed-in state"), left: 16, top: 79)
+        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "signed-in state"), left: 16, top: 134)
         tabs(selected: "sample_tab_home")
         verifyMismatches()
     }
 
-    /// UI-07 loading-titles: indicator 183, 409 and text centre at 445 with Home selected.
+    /// UI-07 loading-titles: shared loading indicator centered at y=458 with Home selected.
     func testHomeLoadingTitles() throws {
         try launchSignedInNotes("loadingPending")
         expectViewport()
         let progress = try element("notes_load_progress", "loading state")
         position("load progress centre x", progress.frame.midX, 195)
-        position("load progress centre y", progress.frame.midY, 421)
-        leftTop("Notes heading", try element("home_notes_heading", "loading state"), left: 16, top: 79)
+        position("load progress centre y", progress.frame.midY, 458)
+        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "loading state"), left: 16, top: 134)
         tabs(selected: "sample_tab_home")
         verifyMismatches()
     }
 
-    /// UI-08 loaded-titles: Recent Folders 16, 78; Notes in Ideas 16, 235; title grid 16, 273, 358 x 138; three cards.
+    /// UI-08 loaded-titles: Recent Folders 16, 134; Notes 16, 291; title-only list begins at 16, 329 across 358 pt; three cards.
     func testHomeLoadedTitles() throws {
         try launchSignedInNotes("titlesLoaded")
         expectViewport()
-        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "loaded state"), left: 16, top: 78)
-        leftTop("Notes in Ideas heading", try element("home_ideas_notes_heading", "loaded state"), left: 16, top: 235)
-        frame("title-only note grid", try element("notes_title_grid", "loaded state"), CGRect(x: 16, y: 273, width: 358, height: 138))
+        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "loaded state"), left: 16, top: 134)
+        leftTop("Notes heading", try element("home_notes_heading", "loaded state"), left: 16, top: 291)
+        let titleGrid = try element("notes_title_grid", "loaded state")
+        leftTop("title-only note list", titleGrid, left: 16, top: 329)
+        size("title-only note list width", titleGrid.frame.width, 358)
         // The shared fixture titles are "Groceries" and two untitled notes; the design's copy is not asserted.
         let cards = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Groceries", "Untitled note"])).count
         if cards != 3 { mismatches.append("title cards is \(cards), design has three title-only cards") }
@@ -211,21 +213,21 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         verifyMismatches()
     }
 
-    /// UI-09 empty-titles: "No notes yet" centred with its top at 423.
+    /// UI-09 empty-titles: the label sits inside the notes status region at 28, 341.
     func testHomeEmptyTitles() throws {
         try launchSignedInNotes("emptyList")
         expectViewport()
-        centredTop("empty message", try element("notes_empty_message", "empty state"), top: 423)
+        leftTop("empty message", try element("notes_empty_message", "empty state"), left: 28, top: 341)
         tabs(selected: "sample_tab_home")
         verifyMismatches()
     }
 
-    /// UI-10 title-load-error: error text top 386; Retry frame 147, 423, 96 x 48.
+    /// UI-10 title-load-error: error text top 356; Retry frame 147, 386, 96 x 48.
     func testHomeTitleLoadError() throws {
         try launchSignedInNotes("loadError")
         expectViewport()
-        centredTop("load error", try element("notes_load_error", "error state"), top: 386)
-        frame("retry", try element("notes_retry", "error state"), CGRect(x: 147, y: 423, width: 96, height: 48))
+        centredTop("load error", try element("notes_load_error", "error state"), top: 356)
+        frame("retry", try element("home_retry", "error state"), CGRect(x: 147, y: 386, width: 96, height: 48))
         tabs(selected: "sample_tab_home")
         verifyMismatches()
     }

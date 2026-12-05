@@ -1,5 +1,20 @@
 import SwiftSyntax
 
+final class ValueNavigationLinkFinder: SyntaxVisitor {
+    private(set) var found = false
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if calledName(node) == "NavigationLink", node.arguments.contains(where: { $0.label?.text == "value" }) {
+            found = true
+        }
+        if ["NavigationStack", "NavigationSplitView"].contains(calledName(node) ?? ""),
+           node.arguments.contains(where: { $0.label?.text == "path" }) {
+            found = true
+        }
+        return .visitChildren
+    }
+}
+
 struct NavigationRuleChecker {
     let context: CheckerContext
 
@@ -64,7 +79,7 @@ struct NavigationRuleChecker {
                         message: "root screen must define NavigationStack or NavigationSplitView"
                     )
                 }
-                if !hasTypedDestination {
+                if context.hasValueNavigationLink && !hasTypedDestination {
                     report(
                         rule: "NAV",
                         node: source.tree,

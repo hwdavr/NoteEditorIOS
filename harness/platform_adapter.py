@@ -9,6 +9,7 @@ Messages are part of the contract: the common contract tests assert them.
 """
 
 import json
+import os
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -33,7 +34,9 @@ ASSET_URL_PREFIX = "file:///android_asset/"
 # No single routes file yet: --check-coverage needs --destinations-file.
 DESTINATIONS_FILE = ""
 XCODEBUILD_DESTINATION = ["-project", XCODE_PROJECT, "-scheme", XCODE_SCHEME,
-                          "-destination", "platform=iOS Simulator,name=iPhone 16"]
+                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", "platform=iOS Simulator,name=iPhone 16")]
+# Third-party targets are excluded only if present in the fresh coverage result.
+COVERAGE_OPTIONAL_EXCLUDED_TARGETS = ["Auth0"]
 
 _GOLDEN = re.compile(r"record(?:ing)?Snapshot|isRecording\s*=\s*true|SNAPSHOT_RECORD")
 _FUNC = re.compile(r"^\s*(?:@[A-Za-z]+[^ ]*\s+)*(?:(?:public|private|internal|fileprivate|final|override|static)\s+)*"

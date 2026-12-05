@@ -27,8 +27,8 @@ struct OnboardingContent: View {
         ScrollView {
             VStack(spacing: 0) {
                 HStack(spacing: 7) {
-                    Text("onboarding_title_accent_label").foregroundStyle(SampleColors.primary)
-                    Text("onboarding_title_rest_label").foregroundStyle(SampleColors.text)
+                    Text("onboarding_title_accent_label").foregroundStyle(AppColors.primary)
+                    Text("onboarding_title_rest_label").foregroundStyle(AppColors.text)
                 }
                 .font(.system(size: 28))
                 .accessibilityElement(children: .combine)
@@ -41,7 +41,7 @@ struct OnboardingContent: View {
                     .accessibilityHidden(true)
                 Text("onboarding_headline_title")
                     .font(.system(size: 32))
-                    .foregroundStyle(SampleColors.text)
+                    .foregroundStyle(AppColors.text)
                     .multilineTextAlignment(.center)
                     .padding(.top, 28)
                     .padding(.horizontal, 24)

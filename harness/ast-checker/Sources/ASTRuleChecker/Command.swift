@@ -205,6 +205,11 @@ public struct CheckerRunner {
             hashableTypes: hashableTypes(in: inputs.parsed),
             hasNavigationDefaultValue: inputs.parsed.contains {
                 containsVariableDeclaration(Syntax($0.tree), named: "defaultValue")
+            },
+            hasValueNavigationLink: inputs.parsed.contains { source in
+                let finder = ValueNavigationLinkFinder(viewMode: .sourceAccurate)
+                finder.walk(source.tree)
+                return finder.found
             }
         )
         var diagnostics = inputs.diagnostics

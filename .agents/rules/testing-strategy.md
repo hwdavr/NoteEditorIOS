@@ -22,10 +22,11 @@ XCUITest classes merely to execute an ephemeral `exploratory-qa` request.
 
 ## Coverage
 
-SwiftUI Views are the excluded UI scope. Generate and check coverage with:
+SwiftUI Views, their `DesignSystem` rendering components, review previews, and the app's UI-test-only composition
+are excluded from unit coverage. They do not represent production logic measured by unit tests. Generate and check coverage with:
 
 ```bash
 xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath Build -enableCodeCoverage YES
 xcrun xccov view --report --json Build/Logs/Test/*.xcresult
-bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)" --exclude-target SwiftMath
+bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)"
 ```

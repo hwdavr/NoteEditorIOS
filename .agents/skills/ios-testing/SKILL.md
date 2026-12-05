@@ -71,8 +71,12 @@ Follow `skills/ios-ui-test/SKILL.md` — use `accessibilityIdentifier`, not stat
 xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16'
 xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath Build -enableCodeCoverage YES
 xcrun xccov view --report Build/Logs/Test/*.xcresult
-bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)" --exclude-target SwiftMath
+bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)"
 ```
+
+The checker excludes SwiftUI views, DesignSystem rendering components, review previews, and UI-test-only app
+composition from unit-test coverage by default. Keep the explicit `--exclude-target` option for a third-party target only when that target appears in the
+`.xcresult` report.
 
 Record the exact command, exit code, test count, and coverage percentage in the stage evidence. Keep verbose tool output in a referenced log or generated report; do not copy it into the summary.
 

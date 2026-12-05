@@ -383,6 +383,40 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertEqual(fixture.receipts.first?.step, 0)
     }
 
+    /// fix-home-folder-filter (home-tab FR-002 / AC-004): the Home folder strip leads with All Notes.
+    func testHomeFolderFilterAllNotesCardLeadsRecentFolders() throws {
+        try launchHomePreviewFixture()
+
+        let allNotes = app.descendants(matching: .any)["home_all_notes_card"]
+        XCTAssertTrue(allNotes.waitForExistence(timeout: 10), "Home has no All Notes folder card")
+        let firstFolder = app.descendants(matching: .any).matching(identifier: "home_folder_card").firstMatch
+        XCTAssertTrue(firstFolder.exists, "Home shows no folder cards")
+        XCTAssertLessThan(allNotes.frame.minX, firstFolder.frame.minX, "All Notes is not the first folder card")
+    }
+
+    /// fix-home-folder-filter (home-tab FR-002 / AC-004): selecting a folder limits the Notes section to its notes.
+    func testHomeFolderFilterSelectingAFolderFiltersTheNotesBelow() throws {
+        try launchHomePreviewFixture()
+
+        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 20), "the Projects note is not displayed")
+        app.staticTexts["Plans"].tap()
+        XCTAssertTrue(app.staticTexts["Nested"].waitForExistence(timeout: 10), "the Plans folder note is not displayed")
+        XCTAssertFalse(app.staticTexts["Direct"].exists, "selecting Plans still displays the Projects note Direct")
+    }
+
+    /// Registers the shared home-preview-items fixture and launches the signed-in app on it.
+    private func launchHomePreviewFixture() throws {
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        try scenario.requireScenarioID("home-preview-items")
+        let scenarioName = scenario.name.replacingOccurrences(of: ".json", with: "")
+        fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
+        let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
+        fixture.configure(for: arguments)
+        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Direct body"].waitForExistence(timeout: 20), "Home did not load the fixture notes")
+    }
+
     // MARK: Helpers
 
     /// Plain-text body excerpts from the case's first answer, which Home displays in its note cards.

@@ -76,19 +76,23 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
         var titles: [NoteTitle] = []
         var seenNotes = Set<String>()
         for item in items where item.deletedAt == nil && item.type == "note" {
+            // Folder ancestors come from the same walk as the counts, so a folder's filtered notes match its count.
+            var ancestors = Set<String>()
+            var parent = item.parentId
+            var visited = Set<String>()
+            while let folderID = parent, visited.insert(folderID).inserted, folders[folderID] != nil {
+                ancestors.insert(folderID)
+                parent = unique[folderID]?.parentId
+            }
             guard let id = item.id, let canonical = unique[id], canonical.type == "note",
                   let title = NoteTitle(
                     id: id,
                     title: item.name,
-                    body: HomePreviewContentMapper.toPreviewText(item.content)
+                    body: HomePreviewContentMapper.toPreviewText(item.content),
+                    folderIds: ancestors
                   ), seenNotes.insert(title.id).inserted else { continue }
             titles.append(title)
-            var parent = item.parentId
-            var visited = Set<String>()
-            while let folderID = parent, visited.insert(folderID).inserted, folders[folderID] != nil {
-                counts[folderID, default: 0] += 1
-                parent = unique[folderID]?.parentId
-            }
+            for folderID in ancestors { counts[folderID, default: 0] += 1 }
         }
         var previews: [FolderPreview] = []
         for (id, folder) in folders {

@@ -1,15 +1,22 @@
 import SwiftUI
 
-/// Stateful Home wrapper: starts the session's first title load and forwards Retry. The model outlives tab
-/// switches, so returning to Home shows the titles already loaded.
+/// Stateful Home wrapper: starts the session's first title load and forwards Retry and folder selection. The model
+/// outlives tab switches, so returning to Home shows the titles and folder already selected.
 struct HomeScreen: View {
     let model: HomeViewModel
     /// False only in the review preview of the idle state, which must not start the load.
     var loadsOnAppear = true
 
     var body: some View {
-        HomeContent(state: model.state, folders: model.folders, onRetry: { model.retry() })
-            .task { if loadsOnAppear { model.loadIfNeeded() } }
+        HomeContent(
+            state: model.state,
+            folders: model.folders,
+            allNotesCount: model.allNotesCount,
+            selectedFolderID: model.selectedFolderID,
+            onRetry: { model.retry() },
+            onSelectFolder: { model.selectFolder($0) }
+        )
+        .task { if loadsOnAppear { model.loadIfNeeded() } }
     }
 }
 
@@ -19,7 +26,12 @@ struct HomeContent: View {
     @State private var shimmer = false
     let state: HomeNotesState
     var folders: [FolderPreview] = []
+    /// Active note count shown on the All Notes card.
+    var allNotesCount = 0
+    /// The selected folder's id; `nil` selects All Notes.
+    var selectedFolderID: String?
     let onRetry: () -> Void
+    var onSelectFolder: (String?) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -117,8 +129,24 @@ struct HomeContent: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        // Slot 0 is All Notes; each folder takes the slot after it, which picks its icon and fill.
+                        folderCard(
+                            name: String(localized: "folders_all_notes_label"),
+                            count: allNotesCount,
+                            slot: 0,
+                            selected: selectedFolderID == nil,
+                            identifier: "home_all_notes_card",
+                            action: { onSelectFolder(nil) }
+                        )
                         ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
-                            folderCard(folder, index: index)
+                            folderCard(
+                                name: folder.name,
+                                count: folder.noteCount,
+                                slot: index + 1,
+                                selected: selectedFolderID == folder.id,
+                                identifier: "home_folder_card",
+                                action: { onSelectFolder(folder.id) }
+                            )
                         }
                     }
                 }
@@ -126,33 +154,42 @@ struct HomeContent: View {
         }
     }
 
-    private func folderCard(_ folder: FolderPreview, index: Int) -> some View {
+    private func folderCard(
+        name: String,
+        count: Int,
+        slot: Int,
+        selected: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: Self.folderIcons[index % Self.folderIcons.count])
+            Image(systemName: Self.folderIcons[slot % Self.folderIcons.count])
                 .font(.system(size: 16))
-                .foregroundStyle(Self.folderIconColors[index % Self.folderIconColors.count])
+                .foregroundStyle(Self.folderIconColors[slot % Self.folderIconColors.count])
                 .frame(width: 36, height: 36)
                 .background(.white, in: RoundedRectangle(cornerRadius: 12))
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 6)
-            Text(folder.name)
+            Text(name)
                 .font(.system(size: 15))
                 .lineLimit(1)
                 .truncationMode(.tail)
-            FolderPreviewCountLabel(count: folder.noteCount)
+            FolderPreviewCountLabel(count: count)
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 12)
         .frame(width: 96, height: 103, alignment: .topLeading)
-        .background(Self.folderColors[index % Self.folderColors.count], in: RoundedRectangle(cornerRadius: 18))
+        .background(selected ? AppColors.mint : AppColors.gray, in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .onTapGesture(perform: action)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home_folder_card")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(identifier)
     }
 
     private static let folderIcons = ["book.closed", "lightbulb", "star", "heart"]
     private static let folderIconColors = [AppColors.iconNotebook, AppColors.iconNote, AppColors.iconStar, AppColors.iconFolder]
-    private static let folderColors = [AppColors.gray, AppColors.mint, AppColors.yellow, AppColors.purple]
     private static let cardColors = [AppColors.purple, Color.white, AppColors.mint, AppColors.yellow]
     private static let noteCardMinHeights: [CGFloat] = [187, 129, 131, 165]
 

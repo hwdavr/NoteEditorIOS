@@ -413,6 +413,33 @@ struct NotesSessionIntegrationTests {
         #expect(script.unmatchedCount == 0)
     }
 
+    /// fix-home-folder-filter TC-06 (ARCH; home-tab FR-002 / AC-002): each note keeps its folder ancestors, so a folder
+    /// filter lists exactly the notes its count reports.
+    @Test func testHomePreviewAssignsNotesToTheirFolderAncestors() async throws {
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        try scenario.requireScenarioID("home-preview-items")
+        let mock = try #require((scenario.json["apiMocks"] as? [[String: Any]])?.first)
+        let responseItems = try #require(mock["response"] as? [[String: Any]])
+        let body = try JSONSerialization.data(withJSONObject: responseItems)
+        let grants = try SharedScenario.load("auth0-token-grants.json")
+        let account = try accountResult("authorizationCodeGrant", in: grants)
+        let (sessionRepository, _, identity) = try await signedIn(account, renewer: nil)
+        let (service, _) = try makeNotesService([
+            NotesStubScript.Step(authorization: account.credentials.accessToken, status: 200, body: body, hold: false)
+        ])
+
+        let home = try await DefaultNoteTitleRepository(service: service, credentials: sessionRepository)
+            .loadHome(for: identity)
+
+        let folderIDs = Dictionary(uniqueKeysWithValues: home.folders.map { ($0.name, $0.id) })
+        let projects = try #require(folderIDs["Projects"])
+        let plans = try #require(folderIDs["Plans"])
+        let membership = Dictionary(uniqueKeysWithValues: home.titles.map { ($0.title ?? "", $0.folderIds) })
+        #expect(membership["Direct"] == Set([projects]))
+        #expect(membership["Nested"] == Set([plans, projects]))
+        #expect(home.folders.first { $0.id == projects }?.noteCount == 2)
+    }
+
     @Test func testAuthenticationPreserveRenewalCredentials() async throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")

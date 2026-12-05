@@ -8,13 +8,16 @@ struct NoteTitle: Equatable, Hashable, Sendable, Identifiable {
     /// Trimmed, printable title, or `nil` when the note has none (the UI shows its "Untitled note" label).
     let title: String?
     let body: String?
+    /// Folder ancestors of the note that Home shows; the folder filter keeps notes whose set contains the folder.
+    let folderIds: Set<String>
 
     /// Returns `nil` for a blank identifier so a note that cannot be tracked stably is never displayed.
-    init?(id: String?, title: String?, body: String? = nil) {
+    init?(id: String?, title: String?, body: String? = nil, folderIds: Set<String> = []) {
         guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }
         self.id = id
         self.title = Self.sanitize(title)
         self.body = body
+        self.folderIds = folderIds
     }
 
     private static func sanitize(_ value: String?) -> String? {
@@ -24,7 +27,6 @@ struct NoteTitle: Equatable, Hashable, Sendable, Identifiable {
         return trimmed.isEmpty ? nil : String(trimmed.prefix(maxLength))
     }
 }
-import Foundation
 
 struct FolderPreview: Equatable, Sendable, Identifiable {
     let id: String

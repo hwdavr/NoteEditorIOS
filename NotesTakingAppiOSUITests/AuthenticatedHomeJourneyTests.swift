@@ -404,6 +404,38 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertFalse(app.staticTexts["Direct"].exists, "selecting Plans still displays the Projects note Direct")
     }
 
+    /// fix-home-folder-filter TC-03 (home-tab FR-002 / AC-004; AC-024): a parent folder lists its subfolder's notes.
+    func testHomeFolderFilterParentIncludesSubfolderNotes() throws {
+        try launchHomePreviewFixture()
+
+        app.staticTexts["Projects"].tap()
+        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 10), "the Projects note Direct is not displayed")
+        XCTAssertTrue(app.staticTexts["Nested"].exists, "Projects hides its subfolder note Nested")
+    }
+
+    /// fix-home-folder-filter TC-04 (home-tab FR-002 / AC-004): All Notes restores every note after a folder filter.
+    func testHomeFolderFilterReselectingAllNotesRestoresEveryNote() throws {
+        try launchHomePreviewFixture()
+
+        app.staticTexts["Plans"].tap()
+        XCTAssertTrue(app.staticTexts["Nested"].waitForExistence(timeout: 10), "the Plans folder note is not displayed")
+        app.descendants(matching: .any)["home_all_notes_card"].tap()
+        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 10), "All Notes does not restore Direct")
+        XCTAssertTrue(app.staticTexts["Nested"].exists, "All Notes hides Nested")
+        XCTAssertTrue(app.descendants(matching: .any)["home_all_notes_card"].isSelected, "All Notes is not selected")
+    }
+
+    /// fix-home-folder-filter TC-05 (home-tab FR-002 / AC-004): an empty folder shows the empty-notes message.
+    func testHomeFolderFilterEmptyFolderShowsNoNotes() throws {
+        try launchHomePreviewFixture()
+
+        app.staticTexts["Empty"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["notes_empty_message"].waitForExistence(timeout: 10),
+                      "the empty folder does not show the empty-notes message")
+        XCTAssertFalse(app.staticTexts["Direct"].exists, "the empty folder still lists Direct")
+        XCTAssertFalse(app.staticTexts["Nested"].exists, "the empty folder still lists Nested")
+    }
+
     /// Registers the shared home-preview-items fixture and launches the signed-in app on it.
     private func launchHomePreviewFixture() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")

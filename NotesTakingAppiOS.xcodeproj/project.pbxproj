@@ -25,6 +25,7 @@
 		E1000000000000000000D001 /* NoteTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D001 /* NoteTitle.swift */; };
 		D10000000000000000000002 /* AppTabsStructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000002; };
 		D10000000000000000000001 /* AppTabsReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000001; };
+		D10000000000000000000003 /* HomeFolderFilterReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000003; };
 		4F0A1B2C3D4E5F6071828301 /* OnboardingReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0A1B2C3D4E5F6071828302 /* OnboardingReviewPreviews.swift */; };
 		4F0A1B2C3D4E5F6071828303 /* OnboardingStructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0A1B2C3D4E5F6071828304 /* OnboardingStructureTests.swift */; };
 		A00000000000000000000001 /* TabSelectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* TabSelectionViewModel.swift */; };
@@ -78,6 +79,7 @@
 		E2000000000000000000D001 /* NoteTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/Notes/NoteTitle.swift; sourceTree = "<group>"; };
 		D20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/AppTabsStructureTests.swift; sourceTree = "<group>"; };
 		D20000000000000000000001 /* AppTabsReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPreviews/AppTabsReviewPreviews.swift; sourceTree = "<group>"; };
+		D20000000000000000000003 /* HomeFolderFilterReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPreviews/HomeFolderFilterReviewPreviews.swift; sourceTree = "<group>"; };
 		4F0A1B2C3D4E5F6071828302 /* OnboardingReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPreviews/OnboardingReviewPreviews.swift; sourceTree = "<group>"; };
 		4F0A1B2C3D4E5F6071828304 /* OnboardingStructureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/OnboardingStructureTests.swift; sourceTree = "<group>"; };
 		B00000000000000000000001 /* TabSelectionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/TabSelectionViewModel.swift; sourceTree = "<group>"; };
@@ -158,6 +160,7 @@
 			isa = PBXGroup;
 			children = (
 				D20000000000000000000001 /* AppTabsReviewPreviews.swift */,
+				D20000000000000000000003 /* HomeFolderFilterReviewPreviews.swift */,
 				4F0A1B2C3D4E5F6071828302 /* OnboardingReviewPreviews.swift */,
 				B00000000000000000000001 /* TabSelectionViewModel.swift */,
 				B00000000000000000000002 /* AppColors.swift */,
@@ -282,6 +285,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D10000000000000000000001 /* AppTabsReviewPreviews.swift in Sources */,
+				D10000000000000000000003 /* HomeFolderFilterReviewPreviews.swift in Sources */,
 				4F0A1B2C3D4E5F6071828301 /* OnboardingReviewPreviews.swift in Sources */,
 				A00000000000000000000001 /* TabSelectionViewModel.swift in Sources */,
 				A00000000000000000000002 /* AppColors.swift in Sources */,

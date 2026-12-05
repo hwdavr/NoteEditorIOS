@@ -12,4 +12,11 @@ enum NoteTitleError: Error, Equatable, Sendable {
 protocol NoteTitleRepository: Sendable {
     /// Loads the note titles of the given session. Each rejected request is renewed and replayed at most once.
     func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle]
+    func loadHome(for identity: SessionIdentity) async throws -> HomePreview
+}
+
+extension NoteTitleRepository {
+    func loadHome(for identity: SessionIdentity) async throws -> HomePreview {
+        HomePreview(folders: [], titles: try await loadTitles(for: identity))
+    }
 }

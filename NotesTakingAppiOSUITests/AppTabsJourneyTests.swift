@@ -2,7 +2,7 @@ import XCTest
 
 /// Tab-shell journeys. They run behind a signed-in session: onboarding is the signed-out root, so a launch without a
 /// session is BLOCKED by `UITestPreconditions.requireSignedInTabs` until a session source exists.
-final class SampleTabsJourneyTests: UITestHTTPTestCase {
+final class AppTabsJourneyTests: UITestHTTPTestCase {
     /// Home loads the signed-in account's titles from the shared `titlesLoaded` case, so Home is in its loaded state
     /// (`notes_title_list`); the status heading `home_notes_heading` is shown only while loading, empty or failed.
     override func setUpWithError() throws {

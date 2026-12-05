@@ -1,7 +1,7 @@
 import SwiftUI
 
-struct SampleTabsScreen: View {
-    @State private var model: SampleTabsViewModel
+struct MainTabsScreen: View {
+    @State private var model: TabSelectionViewModel
     let homeModel: HomeViewModel
     /// False only in the review preview of the idle Home state.
     let loadsHomeOnAppear: Bool
@@ -10,7 +10,7 @@ struct SampleTabsScreen: View {
     let onSignOut: () -> Void
 
     init(
-        model: SampleTabsViewModel = SampleTabsViewModel(),
+        model: TabSelectionViewModel = TabSelectionViewModel(),
         homeModel: HomeViewModel,
         loadsHomeOnAppear: Bool = true,
         account: AccountDisplayModel,
@@ -45,19 +45,19 @@ struct SampleTabsScreen: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 18)
         }
-        .foregroundStyle(SampleColors.text)
-        .background(SampleColors.background.ignoresSafeArea())
+        .foregroundStyle(AppColors.text)
+        .background(AppColors.background.ignoresSafeArea())
         // Frame coordinates: content and the pinned tab bar are placed from the design edges, not the native insets.
         .ignoresSafeArea(.container)
     }
 
-    private func tab(_ value: SampleTab, title: LocalizedStringKey, symbol: String, identifier: String) -> some View {
+    private func tab(_ value: AppTab, title: LocalizedStringKey, symbol: String, identifier: String) -> some View {
         let active = model.selectedTab == value
         return Button { model.selectTab(value) } label: {
             VStack(spacing: 2) { Image(systemName: symbol); Text(title).font(.caption) }
                 .frame(maxWidth: .infinity, minHeight: model.selectedTab == .folders ? 50 : 54)
-                .foregroundStyle(active ? .white : SampleColors.secondary)
-                .background(active ? SampleColors.primary : SampleColors.background, in: Capsule())
+                .foregroundStyle(active ? .white : AppColors.secondary)
+                .background(active ? (value == .home ? ThemeColors.primary : AppColors.primary) : AppColors.background, in: Capsule())
         }
         .accessibilityIdentifier(identifier)
         .accessibilityAddTraits(active ? .isSelected : [])

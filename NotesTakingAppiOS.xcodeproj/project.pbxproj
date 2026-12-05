@@ -17,28 +17,29 @@
 
 /* Begin PBXBuildFile section */
 		E1000000000000000000D006 /* HomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D006 /* HomeViewModel.swift */; };
+		E1000000000000000000D007 /* HomePreviewContentMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D007 /* HomePreviewContentMapper.swift */; };
 		E1000000000000000000D005 /* TokenRenewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D005 /* TokenRenewer.swift */; };
 		E1000000000000000000D004 /* DefaultNoteTitleRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D004 /* DefaultNoteTitleRepository.swift */; };
 		E1000000000000000000D003 /* NotesService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D003 /* NotesService.swift */; };
 		E1000000000000000000D002 /* NoteTitleRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D002 /* NoteTitleRepository.swift */; };
 		E1000000000000000000D001 /* NoteTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2000000000000000000D001 /* NoteTitle.swift */; };
-		D10000000000000000000002 /* SampleTabsStructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000002; };
-		D10000000000000000000001 /* SampleTabsReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000001; };
+		D10000000000000000000002 /* AppTabsStructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000002; };
+		D10000000000000000000001 /* AppTabsReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000001; };
 		4F0A1B2C3D4E5F6071828301 /* OnboardingReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0A1B2C3D4E5F6071828302 /* OnboardingReviewPreviews.swift */; };
 		4F0A1B2C3D4E5F6071828303 /* OnboardingStructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0A1B2C3D4E5F6071828304 /* OnboardingStructureTests.swift */; };
-		A00000000000000000000001 /* SampleTabsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* SampleTabsViewModel.swift */; };
-		A00000000000000000000002 /* SampleColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* SampleColors.swift */; };
-		A00000000000000000000003 /* SampleComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* SampleComponents.swift */; };
+		A00000000000000000000001 /* TabSelectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* TabSelectionViewModel.swift */; };
+		A00000000000000000000002 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* AppColors.swift */; };
+		A00000000000000000000003 /* AppComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* AppComponents.swift */; };
 		A00000000000000000000004 /* HomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000004 /* HomeScreen.swift */; };
 		A00000000000000000000005 /* FoldersScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* FoldersScreen.swift */; };
 		A00000000000000000000006 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006 /* SettingsScreen.swift */; };
-		A00000000000000000000007 /* SampleTabsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000007 /* SampleTabsScreen.swift */; };
+		A00000000000000000000007 /* MainTabsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000007 /* MainTabsScreen.swift */; };
 		A00000000000000000000008 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000008 /* Localizable.xcstrings */; };
 		9D74CE206A5FE4B13D06FA33 /* NotesTakingAppiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F46C72E5DD6E6A809C72A428 /* NotesTakingAppiOSApp.swift */; };
 		82FDB5029E6F8623BBAF7240 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3E48D4B9BABC5FB05CF463 /* ContentView.swift */; };
 		A6070B9CF28E71610AA267AE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 59DAA59D477A91E75E0468AF /* Assets.xcassets */; };
-		C10000000000000000000001 /* SampleTabsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000001; };
-		C10000000000000000000002 /* SampleTabsJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000002; };
+		C10000000000000000000001 /* TabSelectionViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000001; };
+		C10000000000000000000002 /* AppTabsJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000002; };
 		E10000000000000000000001 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000001 /* Session.swift */; };
 		E10000000000000000000002 /* SessionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000002 /* SessionRepository.swift */; };
 		E10000000000000000000003 /* Auth0Gateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000003 /* Auth0Gateway.swift */; };
@@ -69,30 +70,31 @@
 
 /* Begin PBXFileReference section */
 		E2000000000000000000D006 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/HomeViewModel.swift; sourceTree = "<group>"; };
+		E2000000000000000000D007 /* HomePreviewContentMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/Notes/HomePreviewContentMapper.swift; sourceTree = "<group>"; };
 		E2000000000000000000D005 /* TokenRenewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/Auth/TokenRenewer.swift; sourceTree = "<group>"; };
 		E2000000000000000000D004 /* DefaultNoteTitleRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/Notes/DefaultNoteTitleRepository.swift; sourceTree = "<group>"; };
 		E2000000000000000000D003 /* NotesService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/Notes/NotesService.swift; sourceTree = "<group>"; };
 		E2000000000000000000D002 /* NoteTitleRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/Notes/NoteTitleRepository.swift; sourceTree = "<group>"; };
 		E2000000000000000000D001 /* NoteTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/Notes/NoteTitle.swift; sourceTree = "<group>"; };
-		D20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/SampleTabsStructureTests.swift; sourceTree = "<group>"; };
-		D20000000000000000000001 /* SampleTabsReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPreviews/SampleTabsReviewPreviews.swift; sourceTree = "<group>"; };
+		D20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/AppTabsStructureTests.swift; sourceTree = "<group>"; };
+		D20000000000000000000001 /* AppTabsReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPreviews/AppTabsReviewPreviews.swift; sourceTree = "<group>"; };
 		4F0A1B2C3D4E5F6071828302 /* OnboardingReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPreviews/OnboardingReviewPreviews.swift; sourceTree = "<group>"; };
 		4F0A1B2C3D4E5F6071828304 /* OnboardingStructureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/OnboardingStructureTests.swift; sourceTree = "<group>"; };
-		B00000000000000000000001 /* SampleTabsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/SampleTabsViewModel.swift; sourceTree = "<group>"; };
-		B00000000000000000000002 /* SampleColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/SampleColors.swift; sourceTree = "<group>"; };
-		B00000000000000000000003 /* SampleComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Sample/SampleComponents.swift; sourceTree = "<group>"; };
-		B00000000000000000000004 /* HomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Sample/HomeScreen.swift; sourceTree = "<group>"; };
-		B00000000000000000000005 /* FoldersScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Sample/FoldersScreen.swift; sourceTree = "<group>"; };
-		B00000000000000000000006 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Sample/SettingsScreen.swift; sourceTree = "<group>"; };
-		B00000000000000000000007 /* SampleTabsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Sample/SampleTabsScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000001 /* TabSelectionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/TabSelectionViewModel.swift; sourceTree = "<group>"; };
+		B00000000000000000000002 /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/AppColors.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* AppComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Tabs/AppComponents.swift; sourceTree = "<group>"; };
+		B00000000000000000000004 /* HomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Tabs/HomeScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000005 /* FoldersScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Tabs/FoldersScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000006 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Tabs/SettingsScreen.swift; sourceTree = "<group>"; };
+		B00000000000000000000007 /* MainTabsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Tabs/MainTabsScreen.swift; sourceTree = "<group>"; };
 		B00000000000000000000008 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		F46C72E5DD6E6A809C72A428 /* NotesTakingAppiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSApp.swift; sourceTree = "<group>"; };
 		CB3E48D4B9BABC5FB05CF463 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		59DAA59D477A91E75E0468AF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		770C5B730A8FBE3C009C5372 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		99006388588CE7D539A04F10 /* NotesTakingAppiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotesTakingAppiOS.app; sourceTree = BUILD_PRODUCTS_DIR; };
-		C20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/SampleTabsViewModelTests.swift; sourceTree = "<group>"; };
-		C20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/SampleTabsJourneyTests.swift; sourceTree = "<group>"; };
+		C20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/TabSelectionViewModelTests.swift; sourceTree = "<group>"; };
+		C20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/AppTabsJourneyTests.swift; sourceTree = "<group>"; };
 		C20000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = NotesTakingAppiOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C20000000000000000000004 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = NotesTakingAppiOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E20000000000000000000001 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain/Auth/Session.swift; sourceTree = "<group>"; };
@@ -155,15 +157,15 @@
 		1849FC21AAEE98122148FC2B /* NotesTakingAppiOS */ = {
 			isa = PBXGroup;
 			children = (
-				D20000000000000000000001 /* SampleTabsReviewPreviews.swift */,
+				D20000000000000000000001 /* AppTabsReviewPreviews.swift */,
 				4F0A1B2C3D4E5F6071828302 /* OnboardingReviewPreviews.swift */,
-				B00000000000000000000001 /* SampleTabsViewModel.swift */,
-				B00000000000000000000002 /* SampleColors.swift */,
-				B00000000000000000000003 /* SampleComponents.swift */,
+				B00000000000000000000001 /* TabSelectionViewModel.swift */,
+				B00000000000000000000002 /* AppColors.swift */,
+				B00000000000000000000003 /* AppComponents.swift */,
 				B00000000000000000000004 /* HomeScreen.swift */,
 				B00000000000000000000005 /* FoldersScreen.swift */,
 				B00000000000000000000006 /* SettingsScreen.swift */,
-				B00000000000000000000007 /* SampleTabsScreen.swift */,
+				B00000000000000000000007 /* MainTabsScreen.swift */,
 				B00000000000000000000008 /* Localizable.xcstrings */,
 				F46C72E5DD6E6A809C72A428 /* NotesTakingAppiOSApp.swift */,
 				CB3E48D4B9BABC5FB05CF463 /* ContentView.swift */,
@@ -173,6 +175,7 @@
 				E20000000000000000000003 /* Auth0Gateway.swift */,
 				E20000000000000000000004 /* KeychainSessionStore.swift */,
 				E2000000000000000000D006 /* HomeViewModel.swift */,
+				E2000000000000000000D007 /* HomePreviewContentMapper.swift */,
 				E2000000000000000000D005 /* TokenRenewer.swift */,
 				E2000000000000000000D004 /* DefaultNoteTitleRepository.swift */,
 				E2000000000000000000D003 /* NotesService.swift */,
@@ -278,15 +281,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D10000000000000000000001 /* SampleTabsReviewPreviews.swift in Sources */,
+				D10000000000000000000001 /* AppTabsReviewPreviews.swift in Sources */,
 				4F0A1B2C3D4E5F6071828301 /* OnboardingReviewPreviews.swift in Sources */,
-				A00000000000000000000001 /* SampleTabsViewModel.swift in Sources */,
-				A00000000000000000000002 /* SampleColors.swift in Sources */,
-				A00000000000000000000003 /* SampleComponents.swift in Sources */,
+				A00000000000000000000001 /* TabSelectionViewModel.swift in Sources */,
+				A00000000000000000000002 /* AppColors.swift in Sources */,
+				A00000000000000000000003 /* AppComponents.swift in Sources */,
 				A00000000000000000000004 /* HomeScreen.swift in Sources */,
 				A00000000000000000000005 /* FoldersScreen.swift in Sources */,
 				A00000000000000000000006 /* SettingsScreen.swift in Sources */,
-				A00000000000000000000007 /* SampleTabsScreen.swift in Sources */,
+				A00000000000000000000007 /* MainTabsScreen.swift in Sources */,
 				9D74CE206A5FE4B13D06FA33 /* NotesTakingAppiOSApp.swift in Sources */,
 				82FDB5029E6F8623BBAF7240 /* ContentView.swift in Sources */,
 				E10000000000000000000001 /* Session.swift in Sources */,
@@ -294,6 +297,7 @@
 				E10000000000000000000003 /* Auth0Gateway.swift in Sources */,
 				E10000000000000000000004 /* KeychainSessionStore.swift in Sources */,
 				E1000000000000000000D006 /* HomeViewModel.swift in Sources */,
+				E1000000000000000000D007 /* HomePreviewContentMapper.swift in Sources */,
 				E1000000000000000000D005 /* TokenRenewer.swift in Sources */,
 				E1000000000000000000D004 /* DefaultNoteTitleRepository.swift in Sources */,
 				E1000000000000000000D003 /* NotesService.swift in Sources */,

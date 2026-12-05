@@ -9,7 +9,7 @@ struct MainTabView: View {
 
     var body: some View {
         NavigationStack {
-            SampleTabsScreen(homeModel: homeModel, account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
+            MainTabsScreen(homeModel: homeModel, account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
                 .toolbar(.hidden, for: .navigationBar)
         }
     }

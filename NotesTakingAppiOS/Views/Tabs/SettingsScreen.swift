@@ -15,10 +15,10 @@ struct SettingsScreen: View {
                     Spacer()
                     Label(String(localized: "settings_pro_badge_label"), systemImage: "crown")
                         .font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(SampleColors.primary, in: Capsule())
+                        .background(AppColors.primary, in: Capsule())
                 }.frame(height: 32)
                 Color.clear.frame(height: 10)
-                SampleCard(color: SampleColors.primary, spacing: 5, insets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) {
+                AppCard(color: AppColors.primary, spacing: 5, insets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) {
                     Text("settings_pro_card_title").font(.system(size: 16, weight: .semibold))
                     Text("settings_pro_card_body").font(.system(size: 13))
                     Text("settings_upgrade_button_label").font(.system(size: 12, weight: .semibold)).padding(.horizontal, 16).padding(.vertical, 4)
@@ -31,7 +31,7 @@ struct SettingsScreen: View {
                 Color.clear.frame(height: 5)
                 // Design account card: identity row 12 pt from the top, divider 12 pt below it, then the 48 pt
                 // Sign out row 3 pt under the divider and spanning the card inside an 8 pt inset.
-                SampleCard(color: .white, spacing: 0, insets: EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8)) {
+                AppCard(color: .white, spacing: 0, insets: EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8)) {
                     accountIdentity.padding(.horizontal, 8)
                     Divider().padding(.leading, 56).padding(.trailing, 8).padding(.top, 12)
                     signOutRow.padding(.top, 2)
@@ -47,25 +47,25 @@ struct SettingsScreen: View {
                 Color.clear.frame(height: 20)
                 sectionTitle("settings_connected_apps_heading").frame(height: 17, alignment: .leading)
                 Color.clear.frame(height: 5)
-                SampleCard(color: .white, spacing: 12, insets: EdgeInsets(top: 12, leading: 16, bottom: 16, trailing: 16)) {
+                AppCard(color: .white, spacing: 12, insets: EdgeInsets(top: 12, leading: 16, bottom: 16, trailing: 16)) {
                     HStack(spacing: 12) {
-                        tile("book.closed", color: SampleColors.gray)
-                        VStack(alignment: .leading, spacing: 2) { Text("settings_notion_name_label"); Text("settings_notion_status_label").font(.caption).foregroundStyle(SampleColors.secondary) }
+                        tile("book.closed", color: AppColors.gray)
+                        VStack(alignment: .leading, spacing: 2) { Text("settings_notion_name_label"); Text("settings_notion_status_label").font(.caption).foregroundStyle(AppColors.secondary) }
                         Spacer()
                         Text("settings_connect_button_label").font(.caption.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 15).padding(.vertical, 9)
-                            .background(SampleColors.primary, in: Capsule())
+                            .background(AppColors.primary, in: Capsule())
                     }
                     HStack(alignment: .top, spacing: 6) { Image(systemName: "info.circle"); Text("settings_notion_info_label") }
-                        .font(.caption).foregroundStyle(SampleColors.secondary).padding(.leading, 48)
+                        .font(.caption).foregroundStyle(AppColors.secondary).padding(.leading, 48)
                 }
                 Color.clear.frame(height: 20)
                 sectionTitle("settings_general_heading").frame(height: 17, alignment: .leading)
                 Color.clear.frame(height: 5)
-                SampleCard(color: .white, spacing: 12, insets: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
-                    row("settings_languages_row_label", symbol: "globe", color: SampleColors.background)
+                AppCard(color: .white, spacing: 12, insets: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
+                    row("settings_languages_row_label", symbol: "globe", color: AppColors.background)
                     Divider().padding(.leading, 48)
-                    row("settings_restore_row_label", symbol: "cart", color: SampleColors.mint)
+                    row("settings_restore_row_label", symbol: "cart", color: AppColors.mint)
                 }
             }.padding(EdgeInsets(top: DesignChrome.statusBarHeight + 10, leading: 16, bottom: 16, trailing: 16))
         }.accessibilityIdentifier("sample_settings_content")
@@ -73,7 +73,7 @@ struct SettingsScreen: View {
 
     private var accountIdentity: some View {
         HStack(spacing: 12) {
-            tile("person.crop.square", color: SampleColors.gray)
+            tile("person.crop.square", color: AppColors.gray)
             VStack(alignment: .leading, spacing: 2) {
                 switch (account.name, account.email) {
                 case let (name?, email?):
@@ -113,7 +113,7 @@ struct SettingsScreen: View {
         } else {
             Button(action: onSignOut) {
                 HStack(spacing: 12) {
-                    tile("rectangle.portrait.and.arrow.right", color: SampleColors.purple)
+                    tile("rectangle.portrait.and.arrow.right", color: AppColors.purple)
                     Text("settings_sign_out_button_label").font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(ThemeColors.error)
                     Spacer()
@@ -128,11 +128,11 @@ struct SettingsScreen: View {
     }
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
-        Text(title).font(.system(size: 13)).foregroundStyle(SampleColors.secondary)
+        Text(title).font(.system(size: 13)).foregroundStyle(AppColors.secondary)
     }
 
     private func tile(_ symbol: String, color: Color) -> some View {
-        Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(SampleColors.primary)
+        Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(AppColors.primary)
             .frame(width: 36, height: 36).background(color, in: RoundedRectangle(cornerRadius: 9))
             .accessibilityHidden(true)
     }
@@ -142,7 +142,7 @@ struct SettingsScreen: View {
             tile(symbol, color: color)
             Text(title).font(.system(size: 14))
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(SampleColors.secondary).accessibilityHidden(true)
+            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(AppColors.secondary).accessibilityHidden(true)
         }
     }
 }

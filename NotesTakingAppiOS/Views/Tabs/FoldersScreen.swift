@@ -5,12 +5,12 @@ struct FoldersScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // Design frame: search 66–103 below the 62 pt status-bar chrome.
-                SampleSearch().frame(height: 37)
+                AppSearch().frame(height: 37)
                 Text("folders_collections_heading").font(.headline)
                 HStack(spacing: 8) {
-                    SampleCard(color: SampleColors.gray) { Image(systemName: "note.text"); Text("folders_all_notes_label"); Text("folders_twelve_notes_count_label").font(.caption) }
-                    SampleCard(color: SampleColors.yellow) { Image(systemName: "star"); Text("folders_favorites_label"); Text("folders_favorites_count_label").font(.caption) }
-                    SampleCard(color: SampleColors.purple) { Image(systemName: "archivebox"); Text("folders_archive_label"); Text("folders_archive_count_label").font(.caption) }
+                    AppCard(color: AppColors.gray) { Image(systemName: "note.text"); Text("folders_all_notes_label"); Text("folders_twelve_notes_count_label").font(.caption) }
+                    AppCard(color: AppColors.yellow) { Image(systemName: "star"); Text("folders_favorites_label"); Text("folders_favorites_count_label").font(.caption) }
+                    AppCard(color: AppColors.purple) { Image(systemName: "archivebox"); Text("folders_archive_label"); Text("folders_archive_count_label").font(.caption) }
                 }
                 sectionTitle("folders_my_notes_heading")
                 row("folders_personal_label", symbol: "folder", identifier: "sample_folders_item")
@@ -32,7 +32,7 @@ struct FoldersScreen: View {
             Text(title).font(.headline)
             Spacer()
             Image(systemName: "plus")
-                .foregroundStyle(SampleColors.primary)
+                .foregroundStyle(AppColors.primary)
                 .frame(width: 32, height: 32)
                 .background(.white, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityHidden(true)
@@ -44,13 +44,13 @@ struct FoldersScreen: View {
     private func row(_ title: LocalizedStringKey, symbol: String, nested: Bool = false, identifier: String? = nil) -> some View {
         HStack(spacing: 10) {
             if symbol == "folder" {
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(SampleColors.secondary)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(AppColors.secondary)
             }
-            Image(systemName: symbol).foregroundStyle(SampleColors.primary)
+            Image(systemName: symbol).foregroundStyle(AppColors.primary)
             Text(title)
             Spacer()
-            Image(systemName: "ellipsis").foregroundStyle(SampleColors.secondary)
-            Image(systemName: "plus").foregroundStyle(SampleColors.primary)
+            Image(systemName: "ellipsis").foregroundStyle(AppColors.secondary)
+            Image(systemName: "plus").foregroundStyle(AppColors.primary)
         }
         .frame(height: 37)   // every design row is 37 pt tall, label centred
         .background {

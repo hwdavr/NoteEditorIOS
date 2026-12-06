@@ -10,7 +10,13 @@ struct FixtureRoute {
     let body: Data
     let headers: [String: String]
 
-    init(method: String = "GET", path: String, status: Int = 200, body: Data = Data(), headers: [String: String] = [:]) {
+    init(
+        method: String = "GET",
+        path: String,
+        status: Int = 200,
+        body: Data = Data(),
+        headers: [String: String] = [:]
+    ) {
         self.method = method
         self.path = path
         self.status = status
@@ -34,7 +40,7 @@ struct FixtureReceipt: Equatable {
     let method: String
     let path: String
     let hasAuthorization: Bool
-    var step: Int? = nil
+    var step: Int?
 }
 
 enum FixtureServerError: Error {
@@ -92,7 +98,8 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         recorded = []
         usedSteps = [:]
-        if let index = launchArguments.firstIndex(of: Self.scenarioArgument), launchArguments.indices.contains(index + 1) {
+        if let index = launchArguments.firstIndex(of: Self.scenarioArgument),
+           launchArguments.indices.contains(index + 1) {
             activeScenario = launchArguments[index + 1]
         } else {
             activeScenario = "default"
@@ -190,7 +197,9 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         var step: Int?
         if method == "GET", path == "/v1/items", let scripted = notesStepsByScenario[activeScenario] {
             let used = usedSteps[activeScenario, default: []]
-            if let index = scripted.indices.first(where: { !used.contains($0) && scripted[$0].authorization == bearer }) {
+            if let index = scripted.indices.first(where: {
+                !used.contains($0) && scripted[$0].authorization == bearer
+            }) {
                 usedSteps[activeScenario, default: []].insert(index)
                 step = index
                 status = scripted[index].status
@@ -198,7 +207,8 @@ final class LoopbackFixtureServer: @unchecked Sendable {
                 headers = ["Content-Type": "application/json"]
                 hold = scripted[index].hold
             }
-        } else if let route = routesByScenario[activeScenario]?.first(where: { $0.method == method && $0.path == path }) {
+        } else if let route = routesByScenario[activeScenario]?
+            .first(where: { $0.method == method && $0.path == path }) {
             status = route.status
             body = route.body
             headers = route.headers

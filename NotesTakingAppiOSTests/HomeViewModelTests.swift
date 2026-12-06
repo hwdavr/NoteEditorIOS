@@ -47,7 +47,7 @@ final class NoteTitleRepositoryDouble: NoteTitleRepository, @unchecked Sendable 
 
 /// Lets the model's load task run to its result without sleeping: yields until the state leaves `.loading`.
 @MainActor
-private func settle(_ model: HomeViewModel) async {
+func settle(_ model: HomeViewModel) async {
     for _ in 0..<10_000 where model.state == .loading {
         await Task.yield()
     }
@@ -55,7 +55,7 @@ private func settle(_ model: HomeViewModel) async {
 
 @MainActor
 struct HomeViewModelTests {
-    private let identity = SessionIdentity(subject: "fixture|account-one", generation: UUID())
+    let identity = SessionIdentity(subject: "fixture|account-one", generation: UUID())
 
     @Test func sharedLoading() async {
         let repository = NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))])
@@ -121,7 +121,12 @@ struct HomeViewModelTests {
 
     @Test func retrySharedLoad() async throws {
         let note = try #require(NoteTitle(id: "note-1", title: "Groceries", body: "Milk, eggs, bread"))
-        let folder = FolderPreview(id: "folder-1", name: "Work", updatedAt: Date(timeIntervalSince1970: 0), noteCount: 1)
+        let folder = FolderPreview(
+            id: "folder-1",
+            name: "Work",
+            updatedAt: Date(timeIntervalSince1970: 0),
+            noteCount: 1
+        )
         let repository = NoteTitleRepositoryDouble([
             .failure(.unavailable),
             .preview(HomePreview(folders: [folder], titles: [note]))
@@ -273,127 +278,5 @@ struct HomeViewModelTests {
         #expect(model.folders.map(\.noteCount) == [0])
         let zeroCount = String.localizedStringWithFormat(String(localized: "home_folder_note_count"), 0)
         #expect(zeroCount == "0 notes")
-    }
-
-    @Test func testHomeShowsLoadedTitlesAndLabelsBlankTitles() async throws {
-        let titled = try #require(NoteTitle(id: "note-1", title: "Groceries"))
-        let untitled = try #require(NoteTitle(id: "note-2", title: nil))
-        let repository = NoteTitleRepositoryDouble([.titles([titled, untitled])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
-
-        model.loadIfNeeded()
-        await settle(model)
-
-        #expect(model.state == .loaded([
-            NoteTitleItem(id: "note-1", title: "Groceries"),
-            NoteTitleItem(id: "note-2", title: String(localized: "home_untitled_note_label"))
-        ]))
-        #expect(repository.calls == 1)
-    }
-
-    @Test func testHomeWithoutNotesShowsTheEmptyState() async throws {
-        let repository = NoteTitleRepositoryDouble([.titles([])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
-
-        model.loadIfNeeded()
-        await settle(model)
-
-        #expect(model.state == .loaded([]))
-    }
-
-    @Test func testHomeLoadIfNeededStartsOnlyOneLoadPerSession() async throws {
-        let repository = NoteTitleRepositoryDouble([.titles([])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
-
-        model.loadIfNeeded()
-        await settle(model)
-        model.loadIfNeeded()
-        await settle(model)
-
-        #expect(repository.calls == 1)
-    }
-
-    @Test func testHomeRecoverableFailureOffersRetryThatLoadsAgain() async throws {
-        let note = try #require(NoteTitle(id: "note-1", title: "Groceries"))
-        let repository = NoteTitleRepositoryDouble([.failure(.unavailable), .titles([note])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
-
-        model.loadIfNeeded()
-        await settle(model)
-        #expect(model.state == .failed)
-
-        model.retry()
-        await settle(model)
-
-        #expect(model.state == .loaded([NoteTitleItem(id: "note-1", title: "Groceries")]))
-        #expect(repository.calls == 2)
-    }
-
-    @Test func testHomeEndedSessionReturnsToIdleAndNotifiesTheOwner() async throws {
-        let repository = NoteTitleRepositoryDouble([.failure(.sessionEnded)])
-        var ended: [SessionIdentity] = []
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { ended.append($0) })
-
-        model.loadIfNeeded()
-        await settle(model)
-
-        #expect(model.state == .idle)
-        #expect(ended == [identity])
-    }
-
-    @Test func testHomeChangedSessionDropsTheResultQuietly() async throws {
-        let repository = NoteTitleRepositoryDouble([.failure(.sessionChanged)])
-        var ended: [SessionIdentity] = []
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { ended.append($0) })
-
-        model.loadIfNeeded()
-        await settle(model)
-
-        #expect(model.state == .idle)
-        #expect(ended.isEmpty)
-    }
-
-    @Test func testHomeRetryIsIgnoredUnlessTheLastLoadFailed() async throws {
-        let note = try #require(NoteTitle(id: "note-1", title: "Groceries"))
-        let repository = NoteTitleRepositoryDouble([.titles([note])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
-
-        model.loadIfNeeded()
-        await settle(model)
-        model.retry()
-        await settle(model)
-
-        #expect(repository.calls == 1)
-        #expect(model.state == .loaded([NoteTitleItem(id: "note-1", title: "Groceries")]))
-    }
-
-    // home-tab AC-027
-    @Test func testSelectingAFolderExposesItsName() async {
-        let model = await loadedFolderModel()
-
-        model.selectFolder("folder-1")
-
-        #expect(model.selectedFolderName == "Work")
-    }
-
-    // home-tab AC-028
-    @Test func testAllNotesExposesNoFolderName() async {
-        let model = await loadedFolderModel()
-        #expect(model.selectedFolderName == nil)
-
-        model.selectFolder("folder-1")
-        model.selectFolder(nil)
-
-        #expect(model.selectedFolderName == nil)
-    }
-
-    private func loadedFolderModel() async -> HomeViewModel {
-        let updatedAt = Date(timeIntervalSince1970: 1)
-        let folder = FolderPreview(id: "folder-1", name: "Work", updatedAt: updatedAt, noteCount: 0)
-        let repository = NoteTitleRepositoryDouble([.preview(HomePreview(folders: [folder], titles: []))])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
-        model.loadIfNeeded()
-        await settle(model)
-        return model
     }
 }

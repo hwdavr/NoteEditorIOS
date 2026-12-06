@@ -5,7 +5,7 @@ import Observation
 struct NoteTitleItem: Equatable, Identifiable {
     let id: String
     let title: String
-    var body: String? = nil
+    var body: String?
 }
 
 enum HomeNotesState: Equatable {
@@ -121,6 +121,8 @@ final class HomeViewModel {
     }
 
     static func items(from titles: [NoteTitle]) -> [NoteTitleItem] {
-        titles.map { NoteTitleItem(id: $0.id, title: $0.title ?? String(localized: "home_untitled_note_label"), body: $0.body) }
+        titles.map {
+            NoteTitleItem(id: $0.id, title: $0.title ?? String(localized: "home_untitled_note_label"), body: $0.body)
+        }
     }
 }

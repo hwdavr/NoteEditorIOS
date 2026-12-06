@@ -64,9 +64,14 @@
 		F1000000000000000000A004 /* SharedScenarioLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000A004 /* SharedScenarioLoader.swift */; };
 		F1000000000000000000A005 /* UITestPreconditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000A005 /* UITestPreconditions.swift */; };
 		F1000000000000000000A006 /* AccountJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000A006 /* AccountJourneyTests.swift */; };
+		F1000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift */; };
 		F1000000000000000000B001 /* NotesSessionIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000B001 /* NotesSessionIntegrationTests.swift */; };
+		F1000000000000000000C005 /* NotesSessionTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C005 /* NotesSessionTestSupport.swift */; };
 		F1000000000000000000B002 /* HomeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000B002 /* HomeViewModelTests.swift */; };
+		F1000000000000000000C004 /* HomeViewModelTests+HomeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C004 /* HomeViewModelTests+HomeState.swift */; };
 		F1000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift */; };
+		F1000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift */; };
+		F1000000000000000000C002 /* NotesFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C002 /* NotesFixture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -122,9 +127,14 @@
 		F2000000000000000000A004 /* SharedScenarioLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/SharedScenarioLoader.swift; sourceTree = "<group>"; };
 		F2000000000000000000A005 /* UITestPreconditions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/UITestPreconditions.swift; sourceTree = "<group>"; };
 		F2000000000000000000A006 /* AccountJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/AccountJourneyTests.swift; sourceTree = "<group>"; };
+		F2000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/AccountJourneyTests+TabsAndSettings.swift"; sourceTree = "<group>"; };
 		F2000000000000000000B001 /* NotesSessionIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/NotesSessionIntegrationTests.swift; sourceTree = "<group>"; };
+		F2000000000000000000C005 /* NotesSessionTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSTests/NotesSessionTestSupport.swift"; sourceTree = "<group>"; };
 		F2000000000000000000B002 /* HomeViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/HomeViewModelTests.swift; sourceTree = "<group>"; };
+		F2000000000000000000C004 /* HomeViewModelTests+HomeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSTests/HomeViewModelTests+HomeState.swift"; sourceTree = "<group>"; };
 		F2000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/AuthenticatedHomeJourneyTests.swift; sourceTree = "<group>"; };
+		F2000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/AuthenticatedHomeJourneyTests+FolderFilter.swift"; sourceTree = "<group>"; };
+		F2000000000000000000C002 /* NotesFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/NotesFixture.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -150,6 +160,11 @@
 				F2000000000000000000B001 /* NotesSessionIntegrationTests.swift */,
 				F2000000000000000000B002 /* HomeViewModelTests.swift */,
 				F2000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift */,
+				F2000000000000000000C005 /* NotesSessionTestSupport.swift */,
+				F2000000000000000000C004 /* HomeViewModelTests+HomeState.swift */,
+				F2000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift */,
+				F2000000000000000000C002 /* NotesFixture.swift */,
+				F2000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift */,
 				E20000000000000000000064,
 				E20000000000000000000065 /* App.xcconfig */,
 				36303EABBFC709923008105E /* Products */,
@@ -321,8 +336,8 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C40000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C10000000000000000000001, F1000000000000000000A001 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A002 /* AuthSessionIntegrationTests.swift in Sources */, F1000000000000000000A003 /* AuthViewModelTests.swift in Sources */, F1000000000000000000B001 /* NotesSessionIntegrationTests.swift in Sources */, F1000000000000000000B002 /* HomeViewModelTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
-		C40000000000000000000002 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C10000000000000000000002, D10000000000000000000002, 4F0A1B2C3D4E5F6071828303 /* OnboardingStructureTests.swift in Sources */, E10000000000000000000064, F1000000000000000000A004 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A005 /* UITestPreconditions.swift in Sources */, F1000000000000000000A006 /* AccountJourneyTests.swift in Sources */, F1000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		C40000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C10000000000000000000001, F1000000000000000000A001 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A002 /* AuthSessionIntegrationTests.swift in Sources */, F1000000000000000000A003 /* AuthViewModelTests.swift in Sources */, F1000000000000000000B001 /* NotesSessionIntegrationTests.swift in Sources */, F1000000000000000000C005 /* NotesSessionTestSupport.swift in Sources */, F1000000000000000000B002 /* HomeViewModelTests.swift in Sources */, F1000000000000000000C004 /* HomeViewModelTests+HomeState.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		C40000000000000000000002 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C10000000000000000000002, D10000000000000000000002, 4F0A1B2C3D4E5F6071828303 /* OnboardingStructureTests.swift in Sources */, E10000000000000000000064, F1000000000000000000A004 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A005 /* UITestPreconditions.swift in Sources */, F1000000000000000000A006 /* AccountJourneyTests.swift in Sources */, F1000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift in Sources */, F1000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift in Sources */, F1000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift in Sources */, F1000000000000000000C002 /* NotesFixture.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCRemoteSwiftPackageReference section */

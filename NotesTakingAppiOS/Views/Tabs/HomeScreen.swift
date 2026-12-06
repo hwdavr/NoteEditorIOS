@@ -141,7 +141,7 @@ struct HomeContent: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         // Slot 0 is All Notes; each folder takes the slot after it, which picks its icon and fill.
-                        folderCard(
+                        HomeFolderCard(
                             name: String(localized: "folders_all_notes_label"),
                             count: allNotesCount,
                             slot: 0,
@@ -150,7 +150,7 @@ struct HomeContent: View {
                             action: { onSelectFolder(nil) }
                         )
                         ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
-                            folderCard(
+                            HomeFolderCard(
                                 name: folder.name,
                                 count: folder.noteCount,
                                 slot: index + 1,
@@ -165,47 +165,6 @@ struct HomeContent: View {
         }
     }
 
-    private func folderCard(
-        name: String,
-        count: Int,
-        slot: Int,
-        selected: Bool,
-        identifier: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: Self.folderIcons[slot % Self.folderIcons.count])
-                .font(.system(size: 16))
-                .foregroundStyle(Self.folderIconColors[slot % Self.folderIconColors.count])
-                .frame(width: 36, height: 36)
-                .background(.white, in: RoundedRectangle(cornerRadius: 12))
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 6)
-            Text(name)
-                .font(.system(size: 15))
-                .lineLimit(1)
-                .truncationMode(.tail)
-            FolderPreviewCountLabel(count: count)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
-        .frame(width: 96, height: 103, alignment: .topLeading)
-        .background(selected ? AppColors.mint : AppColors.gray, in: RoundedRectangle(cornerRadius: 18))
-        .overlay {
-            if selected {
-                RoundedRectangle(cornerRadius: 18).strokeBorder(AppColors.mintStroke, lineWidth: 2)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 18))
-        .onTapGesture(perform: action)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(identifier)
-    }
-
-    private static let folderIcons = ["book.closed", "lightbulb", "star", "heart"]
-    private static let folderIconColors = [AppColors.iconNotebook, AppColors.iconNote, AppColors.iconStar, AppColors.iconFolder]
     private static let cardColors = [AppColors.purple, Color.white, AppColors.mint, AppColors.yellow]
     private static let noteCardMinHeights: [CGFloat] = [187, 129, 131, 165]
 
@@ -240,7 +199,10 @@ struct HomeContent: View {
                 }
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
                     .padding(14)
-                    .frame(minHeight: Self.noteCardMinHeights[entry.offset % Self.noteCardMinHeights.count], alignment: .topLeading)
+                    .frame(
+                        minHeight: Self.noteCardMinHeights[entry.offset % Self.noteCardMinHeights.count],
+                        alignment: .topLeading
+                    )
                     .background(
                         Self.cardColors[entry.offset % Self.cardColors.count],
                         in: RoundedRectangle(cornerRadius: 18)
@@ -288,6 +250,53 @@ struct HomeContent: View {
             }
             .accessibilityIdentifier("home_retry")
         }
+    }
+}
+
+private struct HomeFolderCard: View {
+    let name: String
+    let count: Int
+    /// Position in the strip, which picks the icon and its color.
+    let slot: Int
+    let selected: Bool
+    let identifier: String
+    let action: () -> Void
+
+    private static let icons = ["book.closed", "lightbulb", "star", "heart"]
+    private static let iconColors = [
+        AppColors.iconNotebook, AppColors.iconNote, AppColors.iconStar, AppColors.iconFolder
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: Self.icons[slot % Self.icons.count])
+                .font(.system(size: 16))
+                .foregroundStyle(Self.iconColors[slot % Self.iconColors.count])
+                .frame(width: 36, height: 36)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 6)
+            Text(name)
+                .font(.system(size: 15))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            FolderPreviewCountLabel(count: count)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .frame(width: 96, height: 103, alignment: .topLeading)
+        .background(selected ? AppColors.mint : AppColors.gray, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: 18).strokeBorder(AppColors.mintStroke, lineWidth: 2)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .onTapGesture(perform: action)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(identifier)
     }
 }
 

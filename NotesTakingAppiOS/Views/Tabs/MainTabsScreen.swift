@@ -57,7 +57,10 @@ struct MainTabsScreen: View {
             VStack(spacing: 2) { Image(systemName: symbol); Text(title).font(.caption) }
                 .frame(maxWidth: .infinity, minHeight: model.selectedTab == .folders ? 50 : 54)
                 .foregroundStyle(active ? .white : AppColors.secondary)
-                .background(active ? (value == .home ? ThemeColors.primary : AppColors.primary) : AppColors.background, in: Capsule())
+                .background(
+                    active ? (value == .home ? ThemeColors.primary : AppColors.primary) : AppColors.background,
+                    in: Capsule()
+                )
         }
         .accessibilityIdentifier(identifier)
         .accessibilityAddTraits(active ? .isSelected : [])

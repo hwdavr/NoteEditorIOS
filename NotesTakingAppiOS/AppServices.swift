@@ -55,7 +55,11 @@ final class AppServices {
             service: NotesService(configuration: notesAPI),
             credentials: repository
         )
-        return AppServices(sessionRepository: restoring ?? repository, notesAPI: notesAPI, noteTitleRepository: noteTitles)
+        return AppServices(
+            sessionRepository: restoring ?? repository,
+            notesAPI: notesAPI,
+            noteTitleRepository: noteTitles
+        )
     }
 
     func makeHomeViewModel(

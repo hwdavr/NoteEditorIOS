@@ -12,7 +12,7 @@ struct NoteItemDTO: Decodable, Sendable {
     let id: String?
     let type: String?
     let name: String?
-    var content: String? = nil
+    var content: String?
     let parentId: String?
     let updatedAt: String?
     let deletedAt: String?

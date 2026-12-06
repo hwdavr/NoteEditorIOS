@@ -78,7 +78,9 @@ struct AuthSessionIntegrationTests {
         let expected = try #require(grant["expected"] as? [String: Any])
         #expect(expected["domain"] as? String == "credentials-committed")
 
-        let idToken = try makeFixtureIDToken(["sub": subject, "name": profile["name"] ?? "", "email": profile["email"] ?? ""])
+        let idToken = try makeFixtureIDToken([
+            "sub": subject, "name": profile["name"] ?? "", "email": profile["email"] ?? ""
+        ])
         let parsed = try #require(IDTokenClaims(idToken: idToken))
         #expect(parsed.subject == subject)
 
@@ -190,7 +192,12 @@ struct AuthSessionIntegrationTests {
 
         let session = Session(
             identity: SessionIdentity(subject: "fixture|account-one", generation: UUID()),
-            credentials: SessionCredentials(accessToken: "fixture-access-account-one", refreshToken: nil, idToken: nil, expiresAt: Date()),
+            credentials: SessionCredentials(
+                accessToken: "fixture-access-account-one",
+                refreshToken: nil,
+                idToken: nil,
+                expiresAt: Date()
+            ),
             profile: AccountProfile(name: "Test Account", email: nil)
         )
         let store = InMemorySessionStore(session: session)
@@ -213,7 +220,12 @@ struct AuthSessionIntegrationTests {
 
         let session = Session(
             identity: SessionIdentity(subject: "fixture|account-one", generation: UUID()),
-            credentials: SessionCredentials(accessToken: "fixture-access-account-one", refreshToken: nil, idToken: nil, expiresAt: Date()),
+            credentials: SessionCredentials(
+                accessToken: "fixture-access-account-one",
+                refreshToken: nil,
+                idToken: nil,
+                expiresAt: Date()
+            ),
             profile: .unavailable
         )
         let store = InMemorySessionStore(session: session)

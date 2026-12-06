@@ -116,6 +116,81 @@ extension HomeViewModelTests {
         #expect(model.selectedFolderName == nil)
     }
 
+    // Fix Plan Decision 5: tapping the selected folder keeps it selected.
+    @Test func testSelectingTheSelectedFolderKeepsItSelected() async throws {
+        let model = try await loadedFilterModel()
+
+        model.selectFolder("folder-1")
+        model.selectFolder("folder-1")
+
+        #expect(model.selectedFolderID == "folder-1")
+        #expect(model.state == .loaded([NoteTitleItem(id: "filed", title: "Filed")]))
+    }
+
+    // Fix Plan Decision 1: the All Notes card keeps the total while a folder is selected.
+    @Test func testAllNotesCountStaysTheTotalWhileAFolderIsSelected() async throws {
+        let model = try await loadedFilterModel()
+
+        model.selectFolder("folder-1")
+
+        #expect(model.allNotesCount == 2)
+        #expect(model.state == .loaded([NoteTitleItem(id: "filed", title: "Filed")]))
+    }
+
+    // Fix Plan Decision 5: a new load (retry after a failure) starts on All Notes with every note.
+    @Test func testRetryAfterAFailedLoadSelectsAllNotes() async throws {
+        let repository = NoteTitleRepositoryDouble([.failure(.unavailable), .preview(try filterPreview())])
+        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        model.loadIfNeeded()
+        await settle(model)
+        #expect(model.state == .failed)
+
+        model.retry()
+        await settle(model)
+
+        #expect(model.selectedFolderID == nil)
+        #expect(model.allNotesCount == 2)
+        #expect(model.state == .loaded([
+            NoteTitleItem(id: "filed", title: "Filed"),
+            NoteTitleItem(id: "loose", title: "Loose")
+        ]))
+    }
+
+    // A selection before the load finishes, or of a folder that is not on Home, changes nothing.
+    @Test func testSelectingBeforeTheLoadOrAnUnknownFolderIsIgnored() async throws {
+        let repository = NoteTitleRepositoryDouble([.preview(try filterPreview())])
+        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+
+        model.selectFolder("folder-1")
+        #expect(model.selectedFolderID == nil)
+        #expect(model.state == .idle)
+        model.loadIfNeeded()
+        await settle(model)
+        model.selectFolder("not-on-home")
+
+        #expect(model.selectedFolderID == nil)
+        #expect(model.state == .loaded([
+            NoteTitleItem(id: "filed", title: "Filed"),
+            NoteTitleItem(id: "loose", title: "Loose")
+        ]))
+    }
+
+    private func filterPreview() throws -> HomePreview {
+        let filed = try #require(NoteTitle(id: "filed", title: "Filed", folderIds: ["folder-1"]))
+        let loose = try #require(NoteTitle(id: "loose", title: "Loose"))
+        let updatedAt = Date(timeIntervalSince1970: 1)
+        let folder = FolderPreview(id: "folder-1", name: "Work", updatedAt: updatedAt, noteCount: 1)
+        return HomePreview(folders: [folder], titles: [filed, loose])
+    }
+
+    private func loadedFilterModel() async throws -> HomeViewModel {
+        let repository = NoteTitleRepositoryDouble([.preview(try filterPreview())])
+        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        model.loadIfNeeded()
+        await settle(model)
+        return model
+    }
+
     private func loadedFolderModel() async -> HomeViewModel {
         let updatedAt = Date(timeIntervalSince1970: 1)
         let folder = FolderPreview(id: "folder-1", name: "Work", updatedAt: updatedAt, noteCount: 0)

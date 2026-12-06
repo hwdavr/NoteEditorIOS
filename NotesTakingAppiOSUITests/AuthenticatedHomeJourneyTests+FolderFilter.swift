@@ -10,6 +10,8 @@ extension AuthenticatedHomeJourneyTests {
         let firstFolder = app.descendants(matching: .any).matching(identifier: "home_folder_card").firstMatch
         XCTAssertTrue(firstFolder.exists, "Home shows no folder cards")
         XCTAssertLessThan(allNotes.frame.minX, firstFolder.frame.minX, "All Notes is not the first folder card")
+        XCTAssertTrue(allNotes.isSelected, "All Notes is not selected when Home opens")
+        XCTAssertTrue(allNotes.staticTexts["2 notes"].exists, "All Notes does not show the total of 2 notes")
     }
 
     /// fix-home-folder-filter (home-tab FR-002 / AC-004): selecting a folder limits the Notes section to its notes.
@@ -44,6 +46,39 @@ extension AuthenticatedHomeJourneyTests {
         XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 10), "All Notes does not restore Direct")
         XCTAssertTrue(app.staticTexts["Nested"].exists, "All Notes hides Nested")
         XCTAssertTrue(app.descendants(matching: .any)["home_all_notes_card"].isSelected, "All Notes is not selected")
+    }
+
+    /// Fix Plan Decision 5: tapping the selected folder keeps it selected and filtered.
+    func testHomeFolderFilterTappingTheSelectedFolderKeepsItSelected() throws {
+        try launchHomePreviewFixture()
+
+        app.staticTexts["Plans"].tap()
+        app.staticTexts["Plans"].tap()
+
+        XCTAssertEqual(app.staticTexts["home_notes_heading"].label, "Notes in Plans")
+        XCTAssertTrue(selectedFolderCard().exists, "the tapped folder is no longer selected")
+        XCTAssertTrue(app.staticTexts["Nested"].exists, "the folder note is hidden")
+        XCTAssertFalse(app.staticTexts["Direct"].exists, "the filter was lost")
+    }
+
+    /// Fix Plan Decisions 1 and 5: the All Notes card keeps the total while a folder is selected, and the selection
+    /// survives a switch to Folders and back.
+    func testHomeFolderFilterSelectedFolderSurvivesATabSwitch() throws {
+        try launchHomePreviewFixture()
+        let allNotes = app.descendants(matching: .any)["home_all_notes_card"]
+
+        app.staticTexts["Plans"].tap()
+        XCTAssertTrue(allNotes.staticTexts["2 notes"].exists, "All Notes lost its total while Plans is selected")
+        app.buttons["sample_tab_folders"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_item"].waitForExistence(timeout: 10))
+        app.buttons["sample_tab_home"].tap()
+
+        XCTAssertTrue(app.staticTexts["home_notes_heading"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["home_notes_heading"].label, "Notes in Plans")
+        XCTAssertFalse(allNotes.isSelected, "All Notes is selected after returning")
+        XCTAssertTrue(allNotes.staticTexts["2 notes"].exists, "All Notes lost its total after returning")
+        XCTAssertTrue(app.staticTexts["Nested"].exists, "the folder note is hidden after returning")
+        XCTAssertFalse(app.staticTexts["Direct"].exists, "the filter was lost after returning")
     }
 
     /// fix-home-folder-filter TC-05 (home-tab FR-002 / AC-004): an empty folder shows the empty-notes message.

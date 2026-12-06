@@ -436,10 +436,70 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertFalse(app.staticTexts["Nested"].exists, "the empty folder still lists Nested")
     }
 
+    /// home-tab AC-027 / AC-028: the heading names the selected folder and reads "Notes" for All Notes.
+    func testHomeFolderFilterHeadingNamesTheSelectedFolder() throws {
+        try launchHomePreviewFixture()
+
+        let heading = app.staticTexts["home_notes_heading"]
+        XCTAssertEqual(heading.label, "Notes")
+        app.staticTexts["Plans"].tap()
+        XCTAssertEqual(heading.label, "Notes in Plans")
+        app.staticTexts["Empty"].tap()
+        XCTAssertEqual(heading.label, "Notes in Empty")
+        app.descendants(matching: .any)["home_all_notes_card"].tap()
+        XCTAssertEqual(heading.label, "Notes")
+    }
+
+    /// UI-01 to UI-03 layouts: the selected card and, relative to it, the heading below. Offsets are taken from the
+    /// card because the design's status bar is taller than the simulator's.
+    func testHomeFolderFilterSelectedStatesMatchTheDesignBounds() throws {
+        try launchHomePreviewFixture()
+        XCTAssertEqual(app.frame.width, 390, accuracy: 0.1, "the design frames are 390 wide")
+        let allNotes = app.descendants(matching: .any)["home_all_notes_card"]
+        let heading = app.staticTexts["home_notes_heading"]
+
+        assertDesignBounds(card: allNotes, cardLeft: 16, heading: heading)
+        app.staticTexts["Empty"].tap()
+        assertDesignBounds(card: selectedFolderCard(), cardLeft: 120, heading: heading)
+        app.staticTexts["Plans"].tap()
+        assertDesignBounds(card: selectedFolderCard(), cardLeft: 328, heading: heading)
+    }
+
+    private func selectedFolderCard() -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND selected == true", "home_folder_card"))
+            .firstMatch
+    }
+
+    private func assertDesignBounds(card: XCUIElement, cardLeft: CGFloat, heading: XCUIElement) {
+        XCTAssertTrue(card.isSelected, "the measured card is not selected")
+        XCTAssertEqual(card.frame.minX, cardLeft, accuracy: 4, "card left")
+        XCTAssertEqual(card.frame.width, 96, accuracy: 4.8, "card width")
+        XCTAssertEqual(card.frame.height, 103, accuracy: 5.15, "card height")
+        XCTAssertEqual(heading.frame.minX, 16, accuracy: 4, "heading left")
+        XCTAssertEqual(heading.frame.minY - card.frame.minY, 119, accuracy: 4, "heading below the card")
+        XCTAssertEqual(heading.frame.height, 22, accuracy: 1.1, "heading height")
+    }
+
+    /// home-tab AC-027: a folder name too long for one line is truncated, so the heading stays one line high.
+    func testHomeFolderFilterLongFolderNameKeepsTheHeadingOnOneLine() throws {
+        let longName = "Quarterly planning notes and follow ups for the whole team"
+        try launchHomePreviewFixture(renamingFolder: "Projects", to: longName)
+        let heading = app.staticTexts["home_notes_heading"]
+        let singleLineHeight = heading.frame.height
+
+        app.staticTexts[longName].tap()
+
+        XCTAssertEqual(heading.label, "Notes in \(longName)")
+        XCTAssertEqual(heading.frame.height, singleLineHeight, accuracy: 1, "the long heading wraps")
+        XCTAssertLessThanOrEqual(heading.frame.maxX, app.windows.firstMatch.frame.maxX, "the heading leaves the screen")
+    }
+
     /// Registers the shared home-preview-items fixture and launches the signed-in app on it.
-    private func launchHomePreviewFixture() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
+    private func launchHomePreviewFixture(renamingFolder folder: String? = nil, to newName: String = "") throws {
+        var scenario = try SharedScenario.load("home-preview-items.json")
         try scenario.requireScenarioID("home-preview-items")
+        if let folder { scenario = try scenario.renamingItem(folder, to: newName) }
         let scenarioName = scenario.name.replacingOccurrences(of: ".json", with: "")
         fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
@@ -456,5 +516,21 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         let notes = entry["notes"] as? [[String: Any]] ?? []
         let rows = notes.first?["body"] as? [[String: Any]] ?? []
         return rows.compactMap { $0["content"] as? String }
+    }
+}
+
+private extension SharedScenario {
+    /// The same shared scenario with one listed item renamed, for layout limits the shared names do not reach.
+    func renamingItem(_ name: String, to newName: String) throws -> SharedScenario {
+        var json = json
+        guard var mocks = json["apiMocks"] as? [[String: Any]],
+              var items = mocks.first?["response"] as? [[String: Any]],
+              let index = items.firstIndex(where: { $0["name"] as? String == name }) else {
+            throw SharedScenarioError.malformed(self.name)
+        }
+        items[index]["name"] = newName
+        mocks[0]["response"] = items
+        json["apiMocks"] = mocks
+        return SharedScenario(name: self.name, json: json)
     }
 }

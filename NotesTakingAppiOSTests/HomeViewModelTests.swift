@@ -366,4 +366,34 @@ struct HomeViewModelTests {
         #expect(repository.calls == 1)
         #expect(model.state == .loaded([NoteTitleItem(id: "note-1", title: "Groceries")]))
     }
+
+    // home-tab AC-027
+    @Test func testSelectingAFolderExposesItsName() async {
+        let model = await loadedFolderModel()
+
+        model.selectFolder("folder-1")
+
+        #expect(model.selectedFolderName == "Work")
+    }
+
+    // home-tab AC-028
+    @Test func testAllNotesExposesNoFolderName() async {
+        let model = await loadedFolderModel()
+        #expect(model.selectedFolderName == nil)
+
+        model.selectFolder("folder-1")
+        model.selectFolder(nil)
+
+        #expect(model.selectedFolderName == nil)
+    }
+
+    private func loadedFolderModel() async -> HomeViewModel {
+        let updatedAt = Date(timeIntervalSince1970: 1)
+        let folder = FolderPreview(id: "folder-1", name: "Work", updatedAt: updatedAt, noteCount: 0)
+        let repository = NoteTitleRepositoryDouble([.preview(HomePreview(folders: [folder], titles: []))])
+        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        model.loadIfNeeded()
+        await settle(model)
+        return model
+    }
 }

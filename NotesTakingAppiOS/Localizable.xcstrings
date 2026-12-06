@@ -304,6 +304,16 @@
         }
       }
     },
+    "home_notes_in_folder_heading_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes in %@"
+          }
+        }
+      }
+    },
     "home_palette_note_body": {
       "extractionState": "stale",
       "localizations": {

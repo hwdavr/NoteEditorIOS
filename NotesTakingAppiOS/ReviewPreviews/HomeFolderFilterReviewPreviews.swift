@@ -62,4 +62,25 @@ private let folderFilterReviewAccount = AccountDisplayModel(name: "Alex Morgan",
         .environment(\.reviewStaticProgress, true)
         .task { await settleFolderSelection(model, "empty") }
 }
+
+#Preview("folder-border-populated") {
+    let model = folderFilterReviewModel()
+    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+        .environment(\.reviewStaticProgress, true)
+        .task { await settleFolderSelection(model, nil) }
+}
+
+#Preview("folder-border-plans-selected") {
+    let model = folderFilterReviewModel()
+    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+        .environment(\.reviewStaticProgress, true)
+        .task { await settleFolderSelection(model, "nested") }
+}
+
+#Preview("folder-border-empty-selected") {
+    let model = folderFilterReviewModel()
+    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+        .environment(\.reviewStaticProgress, true)
+        .task { await settleFolderSelection(model, "empty") }
+}
 #endif

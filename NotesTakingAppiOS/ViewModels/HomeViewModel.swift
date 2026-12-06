@@ -26,6 +26,10 @@ final class HomeViewModel {
     private(set) var folders: [FolderPreview] = []
     /// The folder whose notes Home shows; `nil` is All Notes.
     private(set) var selectedFolderID: String?
+    /// The selected folder's name; `nil` while All Notes is selected.
+    var selectedFolderName: String? {
+        folders.first { $0.id == selectedFolderID }?.name
+    }
     /// Every active note, shown on the All Notes card whichever folder is selected.
     private(set) var allNotesCount = 0
 

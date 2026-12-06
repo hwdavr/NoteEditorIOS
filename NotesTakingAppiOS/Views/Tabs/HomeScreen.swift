@@ -13,6 +13,7 @@ struct HomeScreen: View {
             folders: model.folders,
             allNotesCount: model.allNotesCount,
             selectedFolderID: model.selectedFolderID,
+            selectedFolderName: model.selectedFolderName,
             onRetry: { model.retry() },
             onSelectFolder: { model.selectFolder($0) }
         )
@@ -30,6 +31,8 @@ struct HomeContent: View {
     var allNotesCount = 0
     /// The selected folder's id; `nil` selects All Notes.
     var selectedFolderID: String?
+    /// The selected folder's name for the notes heading; `nil` for All Notes.
+    var selectedFolderName: String?
     let onRetry: () -> Void
     var onSelectFolder: (String?) -> Void = { _ in }
 
@@ -52,8 +55,10 @@ struct HomeContent: View {
                     if state == .loading {
                         loadingStatus.frame(maxWidth: .infinity, minHeight: 364)
                     } else {
-                        Text("home_notes_heading_label")
+                        Text(notesHeading)
                             .font(.system(size: 18))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                             .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("home_notes_heading")
@@ -78,6 +83,12 @@ struct HomeContent: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sample_home_content")
+    }
+
+    private var notesHeading: String {
+        guard let selectedFolderName else { return String(localized: "home_notes_heading_label") }
+        let format = String(localized: "home_notes_in_folder_heading_label")
+        return String.localizedStringWithFormat(format, selectedFolderName)
     }
 
     @ViewBuilder private var noteContent: some View {
@@ -181,6 +192,11 @@ struct HomeContent: View {
         .padding(.bottom, 12)
         .frame(width: 96, height: 103, alignment: .topLeading)
         .background(selected ? AppColors.mint : AppColors.gray, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: 18).strokeBorder(AppColors.mintStroke, lineWidth: 2)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: 18))
         .onTapGesture(perform: action)
         .accessibilityElement(children: .contain)

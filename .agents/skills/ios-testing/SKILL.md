@@ -68,8 +68,9 @@ Follow `skills/ios-ui-test/SKILL.md` — use `accessibilityIdentifier`, not stat
 
 ### 5. Run and record results
 ```bash
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16'
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath Build -enableCodeCoverage YES
+python3 harness/scripts/check-test-simulator.py 'platform=iOS Simulator,name=iPhone 16e'   # fails unless the simulator is 390 x 844 pt
+xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e'
+xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build -enableCodeCoverage YES
 xcrun xccov view --report Build/Logs/Test/*.xcresult
 bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)"
 ```

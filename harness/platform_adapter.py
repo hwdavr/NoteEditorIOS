@@ -31,10 +31,12 @@ TEST_TARGETS = (UNIT_TEST_TARGET, UI_TEST_TARGET)
 MAIN_SOURCE_DIR = APP_TARGET
 ASSET_ROOTS = [f"{APP_TARGET}/assets", f"{APP_TARGET}/Resources"]
 ASSET_URL_PREFIX = "file:///android_asset/"
+# The structure tests compare frames with the 390 x 844 pt design frames, so the default simulator is 390 pt wide
+# (iPhone 16e); harness/scripts/check-test-simulator.py checks that before a run.
 # No single routes file yet: --check-coverage needs --destinations-file.
 DESTINATIONS_FILE = ""
 XCODEBUILD_DESTINATION = ["-project", XCODE_PROJECT, "-scheme", XCODE_SCHEME,
-                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", "platform=iOS Simulator,name=iPhone 16")]
+                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", "platform=iOS Simulator,name=iPhone 16e")]
 # Third-party targets are excluded only if present in the fresh coverage result.
 COVERAGE_OPTIONAL_EXCLUDED_TARGETS = ["Auth0"]
 

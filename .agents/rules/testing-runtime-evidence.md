@@ -10,7 +10,7 @@ hardware/device capabilities, models, locales, permissions, the software keyboar
 
 ## Runtime Selection and Execution
 
-- Use the iOS Simulator (e.g. `iPhone 16`) for XCUITest flows; use a physical device only when no
+- Use the iOS Simulator (`iPhone 16e`) for XCUITest flows; use a physical device only when no
   simulator runtime is available.
 - Use `XCUIApplication` with stable `accessibilityIdentifier`s for all interactive and structural elements.
 - Do not use `sleep()` — use `waitForExistence(timeout:)`, `waitForNonExistence(timeout:)`, or expectations.

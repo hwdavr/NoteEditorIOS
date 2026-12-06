@@ -46,7 +46,7 @@ opens a design file.
 ### 1. Build and static readiness
 
 ```bash
-xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16' build
+xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' build
 swiftlint
 bash harness/scripts/check-swiftui-rules.sh
 ```

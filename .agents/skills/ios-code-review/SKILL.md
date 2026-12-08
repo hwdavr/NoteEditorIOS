@@ -8,14 +8,14 @@ description: Review iOS code for architecture, correctness, SwiftUI patterns, an
 ## Purpose
 
 Independently review implementation correctness, architecture, security, maintainability, and
-static quality after Test Review. The canonical report structure and per-rule checklist live in
-`harness/templates/code-review-template.md`; do not reproduce them in this skill.
+static quality after Test Review. The canonical report structure and per-rule checklist live in the
+`# Code Review` part of `harness/templates/review-template.md`; do not reproduce them in this skill.
 
 ## Load
 
 - L1 rules already loaded for the session; do not reload them.
 - `skills/code-review-and-quality/SKILL.md` and `skills/ios-code-quality-checks/SKILL.md`.
-- `harness/templates/code-review-template.md` and `gates/review-checklist.md`.
+- `harness/templates/review-template.md` (`# Code Review` part) and `gates/review-checklist.md`.
 - The approved Rule Applicability matrix — in `intent.md` (fast, standard) or `implementation-plan.md`
   (rigorous) — and exact conditional rule paths selected from it.
 - rule `TEST-PRACTICES`; add rule `RUNTIME-EVIDENCE` when a runtime claim is in
@@ -25,9 +25,10 @@ static quality after Test Review. The canonical report structure and per-rule ch
 - Fast or standard baseline: `$CHANGE_DIR/intent.md`, its `specs/` deltas or cited `AC-###`, any
   `UI_contract.md`, and the test review.
 - Single-change baseline (bug fix, API): `intent.md`, `specs/` deltas, `implementation-plan.md`,
-  `test-plan.md`, `test_review.md`.
-- Sliced-lane baseline: the same plus optional `design.md`, `tasks.md`, slice metadata/summary, and
-  `test_review_{feature_id}.md`.
+  `test-plan.md`, and the `review.md` Test Review part.
+- Sliced-lane baseline: `intent.md`, `specs/` deltas, `implementation-plan.md` (the slice's `## Slices`
+  row and Acceptance Coverage), its `tasks.md` section, its `summary.md` slice section, and the
+  `review.md` Test Review part.
 
 ## Execute
 
@@ -109,12 +110,12 @@ slice that owns final visual verification. Do not capture an unrelated screen.
 
 ## Output
 
-Fill `harness/templates/code-review-template.md` completely, except where noted:
+Fill the `# Code Review` part of `harness/templates/review-template.md` completely, except where noted:
 
 - Standard: where the review goes and how it is labelled follow `standard-change` (Completion
   checklist, Review); a review by the implementing agent is always self-review.
-- Independent review of a standard change or single-change plan: `$CHANGE_DIR/code_review.md`;
-  sliced lane: `$FEATURE_DIR/code_review_{feature_id}.md`.
+- Independent review, every mode: the `# Code Review` part of `review.md` in the workspace
+  ([`review-template.md`](../../../../harness/templates/review-template.md)).
 
 ## Done When
 

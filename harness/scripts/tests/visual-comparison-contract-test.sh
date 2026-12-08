@@ -39,7 +39,7 @@ has "$UIV" "check-visual-evidence-contract.sh --platform ios \"\$FEATURE_DIR\" -
 has "$UX" "Screen-specific elements may remain local without registration or an exception."
 has "$UX" "Reuse registered common components as design-tool instances"
 has "$CONTRACT_T" "Screen-specific elements need no registry entry or exception."
-has "$UX" "Do not create, version, or edit \`intent.md\`, \`design.md\`, the \`specs/\` deltas, or the summary during visual iteration"
+has "$UX" "Do not create, version, or edit \`intent.md\`, the \`specs/\` deltas, or the summary during visual iteration"
 QC="$HARNESS_COMMON_ROOT/.agents/workflows/quick-change.md"
 has "$UIL" "Within \`quick-change\`"
 has "$QC" "An \`appearance\` change then runs the \`ui-verification\` skill"

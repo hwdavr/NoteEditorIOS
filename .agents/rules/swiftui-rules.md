@@ -178,13 +178,13 @@ Use `@Observable` ViewModels — not `@StateObject` / `@ObservedObject` (legacy 
 - A bottom toolbar / bottom bar must never sit behind the keyboard, overlap the focused field, or shrink the visible typing area.
 - Dismiss the bottom toolbar while keyboard is visible and restore it when the keyboard hides.
 - Apply `.ignoresSafeArea(.keyboard)` or an equivalent insets strategy so the focused field and remaining controls stay visible and reachable above the keyboard.
-- This rule applies to full screens and sheets alike. The design (`design.md`) must depict the keyboard-visible state for every screen or sheet whose content has text input; when the screen has a bottom toolbar, that state must show the bottom toolbar dismissed.
+- This rule applies to full screens and sheets alike. The design (`UI_contract.md` IME State Coverage and its frames) must depict the keyboard-visible state for every screen or sheet whose content has text input; when the screen has a bottom toolbar, that state must show the bottom toolbar dismissed.
 
 ### Sheets with Text Input
 
 - Tapping a text field inside a sheet must **not** dismiss the sheet. The sheet stays open and expands above the keyboard; only a scrim tap, swipe-down, or an explicit close action dismisses it.
 - Apply keyboard avoidance to the sheet content so the focused field and remaining controls stay visible, and keep the sheet's results region scrollable.
-- The design (`design.md`) must include a distinct keyboard-visible mockup showing the sheet **still open** with the keyboard, alongside the base mockup — never a dismissed sheet.
+- The design (`UI_contract.md` IME State Coverage and its frames) must include a distinct keyboard-visible mockup showing the sheet **still open** with the keyboard, alongside the base mockup — never a dismissed sheet.
 
 ### Bottom-Sheet Composition
 

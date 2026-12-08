@@ -30,12 +30,12 @@ completes and verifies the planned tests GREEN.
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
 **Single-change plan (`api-contract-update`)**:
-- `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
+- Sliced lane: the plan's Verification Strategy (approved layers per AC) and the slice's `### Tests` in `summary.md`, which this stage writes; single-change plan: `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
 - `$FEATURE_DIR/implementation-plan.md` — approved Rule Applicability decisions and triggers
 
 **Sliced lane** (`sliced-lane-generator`):
 - From the common harness root, run `bash harness/scripts/print-context-index.sh --platform ios --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"`.
-- Read only the selected acceptance-test rows and matching `feature_list.json` entry. Read the summary only for prior evidence, blockers, and handoff decisions.
+- Read only the selected slice's Acceptance Coverage rows and `## Slices` row. Read the summary only for prior evidence, blockers, and handoff decisions.
 
 ---
 
@@ -43,10 +43,11 @@ completes and verifies the planned tests GREEN.
 
 ### 1. Execute Planned Tests
 For a single-change plan, read the approved `$FEATURE_DIR/test-plan.md` and the Rule Applicability
-matrix in `implementation-plan.md`. For the sliced lane, read the selected
-user story and its acceptance-test rows in `$FEATURE_DIR/test-plan.md`, the
-matching `verification` and `production_journey` entries in `$FEATURE_DIR/feature_list.json`,
-and the matrix in `$FEATURE_DIR/implementation-plan.md`. When `production_journey.required` is `true`,
+matrix in `implementation-plan.md`. For the sliced lane, write the slice's `### Tests` table in its
+`summary.md` section ([summary template](../../../../harness/templates/summary-template.md)): one primary
+test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer, with
+the real test file, method, and exact command; then implement it. A legacy workspace uses its
+`test-plan.md` rows and `feature_list.json` entry. When the slice's Journey required is Yes,
 implement the named acceptance-test owner as a production-entry journey with the declared
 actions, return boundary, and visible post-return assertion. Map every `Required` rule
 to a test, static check, or explicit review evidence. Preserve the rationale for

@@ -35,10 +35,8 @@ for required_file in \
   "$REPO_ROOT/.agents/skills/ios-code-review/SKILL.md" \
   "$REPO_ROOT/.agents/gates/ci-checks.md" \
   "$REPO_ROOT/.agents/gates/review-checklist.md" \
-  "$HARNESS_COMMON_ROOT/harness/templates/code-review-template.md" \
   "$HARNESS_COMMON_ROOT/harness/templates/summary-template.md" \
-  "$HARNESS_COMMON_ROOT/harness/templates/clean-state-checklist-template.md" \
-  "$HARNESS_COMMON_ROOT/harness/templates/evaluator-rubric-template.md" \
+  "$HARNESS_COMMON_ROOT/harness/templates/review-template.md" \
   "$HARNESS_COMMON_ROOT/.agents/gates/ci-checks.md"; do
   # No .harness/README.md in the split layout.
   [ -f "$required_file" ] || fail "missing source-rule integration file: $required_file"

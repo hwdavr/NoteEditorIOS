@@ -90,7 +90,9 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
                     id: id,
                     title: item.name,
                     body: HomePreviewContentMapper.toPreviewText(item.content),
-                    folderIds: ancestors
+                    folderIds: ancestors,
+                    version: item.version,
+                    editable: item.accessRole == "full_access"
                   ), seenNotes.insert(title.id).inserted else { continue }
             titles.append(title)
             for folderID in ancestors { counts[folderID, default: 0] += 1 }

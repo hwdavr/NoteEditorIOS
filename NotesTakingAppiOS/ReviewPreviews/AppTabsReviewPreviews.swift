@@ -7,6 +7,13 @@ private func appTabsReviewModel(_ tab: AppTab) -> TabSelectionViewModel {
     return model
 }
 
+/// Review previews never send an archive request; Archive reports a failure if it is ever reached.
+struct ReviewNoteArchiver: NoteArchiving {
+    func archive(_ note: NoteTitle, for identity: SessionIdentity) async throws -> NoteArchiveOutcome {
+        .failed
+    }
+}
+
 private struct ReviewNoteTitles: NoteTitleRepository {
     func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle] {
         ["Weekend ideas", "Project outline", ""]
@@ -19,6 +26,7 @@ private struct ReviewNoteTitles: NoteTitleRepository {
     HomeViewModel(
         identity: SessionIdentity(subject: "review", generation: UUID()),
         repository: ReviewNoteTitles(),
+        archiver: ReviewNoteArchiver(),
         onSessionEnded: { _ in }
     )
 }
@@ -109,6 +117,7 @@ private struct HomeReviewRepository: NoteTitleRepository {
     HomeViewModel(
         identity: SessionIdentity(subject: "review", generation: UUID()),
         repository: HomeReviewRepository(outcome: outcome),
+        archiver: ReviewNoteArchiver(),
         onSessionEnded: { _ in }
     )
 }

@@ -59,7 +59,12 @@ struct HomeViewModelTests {
 
     @Test func sharedLoading() async {
         let repository = NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
 
@@ -70,7 +75,12 @@ struct HomeViewModelTests {
 
     @Test func sameSharedLoading() async {
         let repository = NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
 
@@ -92,6 +102,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(expected)]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -99,8 +110,8 @@ struct HomeViewModelTests {
         await settle(model)
 
         #expect(model.state == .loaded([
-            NoteTitleItem(id: "note-1", title: "Direct", body: "Direct body"),
-            NoteTitleItem(id: "note-2", title: "Nested", body: "Nested body")
+            NoteTitleItem(id: "note-1", title: "Direct", body: "Direct body", editable: true),
+            NoteTitleItem(id: "note-2", title: "Nested", body: "Nested body", editable: true)
         ]))
         #expect(model.folders.map(\.name) == ["Empty", "Projects", "Plans"])
         #expect(model.state != .loaded([NoteTitleItem(id: "root", title: "Projects")]))
@@ -110,6 +121,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -131,7 +143,12 @@ struct HomeViewModelTests {
             .failure(.unavailable),
             .preview(HomePreview(folders: [folder], titles: [note]))
         ])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -147,7 +164,12 @@ struct HomeViewModelTests {
     @Test func sessionChangeRejectsStale() async {
         let repository = NoteTitleRepositoryDouble([.failure(.sessionChanged)])
         var ended: [SessionIdentity] = []
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { ended.append($0) })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { ended.append($0) }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -162,6 +184,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.titles([title])]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -176,6 +199,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.titles([title])]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -200,6 +224,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(preview)]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -218,6 +243,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -233,6 +259,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.failure(.unavailable)]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -269,6 +296,7 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(HomePreview(folders: [emptyFolder], titles: []))]),
+            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 

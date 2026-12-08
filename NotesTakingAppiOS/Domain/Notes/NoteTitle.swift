@@ -10,14 +10,27 @@ struct NoteTitle: Equatable, Hashable, Sendable, Identifiable {
     let body: String?
     /// Folder ancestors of the note that Home shows; the folder filter keeps notes whose set contains the folder.
     let folderIds: Set<String>
+    /// Item version this device last synced; Archive sends it. `nil` when the server did not return one.
+    let version: Int64?
+    /// True only for a `full_access` note; a read-only or unknown-role note cannot be archived.
+    let editable: Bool
 
     /// Returns `nil` for a blank identifier so a note that cannot be tracked stably is never displayed.
-    init?(id: String?, title: String?, body: String? = nil, folderIds: Set<String> = []) {
+    init?(
+        id: String?,
+        title: String?,
+        body: String? = nil,
+        folderIds: Set<String> = [],
+        version: Int64? = nil,
+        editable: Bool = false
+    ) {
         guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }
         self.id = id
         self.title = Self.sanitize(title)
         self.body = body
         self.folderIds = folderIds
+        self.version = version
+        self.editable = editable
     }
 
     private static func sanitize(_ value: String?) -> String? {

@@ -152,7 +152,7 @@ extension AuthenticatedHomeJourneyTests {
     }
 
     /// Registers the shared home-preview-items fixture and launches the signed-in app on it.
-    private func launchHomePreviewFixture(renamingFolder folder: String? = nil, to newName: String = "") throws {
+    func launchHomePreviewFixture(renamingFolder folder: String? = nil, to newName: String = "") throws {
         var scenario = try SharedScenario.load("home-preview-items.json")
         try scenario.requireScenarioID("home-preview-items")
         if let folder { scenario = try scenario.renamingItem(folder, to: newName) }

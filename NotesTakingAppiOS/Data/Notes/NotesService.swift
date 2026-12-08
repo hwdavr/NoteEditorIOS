@@ -16,6 +16,28 @@ struct NoteItemDTO: Decodable, Sendable {
     let parentId: String?
     let updatedAt: String?
     let deletedAt: String?
+    /// `full_access` marks an editable note; any other or missing role is read-only (fail closed).
+    var accessRole: String?
+    /// Item version this device last synced; Archive sends it back as `lastSyncedVersion`.
+    var version: Int64?
+}
+
+/// Body of `DELETE /v1/items/{itemID}`: the device and the item version this device last synced.
+struct DeleteItemRequestDTO: Encodable, Sendable {
+    let deviceId: String
+    let lastSyncedVersion: Int64
+}
+
+/// Answer to the item removal. The archive is applied only when `status` is `merged`.
+struct MutationResultDTO: Decodable, Sendable {
+    let status: String?
+    let item: NoteItemDTO?
+}
+
+enum ArchiveResponse: Sendable {
+    case result(MutationResultDTO)
+    /// HTTP 401: the access token was refused.
+    case unauthorized
 }
 
 enum NotesListResponse: Sendable {
@@ -60,33 +82,13 @@ struct NotesService: Sendable {
     }
 
     func listNotes(accessToken: String) async throws -> NotesListResponse {
-        guard let configuration,
-              var components = URLComponents(url: configuration.baseURL, resolvingAgainstBaseURL: false) else {
-            Logger.network.error("notes request blocked: endpoint is not configured")
-            throw NotesServiceError.notConfigured
-        }
-        components.path = "/v1/items"
-        components.queryItems = nil
-        guard let url = components.url else { throw NotesServiceError.notConfigured }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            Logger.network.notice("notes request failed: transport error")
-            throw NotesServiceError.transport
-        }
-        guard let http = response as? HTTPURLResponse else { throw NotesServiceError.transport }
+        let request = try makeRequest(path: "/v1/items", method: "GET", accessToken: accessToken)
+        let data = try await perform(request)
+        guard let http = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
         switch http.statusCode {
         case 200:
-            guard data.count <= Self.maxResponseBytes,
-                  let items = try? JSONDecoder().decode([NoteItemDTO].self, from: data) else {
+            guard data.body.count <= Self.maxResponseBytes,
+                  let items = try? JSONDecoder().decode([NoteItemDTO].self, from: data.body) else {
                 Logger.network.error("notes response rejected: malformed body")
                 throw NotesServiceError.malformedBody
             }
@@ -97,6 +99,60 @@ struct NotesService: Sendable {
         default:
             Logger.network.notice("notes request failed: status \(http.statusCode)")
             throw NotesServiceError.unexpectedStatus(http.statusCode)
+        }
+    }
+
+    /// `DELETE /v1/items/{itemID}` (the server's Archive, a soft delete of the item and its descendants).
+    func archiveItem(
+        accessToken: String,
+        itemID: String,
+        request body: DeleteItemRequestDTO
+    ) async throws -> ArchiveResponse {
+        var request = try makeRequest(path: "/v1/items/\(itemID)", method: "DELETE", accessToken: accessToken)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let data = try await perform(request)
+        guard let http = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
+        switch http.statusCode {
+        case 200:
+            guard data.body.count <= Self.maxResponseBytes,
+                  let result = try? JSONDecoder().decode(MutationResultDTO.self, from: data.body) else {
+                Logger.network.error("archive response rejected: malformed body")
+                throw NotesServiceError.malformedBody
+            }
+            return .result(result)
+        case 401:
+            Logger.network.notice("archive request unauthorized")
+            return .unauthorized
+        default:
+            Logger.network.notice("archive request failed: status \(http.statusCode)")
+            throw NotesServiceError.unexpectedStatus(http.statusCode)
+        }
+    }
+
+    private func makeRequest(path: String, method: String, accessToken: String) throws -> URLRequest {
+        guard let configuration,
+              var components = URLComponents(url: configuration.baseURL, resolvingAgainstBaseURL: false) else {
+            Logger.network.error("notes request blocked: endpoint is not configured")
+            throw NotesServiceError.notConfigured
+        }
+        components.path = path
+        components.queryItems = nil
+        guard let url = components.url else { throw NotesServiceError.notConfigured }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    private func perform(_ request: URLRequest) async throws -> (body: Data, response: URLResponse) {
+        do {
+            let (data, response) = try await session.data(for: request)
+            return (data, response)
+        } catch {
+            Logger.network.notice("notes request failed: transport error")
+            throw NotesServiceError.transport
         }
     }
 }

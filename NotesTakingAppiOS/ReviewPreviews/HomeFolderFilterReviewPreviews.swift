@@ -27,6 +27,7 @@ private struct FolderFilterReviewRepository: NoteTitleRepository {
     HomeViewModel(
         identity: SessionIdentity(subject: "review", generation: UUID()),
         repository: FolderFilterReviewRepository(),
+        archiver: ReviewNoteArchiver(),
         onSessionEnded: { _ in }
     )
 }

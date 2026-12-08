@@ -8,7 +8,12 @@ extension HomeViewModelTests {
         let titled = try #require(NoteTitle(id: "note-1", title: "Groceries"))
         let untitled = try #require(NoteTitle(id: "note-2", title: nil))
         let repository = NoteTitleRepositoryDouble([.titles([titled, untitled])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -22,7 +27,12 @@ extension HomeViewModelTests {
 
     @Test func testHomeWithoutNotesShowsTheEmptyState() async throws {
         let repository = NoteTitleRepositoryDouble([.titles([])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -32,7 +42,12 @@ extension HomeViewModelTests {
 
     @Test func testHomeLoadIfNeededStartsOnlyOneLoadPerSession() async throws {
         let repository = NoteTitleRepositoryDouble([.titles([])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -45,7 +60,12 @@ extension HomeViewModelTests {
     @Test func testHomeRecoverableFailureOffersRetryThatLoadsAgain() async throws {
         let note = try #require(NoteTitle(id: "note-1", title: "Groceries"))
         let repository = NoteTitleRepositoryDouble([.failure(.unavailable), .titles([note])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -61,7 +81,12 @@ extension HomeViewModelTests {
     @Test func testHomeEndedSessionReturnsToIdleAndNotifiesTheOwner() async throws {
         let repository = NoteTitleRepositoryDouble([.failure(.sessionEnded)])
         var ended: [SessionIdentity] = []
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { ended.append($0) })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { ended.append($0) }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -73,7 +98,12 @@ extension HomeViewModelTests {
     @Test func testHomeChangedSessionDropsTheResultQuietly() async throws {
         let repository = NoteTitleRepositoryDouble([.failure(.sessionChanged)])
         var ended: [SessionIdentity] = []
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { ended.append($0) })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { ended.append($0) }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -85,7 +115,12 @@ extension HomeViewModelTests {
     @Test func testHomeRetryIsIgnoredUnlessTheLastLoadFailed() async throws {
         let note = try #require(NoteTitle(id: "note-1", title: "Groceries"))
         let repository = NoteTitleRepositoryDouble([.titles([note])])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.loadIfNeeded()
         await settle(model)
@@ -140,7 +175,12 @@ extension HomeViewModelTests {
     // Fix Plan Decision 5: a new load (retry after a failure) starts on All Notes with every note.
     @Test func testRetryAfterAFailedLoadSelectsAllNotes() async throws {
         let repository = NoteTitleRepositoryDouble([.failure(.unavailable), .preview(try filterPreview())])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
         model.loadIfNeeded()
         await settle(model)
         #expect(model.state == .failed)
@@ -159,7 +199,12 @@ extension HomeViewModelTests {
     // A selection before the load finishes, or of a folder that is not on Home, changes nothing.
     @Test func testSelectingBeforeTheLoadOrAnUnknownFolderIsIgnored() async throws {
         let repository = NoteTitleRepositoryDouble([.preview(try filterPreview())])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
 
         model.selectFolder("folder-1")
         #expect(model.selectedFolderID == nil)
@@ -185,7 +230,12 @@ extension HomeViewModelTests {
 
     private func loadedFilterModel() async throws -> HomeViewModel {
         let repository = NoteTitleRepositoryDouble([.preview(try filterPreview())])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
         model.loadIfNeeded()
         await settle(model)
         return model
@@ -195,7 +245,12 @@ extension HomeViewModelTests {
         let updatedAt = Date(timeIntervalSince1970: 1)
         let folder = FolderPreview(id: "folder-1", name: "Work", updatedAt: updatedAt, noteCount: 0)
         let repository = NoteTitleRepositoryDouble([.preview(HomePreview(folders: [folder], titles: []))])
-        let model = HomeViewModel(identity: identity, repository: repository, onSessionEnded: { _ in })
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            archiver: NoteArchiverDouble(),
+            onSessionEnded: { _ in }
+        )
         model.loadIfNeeded()
         await settle(model)
         return model

@@ -15,7 +15,12 @@ struct HomeScreen: View {
             selectedFolderID: model.selectedFolderID,
             selectedFolderName: model.selectedFolderName,
             onRetry: { model.retry() },
-            onSelectFolder: { model.selectFolder($0) }
+            onSelectFolder: { model.selectFolder($0) },
+            noteAction: model.noteAction,
+            onOpenNoteOptions: { model.openNoteOptions($0) },
+            onDismissNoteOptions: { model.dismissNoteOptions() },
+            onArchiveNote: { model.archiveNote() },
+            onDismissArchiveFailure: { model.dismissArchiveFailure() }
         )
         .task { if loadsOnAppear { model.loadIfNeeded() } }
     }
@@ -35,6 +40,12 @@ struct HomeContent: View {
     var selectedFolderName: String?
     let onRetry: () -> Void
     var onSelectFolder: (String?) -> Void = { _ in }
+    /// The active note action: the options sheet, its archive progress, or the archive error.
+    var noteAction: HomeNoteAction?
+    var onOpenNoteOptions: (String) -> Void = { _ in }
+    var onDismissNoteOptions: () -> Void = {}
+    var onArchiveNote: () -> Void = {}
+    var onDismissArchiveFailure: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -80,6 +91,19 @@ struct HomeContent: View {
                 .accessibilityIdentifier("home_floating_add")
                 .padding(.trailing, 16)
                 .padding(.bottom, 19)
+        }
+        .sheet(isPresented: noteSheetBinding) {
+            if let note = noteSheetNote {
+                HomeNoteOptionsSheet(note: note, archiving: isArchiving, onArchive: onArchiveNote)
+                    .presentationDetents([.height(350)])
+                    .presentationBackground(ThemeColors.surface)
+                    .interactiveDismissDisabled(isArchiving)
+            }
+        }
+        .overlay {
+            if noteAction == .archiveFailed {
+                HomeArchiveFailedDialog(onDismiss: onDismissArchiveFailure)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sample_home_content")
@@ -183,32 +207,47 @@ struct HomeContent: View {
     private func noteColumn(_ entries: [(offset: Int, element: NoteTitleItem)]) -> some View {
         VStack(spacing: 10) {
             ForEach(entries, id: \.element.id) { entry in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(entry.element.title)
-                        .font(.system(size: 15))
-                        .lineSpacing(2)
-                        .foregroundStyle(ThemeColors.textPrimary)
-                    if let body = entry.element.body, !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(body)
-                            .font(.system(size: 13))
+                HStack(alignment: .top, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(entry.element.title)
+                            .font(.system(size: 15))
                             .lineSpacing(2)
-                            .foregroundStyle(ThemeColors.textSecondary)
-                            .lineLimit(3)
-                            .accessibilityIdentifier("notes_body_excerpt")
+                            .foregroundStyle(ThemeColors.textPrimary)
+                        if let body = entry.element.body,
+                           !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(body)
+                                .font(.system(size: 13))
+                                .lineSpacing(2)
+                                .foregroundStyle(ThemeColors.textSecondary)
+                                .lineLimit(3)
+                                .accessibilityIdentifier("notes_body_excerpt")
+                        }
                     }
-                }
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
-                    .padding(14)
-                    .frame(
-                        minHeight: Self.noteCardMinHeights[entry.offset % Self.noteCardMinHeights.count],
-                        alignment: .topLeading
-                    )
-                    .background(
-                        Self.cardColors[entry.offset % Self.cardColors.count],
-                        in: RoundedRectangle(cornerRadius: 18)
-                    )
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("notes_title_item")
+                    Button {
+                        onOpenNoteOptions(entry.element.id)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 16))
+                            .foregroundStyle(ThemeColors.textSecondary)
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "home_note_options_button_label"))
+                    .accessibilityIdentifier("home_note_options_button")
+                }
+                .padding(14)
+                .frame(
+                    minHeight: Self.noteCardMinHeights[entry.offset % Self.noteCardMinHeights.count],
+                    alignment: .topLeading
+                )
+                .background(
+                    Self.cardColors[entry.offset % Self.cardColors.count],
+                    in: RoundedRectangle(cornerRadius: 18)
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("notes_title_item")
             }
         }
         .frame(maxWidth: .infinity)
@@ -331,4 +370,24 @@ private struct FolderPreviewCountLabel: View {
             .accessibilityIdentifier("home_folder_note_count")
             .accessibilityValue(exactLabel)
     }
+}
+
+private extension HomeContent {
+    /// The note the options sheet is showing, through both the options and the archiving steps.
+    private var noteSheetNote: NoteTitleItem? {
+        switch noteAction {
+        case .options(let note)?, .archiving(let note)?: return note
+        case .archiveFailed?, nil: return nil
+        }
+    }
+
+    private var isArchiving: Bool {
+        if case .archiving? = noteAction { return true }
+        return false
+    }
+
+    private var noteSheetBinding: Binding<Bool> {
+        Binding(get: { noteSheetNote != nil }, set: { if !$0 { onDismissNoteOptions() } })
+    }
+
 }

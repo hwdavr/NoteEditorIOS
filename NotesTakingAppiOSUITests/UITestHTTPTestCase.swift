@@ -2,26 +2,30 @@ import Foundation
 import Network
 import XCTest
 
-/// One canned response of the loopback fixture server.
+/// One canned response of the loopback fixture server. `hold` withholds the response until the test releases it, so
+/// the app's request stays in flight while the test inspects the screen.
 struct FixtureRoute {
     let method: String
     let path: String
     let status: Int
     let body: Data
     let headers: [String: String]
+    let hold: Bool
 
     init(
         method: String = "GET",
         path: String,
         status: Int = 200,
         body: Data = Data(),
-        headers: [String: String] = [:]
+        headers: [String: String] = [:],
+        hold: Bool = false
     ) {
         self.method = method
         self.path = path
         self.status = status
         self.body = body
         self.headers = headers
+        self.hold = hold
     }
 }
 
@@ -212,6 +216,7 @@ final class LoopbackFixtureServer: @unchecked Sendable {
             status = route.status
             body = route.body
             headers = route.headers
+            hold = route.hold
         }
         recorded.append(FixtureReceipt(
             method: method,

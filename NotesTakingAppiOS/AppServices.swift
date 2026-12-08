@@ -9,15 +9,18 @@ final class AppServices {
     /// and never substitute a placeholder URL.
     let notesAPI: NotesAPIConfiguration?
     let noteTitleRepository: NoteTitleRepository
+    let noteArchiver: NoteArchiving
 
     init(
         sessionRepository: SessionRepository,
         notesAPI: NotesAPIConfiguration?,
-        noteTitleRepository: NoteTitleRepository
+        noteTitleRepository: NoteTitleRepository,
+        noteArchiver: NoteArchiving
     ) {
         self.sessionRepository = sessionRepository
         self.notesAPI = notesAPI
         self.noteTitleRepository = noteTitleRepository
+        self.noteArchiver = noteArchiver
     }
 
     static func live(
@@ -51,18 +54,31 @@ final class AppServices {
         }
         let notesAPI = UITestLaunchConfiguration.apiConfiguration(arguments: arguments)
             ?? NotesAPIConfiguration.production(from: info)
-        let noteTitles = DefaultNoteTitleRepository(
-            service: NotesService(configuration: notesAPI),
-            credentials: repository
+        let notesService = NotesService(configuration: notesAPI)
+        let noteTitles = DefaultNoteTitleRepository(service: notesService, credentials: repository)
+        let noteArchiver = DefaultNoteArchiver(
+            service: notesService,
+            credentials: repository,
+            deviceIDs: DeviceIdentifierStore()
         )
-        return AppServices(sessionRepository: restoring ?? repository, notesAPI: notesAPI, noteTitleRepository: noteTitles)
+        return AppServices(
+            sessionRepository: restoring ?? repository,
+            notesAPI: notesAPI,
+            noteTitleRepository: noteTitles,
+            noteArchiver: noteArchiver
+        )
     }
 
     func makeHomeViewModel(
         identity: SessionIdentity,
         onSessionEnded: @escaping (SessionIdentity) -> Void
     ) -> HomeViewModel {
-        HomeViewModel(identity: identity, repository: noteTitleRepository, onSessionEnded: onSessionEnded)
+        HomeViewModel(
+            identity: identity,
+            repository: noteTitleRepository,
+            archiver: noteArchiver,
+            onSessionEnded: onSessionEnded
+        )
     }
 
     func makeAuthViewModel() -> AuthViewModel {

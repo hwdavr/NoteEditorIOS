@@ -23,7 +23,7 @@ enum UITestAuth {
         stub["name"] = profile["name"]
         stub["email"] = profile["email"]
         let data = try JSONSerialization.data(withJSONObject: stub.filter { !($0.value is NSNull) })
-        return String(decoding: data, as: UTF8.self)
+        return try XCTUnwrap(String(bytes: data, encoding: .utf8))
     }
 
     /// Arguments that reset the stored session and seed the account of `grantCase` before the app resolves it.

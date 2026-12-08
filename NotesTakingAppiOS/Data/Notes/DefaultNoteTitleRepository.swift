@@ -69,7 +69,8 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
         for (id, item) in unique where item.type == "folder" {
             guard let name = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
                   let timestamp = item.updatedAt,
-                  let date = fractionalFormatter.date(from: timestamp) ?? formatter.date(from: timestamp) else { continue }
+                  let date = fractionalFormatter.date(from: timestamp)
+                      ?? formatter.date(from: timestamp) else { continue }
             folders[id] = (name, date)
         }
         var counts: [String: Int] = [:]
@@ -89,7 +90,9 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
                     id: id,
                     title: item.name,
                     body: HomePreviewContentMapper.toPreviewText(item.content),
-                    folderIds: ancestors
+                    folderIds: ancestors,
+                    version: item.version,
+                    editable: item.accessRole == "full_access"
                   ), seenNotes.insert(title.id).inserted else { continue }
             titles.append(title)
             for folderID in ancestors { counts[folderID, default: 0] += 1 }

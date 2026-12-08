@@ -27,6 +27,7 @@ private struct FolderFilterReviewRepository: NoteTitleRepository {
     HomeViewModel(
         identity: SessionIdentity(subject: "review", generation: UUID()),
         repository: FolderFilterReviewRepository(),
+        archiver: ReviewNoteArchiver(),
         onSessionEnded: { _ in }
     )
 }
@@ -57,6 +58,27 @@ private let folderFilterReviewAccount = AccountDisplayModel(name: "Alex Morgan",
 }
 
 #Preview("folder-filter-empty-selected") {
+    let model = folderFilterReviewModel()
+    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+        .environment(\.reviewStaticProgress, true)
+        .task { await settleFolderSelection(model, "empty") }
+}
+
+#Preview("folder-border-populated") {
+    let model = folderFilterReviewModel()
+    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+        .environment(\.reviewStaticProgress, true)
+        .task { await settleFolderSelection(model, nil) }
+}
+
+#Preview("folder-border-plans-selected") {
+    let model = folderFilterReviewModel()
+    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+        .environment(\.reviewStaticProgress, true)
+        .task { await settleFolderSelection(model, "nested") }
+}
+
+#Preview("folder-border-empty-selected") {
     let model = folderFilterReviewModel()
     MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
         .environment(\.reviewStaticProgress, true)

@@ -8,9 +8,21 @@ struct FoldersScreen: View {
                 AppSearch().frame(height: 37)
                 Text("folders_collections_heading").font(.headline)
                 HStack(spacing: 8) {
-                    AppCard(color: AppColors.gray) { Image(systemName: "note.text"); Text("folders_all_notes_label"); Text("folders_twelve_notes_count_label").font(.caption) }
-                    AppCard(color: AppColors.yellow) { Image(systemName: "star"); Text("folders_favorites_label"); Text("folders_favorites_count_label").font(.caption) }
-                    AppCard(color: AppColors.purple) { Image(systemName: "archivebox"); Text("folders_archive_label"); Text("folders_archive_count_label").font(.caption) }
+                    AppCard(color: AppColors.gray) {
+                        Image(systemName: "note.text")
+                        Text("folders_all_notes_label")
+                        Text("folders_twelve_notes_count_label").font(.caption)
+                    }
+                    AppCard(color: AppColors.yellow) {
+                        Image(systemName: "star")
+                        Text("folders_favorites_label")
+                        Text("folders_favorites_count_label").font(.caption)
+                    }
+                    AppCard(color: AppColors.purple) {
+                        Image(systemName: "archivebox")
+                        Text("folders_archive_label")
+                        Text("folders_archive_count_label").font(.caption)
+                    }
                 }
                 sectionTitle("folders_my_notes_heading")
                 row("folders_personal_label", symbol: "folder", identifier: "sample_folders_item")
@@ -23,7 +35,9 @@ struct FoldersScreen: View {
                 row("folders_alex_notes_label", symbol: "doc.text")
                 row("folders_client_feedback_label", symbol: "doc.text")
                 row("folders_roadmap_label", symbol: "doc.text")
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: DesignChrome.statusBarHeight + 4, leading: 16, bottom: 16, trailing: 16))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(EdgeInsets(top: DesignChrome.statusBarHeight + 4, leading: 16, bottom: 16, trailing: 16))
         }.accessibilityIdentifier("sample_folders_content")
     }
 
@@ -41,7 +55,12 @@ struct FoldersScreen: View {
 
     // The identifier sits on a 37 pt hit area: SwiftUI reports a container's frame from its children, which
     // would shrink the element to the label height.
-    private func row(_ title: LocalizedStringKey, symbol: String, nested: Bool = false, identifier: String? = nil) -> some View {
+    private func row(
+        _ title: LocalizedStringKey,
+        symbol: String,
+        nested: Bool = false,
+        identifier: String? = nil
+    ) -> some View {
         HStack(spacing: 10) {
             if symbol == "folder" {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(AppColors.secondary)

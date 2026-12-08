@@ -1,162 +1,11 @@
 import XCTest
 
-/// Reads the ordered Notes steps, renewal responses and session seeds of `notes-authenticated-titles.json` and
-/// `auth0-token-grants.json`. The app target holds no fixture data; every value below comes from the shared files.
-enum NotesFixture {
-    static let titlesFile = "notes-authenticated-titles.json"
-    static let grantsFile = "auth0-token-grants.json"
-
-    /// Ordered `GET /v1/items` steps of one case. `holdFirst` withholds the first response until the test releases it.
-    static func steps(_ caseName: String, holdFirst: Bool = false) throws -> [NotesStep] {
-        let notes = try SharedScenario.load(titlesFile).caseNamed(caseName)["notes"] as? [[String: Any]] ?? []
-        return try notes.enumerated().map { index, step in
-            guard let authorization = step["authorization"] as? String, let status = step["status"] as? Int else {
-                throw SharedScenarioError.malformed("\(titlesFile)#\(caseName)")
-            }
-            let body: Data
-            if let text = step["body"] as? String {
-                body = Data(text.utf8)
-            } else if let json = step["body"] {
-                body = try JSONSerialization.data(withJSONObject: json, options: [.fragmentsAllowed])
-            } else {
-                body = Data()
-            }
-            let hold = ((step["hold"] as? Bool) ?? false) || (holdFirst && index == 0)
-            return NotesStep(authorization: authorization, status: status, body: body, hold: hold)
-        }
-    }
-
-    /// A loopback answer sourced from the approved mixed account fixture, with the access token from its shared grant.
-    static func homePreviewSteps(
-        scenario suppliedScenario: SharedScenario? = nil,
-        items overrideItems: [[String: Any]]? = nil,
-        holdFirst: Bool = false
-    ) throws -> [NotesStep] {
-        let scenario = try suppliedScenario ?? SharedScenario.load("home-preview-items.json")
-        try scenario.requireScenarioID("home-preview-items")
-        guard let mock = (scenario.json["apiMocks"] as? [[String: Any]])?.first,
-              let status = mock["status"] as? Int,
-              let response = mock["response"] else {
-            throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0]")
-        }
-        let grants = try SharedScenario.load(grantsFile)
-        let grant = try grants.caseNamed("authorizationCodeGrant")
-        guard let tokens = grant["tokens"] as? [String: Any],
-              let authorization = tokens["accessToken"] as? String else {
-            throw SharedScenarioError.malformed("\(grantsFile)#authorizationCodeGrant.tokens.accessToken")
-        }
-        let items = overrideItems ?? response as? [[String: Any]]
-        guard let items else { throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0].response") }
-        let body = try JSONSerialization.data(withJSONObject: items)
-        return [NotesStep(authorization: authorization, status: status, body: body, hold: holdFirst)]
-    }
-
-    /// Arguments for the `-UITestRenewal` composition that answer the case's refresh grant with the fixture response
-    /// named by `key`. Optional values the fixture omits stay omitted, so the app keeps its earlier values.
-    static func renewalArguments(key: String?, subject: String) throws -> [String] {
-        guard let key else { return [] }
-        let responses = try SharedScenario.load(titlesFile).json["renewalResponses"] as? [String: Any] ?? [:]
-        guard let response = responses[key] as? [String: Any], let status = response["status"] as? Int else {
-            throw SharedScenarioError.malformed("\(titlesFile)#renewalResponses.\(key)")
-        }
-        guard status == 200 else {
-            return ["-UITestRenewal", status == 503 ? "temporary" : "rejected"]
-        }
-        let body = response["body"] as? [String: Any] ?? [:]
-        var grant: [String: Any] = ["subject": subject]
-        grant["accessToken"] = body["access_token"]
-        if let refresh = body["refresh_token"] as? String, !refresh.isEmpty { grant["refreshToken"] = refresh }
-        if let identity = body["id_token"] as? String, !identity.isEmpty { grant["idToken"] = identity }
-        let data = try JSONSerialization.data(withJSONObject: grant)
-        return ["-UITestRenewal", "succeed", "-UITestRenewalGrant", String(decoding: data, as: UTF8.self)]
-    }
-
-    /// Subject of the session seed `session` from `auth0-token-grants.json`.
-    static func subject(ofSession session: String) throws -> String {
-        guard let subject = try SharedScenario.load(grantsFile).caseNamed(session)["subject"] as? String else {
-            throw SharedScenarioError.malformed("\(grantsFile)#\(session)")
-        }
-        return subject
-    }
-}
-
 /// XCUITest rows TC-US-2-01 to TC-US-2-15 (US-2 authenticated Home). The app runs with `-UITesting`: the hosted Auth0
 /// browser and the token renewal are the fake composition (`UITestAuthComposition`), the Keychain session store is the
 /// UI-test store, and the Notes endpoint is the loopback fixture server (`UITestHTTPTestCase`), which answers ordered
 /// steps matched by bearer token and records redacted receipts. Hosted login and the Auth0 renewal are MOCK-VERIFIED
 /// (user-approved exception); the Notes request path, the session store and the production view models are real.
 final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
-    /// Registers the case's ordered steps, selects them with `-UITestScenario`, and launches from the case's session
-    /// seed with its renewal outcome. `expectTabs` waits for the signed-in tab shell; cases whose session ends during
-    /// the first load launch without that precondition, because the tab shell may never be observed.
-    private func launchCase(
-        _ caseName: String,
-        scenario: SharedScenario,
-        grants: SharedScenario,
-        holdFirst: Bool = false,
-        expectTabs: Bool = true,
-        extra: [String] = []
-    ) throws {
-        let entry = try scenario.caseNamed(caseName)
-        let session = try XCTUnwrap(entry["session"] as? String)
-        let subject = try NotesFixture.subject(ofSession: session)
-        _ = try grants.caseNamed(session)
-        fixture.registerNotesSteps(try NotesFixture.steps(caseName, holdFirst: holdFirst), scenario: caseName)
-        let scenarioArguments = [LoopbackFixtureServer.scenarioArgument, caseName]
-        fixture.configure(for: scenarioArguments)
-        let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
-        if expectTabs {
-            try UITestPreconditions.requireSignedInTabs(app, grant: session, extra: scenarioArguments + renewal + extra)
-        } else {
-            app.launchArguments += try UITestAuth.seededSession(session) + scenarioArguments + renewal + extra
-            app.launch()
-        }
-    }
-
-    /// Waits for the element with `identifier`. When it never appears, attaches the accessibility tree and fails.
-    @discardableResult
-    private func expectElement(_ identifier: String, _ message: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let element = app.descendants(matching: .any)[identifier]
-        if !element.waitForExistence(timeout: 15) {
-            let snapshot = XCTAttachment(string: app.debugDescription)
-            snapshot.name = "\(identifier)-accessibility-tree"
-            snapshot.lifetime = .keepAlways
-            add(snapshot)
-            XCTFail("\(message) (\(identifier) not found)", file: file, line: line)
-        }
-        return element
-    }
-
-    // MARK: Shared assertions
-
-    /// Waits for the Home title list and checks the displayed titles, in any grid order.
-    private func expectTitles(_ expected: [String], file: StaticString = #filePath, line: UInt = #line) {
-        let items = app.descendants(matching: .any).matching(identifier: "notes_title_list")
-        if !items.firstMatch.waitForExistence(timeout: 15) {
-            let snapshot = XCTAttachment(string: app.debugDescription)
-            snapshot.name = "home-accessibility-tree"
-            snapshot.lifetime = .keepAlways
-            add(snapshot)
-            XCTFail("no note title is displayed; receipts=\(fixture.receipts)", file: file, line: line)
-            return
-        }
-        let labels = app.staticTexts.matching(NSPredicate(format: "label IN %@", expected))
-            .allElementsBoundByIndex.map(\.label)
-        XCTAssertEqual(labels.sorted(), expected.sorted(), file: file, line: line)
-    }
-
-    /// The session ended: onboarding shows the sign-in-again message and the tab shell is gone.
-    private func expectSessionExpired(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(
-            app.descendants(matching: .any)["onboarding_session_expired"].waitForExistence(timeout: 15),
-            "onboarding does not show the sign-in-again message",
-            file: file,
-            line: line
-        )
-        XCTAssertTrue(app.buttons["onboarding_log_in"].exists, "onboarding is not displayed", file: file, line: line)
-        XCTAssertFalse(app.buttons["sample_tab_home"].exists, "tabs remain after the session ended", file: file, line: line)
-    }
-
     // MARK: Authentication recovery (authentication.md)
 
     /// TC-US-2-01: a 401 renews the session once and replays the request with the renewed access token.
@@ -297,12 +146,21 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         let signOut = app.descendants(matching: .any)["settings_sign_out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 10), "Settings does not offer sign-out")
         signOut.tap()
-        XCTAssertTrue(app.buttons["onboarding_log_in"].waitForExistence(timeout: 15), "sign-out did not show onboarding")
+        XCTAssertTrue(
+            app.buttons["onboarding_log_in"].waitForExistence(timeout: 15),
+            "sign-out did not show onboarding"
+        )
 
         app.buttons["onboarding_log_in"].tap()
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 30), "the second account did not sign in")
+        XCTAssertTrue(
+            app.buttons["sample_tab_home"].waitForExistence(timeout: 30),
+            "the second account did not sign in"
+        )
         expectTitles(["Second account note"])
-        XCTAssertFalse(app.staticTexts["Old account note"].exists, "the prior account content remained visible after the session changed")
+        XCTAssertFalse(
+            app.staticTexts["Old account note"].exists,
+            "the prior account content remained visible after the session changed"
+        )
 
         fixture.releaseHeldResponses()
         XCTAssertFalse(app.staticTexts["Old account note"].exists, "titles from the earlier session are displayed")
@@ -328,12 +186,24 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         let signOut = app.descendants(matching: .any)["settings_sign_out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 10), "Settings does not offer sign-out")
         signOut.tap()
-        XCTAssertTrue(app.buttons["onboarding_log_in"].waitForExistence(timeout: 15), "sign-out did not show onboarding")
+        XCTAssertTrue(
+            app.buttons["onboarding_log_in"].waitForExistence(timeout: 15),
+            "sign-out did not show onboarding"
+        )
         app.buttons["onboarding_log_in"].tap()
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 30), "the second account did not sign in")
+        XCTAssertTrue(
+            app.buttons["sample_tab_home"].waitForExistence(timeout: 30),
+            "the second account did not sign in"
+        )
         expectTitles(["Second account note"])
-        XCTAssertFalse(app.staticTexts["Old account note"].exists, "the previous account's loaded title remains visible")
-        XCTAssertFalse(app.staticTexts["Prior account body"].exists, "the previous account's loaded body remains visible")
+        XCTAssertFalse(
+            app.staticTexts["Old account note"].exists,
+            "the previous account's loaded title remains visible"
+        )
+        XCTAssertFalse(
+            app.staticTexts["Prior account body"].exists,
+            "the previous account's loaded body remains visible"
+        )
         XCTAssertEqual(fixture.receipts.map(\.step), [0, 1])
     }
 
@@ -382,77 +252,94 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(fixture.receipts.first?.hasAuthorization == true)
         XCTAssertEqual(fixture.receipts.first?.step, 0)
     }
+}
 
-    /// fix-home-folder-filter (home-tab FR-002 / AC-004): the Home folder strip leads with All Notes.
-    func testHomeFolderFilterAllNotesCardLeadsRecentFolders() throws {
-        try launchHomePreviewFixture()
+// MARK: Helpers
 
-        let allNotes = app.descendants(matching: .any)["home_all_notes_card"]
-        XCTAssertTrue(allNotes.waitForExistence(timeout: 10), "Home has no All Notes folder card")
-        let firstFolder = app.descendants(matching: .any).matching(identifier: "home_folder_card").firstMatch
-        XCTAssertTrue(firstFolder.exists, "Home shows no folder cards")
-        XCTAssertLessThan(allNotes.frame.minX, firstFolder.frame.minX, "All Notes is not the first folder card")
+extension AuthenticatedHomeJourneyTests {
+    /// Registers the case's ordered steps, selects them with `-UITestScenario`, and launches from the case's session
+    /// seed with its renewal outcome. `expectTabs` waits for the signed-in tab shell; cases whose session ends during
+    /// the first load launch without that precondition, because the tab shell may never be observed.
+    func launchCase(
+        _ caseName: String,
+        scenario: SharedScenario,
+        grants: SharedScenario,
+        holdFirst: Bool = false,
+        expectTabs: Bool = true,
+        extra: [String] = []
+    ) throws {
+        let entry = try scenario.caseNamed(caseName)
+        let session = try XCTUnwrap(entry["session"] as? String)
+        let subject = try NotesFixture.subject(ofSession: session)
+        _ = try grants.caseNamed(session)
+        fixture.registerNotesSteps(try NotesFixture.steps(caseName, holdFirst: holdFirst), scenario: caseName)
+        let scenarioArguments = [LoopbackFixtureServer.scenarioArgument, caseName]
+        fixture.configure(for: scenarioArguments)
+        let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
+        if expectTabs {
+            try UITestPreconditions.requireSignedInTabs(app, grant: session, extra: scenarioArguments + renewal + extra)
+        } else {
+            app.launchArguments += try UITestAuth.seededSession(session) + scenarioArguments + renewal + extra
+            app.launch()
+        }
     }
 
-    /// fix-home-folder-filter (home-tab FR-002 / AC-004): selecting a folder limits the Notes section to its notes.
-    func testHomeFolderFilterSelectingAFolderFiltersTheNotesBelow() throws {
-        try launchHomePreviewFixture()
-
-        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 20), "the Projects note is not displayed")
-        app.staticTexts["Plans"].tap()
-        XCTAssertTrue(app.staticTexts["Nested"].waitForExistence(timeout: 10), "the Plans folder note is not displayed")
-        XCTAssertFalse(app.staticTexts["Direct"].exists, "selecting Plans still displays the Projects note Direct")
+    /// Waits for the element with `identifier`. When it never appears, attaches the accessibility tree and fails.
+    @discardableResult
+    func expectElement(
+        _ identifier: String,
+        _ message: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> XCUIElement {
+        let element = app.descendants(matching: .any)[identifier]
+        if !element.waitForExistence(timeout: 15) {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "\(identifier)-accessibility-tree"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("\(message) (\(identifier) not found)", file: file, line: line)
+        }
+        return element
     }
 
-    /// fix-home-folder-filter TC-03 (home-tab FR-002 / AC-004; AC-024): a parent folder lists its subfolder's notes.
-    func testHomeFolderFilterParentIncludesSubfolderNotes() throws {
-        try launchHomePreviewFixture()
+    // MARK: Shared assertions
 
-        app.staticTexts["Projects"].tap()
-        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 10), "the Projects note Direct is not displayed")
-        XCTAssertTrue(app.staticTexts["Nested"].exists, "Projects hides its subfolder note Nested")
+    /// Waits for the Home title list and checks the displayed titles, in any grid order.
+    func expectTitles(_ expected: [String], file: StaticString = #filePath, line: UInt = #line) {
+        let items = app.descendants(matching: .any).matching(identifier: "notes_title_list")
+        if !items.firstMatch.waitForExistence(timeout: 15) {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "home-accessibility-tree"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("no note title is displayed; receipts=\(fixture.receipts)", file: file, line: line)
+            return
+        }
+        let labels = app.staticTexts.matching(NSPredicate(format: "label IN %@", expected))
+            .allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(labels.sorted(), expected.sorted(), file: file, line: line)
     }
 
-    /// fix-home-folder-filter TC-04 (home-tab FR-002 / AC-004): All Notes restores every note after a folder filter.
-    func testHomeFolderFilterReselectingAllNotesRestoresEveryNote() throws {
-        try launchHomePreviewFixture()
-
-        app.staticTexts["Plans"].tap()
-        XCTAssertTrue(app.staticTexts["Nested"].waitForExistence(timeout: 10), "the Plans folder note is not displayed")
-        app.descendants(matching: .any)["home_all_notes_card"].tap()
-        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 10), "All Notes does not restore Direct")
-        XCTAssertTrue(app.staticTexts["Nested"].exists, "All Notes hides Nested")
-        XCTAssertTrue(app.descendants(matching: .any)["home_all_notes_card"].isSelected, "All Notes is not selected")
+    /// The session ended: onboarding shows the sign-in-again message and the tab shell is gone.
+    func expectSessionExpired(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(
+            app.descendants(matching: .any)["onboarding_session_expired"].waitForExistence(timeout: 15),
+            "onboarding does not show the sign-in-again message",
+            file: file,
+            line: line
+        )
+        XCTAssertTrue(app.buttons["onboarding_log_in"].exists, "onboarding is not displayed", file: file, line: line)
+        XCTAssertFalse(
+            app.buttons["sample_tab_home"].exists,
+            "tabs remain after the session ended",
+            file: file,
+            line: line
+        )
     }
-
-    /// fix-home-folder-filter TC-05 (home-tab FR-002 / AC-004): an empty folder shows the empty-notes message.
-    func testHomeFolderFilterEmptyFolderShowsNoNotes() throws {
-        try launchHomePreviewFixture()
-
-        app.staticTexts["Empty"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["notes_empty_message"].waitForExistence(timeout: 10),
-                      "the empty folder does not show the empty-notes message")
-        XCTAssertFalse(app.staticTexts["Direct"].exists, "the empty folder still lists Direct")
-        XCTAssertFalse(app.staticTexts["Nested"].exists, "the empty folder still lists Nested")
-    }
-
-    /// Registers the shared home-preview-items fixture and launches the signed-in app on it.
-    private func launchHomePreviewFixture() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        try scenario.requireScenarioID("home-preview-items")
-        let scenarioName = scenario.name.replacingOccurrences(of: ".json", with: "")
-        fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
-        let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
-        fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Direct body"].waitForExistence(timeout: 20), "Home did not load the fixture notes")
-    }
-
-    // MARK: Helpers
 
     /// Plain-text body excerpts from the case's first answer, which Home displays in its note cards.
-    private func noteBodies(_ entry: [String: Any]) throws -> [String] {
+    func noteBodies(_ entry: [String: Any]) throws -> [String] {
         let notes = entry["notes"] as? [[String: Any]] ?? []
         let rows = notes.first?["body"] as? [[String: Any]] ?? []
         return rows.compactMap { $0["content"] as? String }

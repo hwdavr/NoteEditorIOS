@@ -20,91 +20,6 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         baseArguments = app.launchArguments
     }
 
-    // MARK: Launch helpers
-
-    private func launch(_ extra: [String] = UITestAuth.freshSession) {
-        app.launchArguments = baseArguments + extra
-        app.launch()
-    }
-
-    private func launchSignedIn(grant: String = "authorizationCodeGrant", extra: [String] = []) throws {
-        app.launchArguments = baseArguments
-        try UITestPreconditions.requireSignedInTabs(app, grant: grant, extra: extra)
-    }
-
-    /// Launches a signed-in session whose Notes responses come from the shared `notes-authenticated-titles.json` case.
-    private func launchSignedInNotes(_ caseName: String) throws {
-        fixture.registerNotesSteps(try NotesFixture.steps(caseName), scenario: caseName)
-        let scenario = [LoopbackFixtureServer.scenarioArgument, caseName]
-        fixture.configure(for: scenario)
-        try launchSignedIn(extra: scenario)
-    }
-
-    // MARK: Frame checks
-
-    private func element(_ identifier: String, _ message: String) throws -> XCUIElement {
-        let found = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        guard found.waitForExistence(timeout: 15) else {
-            throw UITestBlocked(reason: "\(message): \(identifier) not found")
-        }
-        return found
-    }
-
-    private func position(_ label: String, _ actual: CGFloat, _ design: CGFloat) {
-        if abs(actual - design) > tolerance {
-            mismatches.append("\(label) is \(actual), design \(design) (tolerance \(tolerance) pt)")
-        }
-    }
-
-    private func size(_ label: String, _ actual: CGFloat, _ design: CGFloat) {
-        if abs(actual - design) > design * 0.05 {
-            mismatches.append("\(label) is \(actual), design \(design) (tolerance \(design * 0.05) pt)")
-        }
-    }
-
-    /// Full frame: top-left position within tolerance and size within 5%.
-    private func frame(_ label: String, _ element: XCUIElement, _ design: CGRect) {
-        let actual = element.frame
-        position("\(label) left", actual.minX, design.minX)
-        position("\(label) top", actual.minY, design.minY)
-        size("\(label) width", actual.width, design.width)
-        size("\(label) height", actual.height, design.height)
-    }
-
-    /// Text or centred element: centre x and top position only, because its frame is the text box.
-    private func centredTop(_ label: String, _ element: XCUIElement, top: CGFloat) {
-        position("\(label) centre x", element.frame.midX, 195)
-        position("\(label) top", element.frame.minY, top)
-    }
-
-    private func leftTop(_ label: String, _ element: XCUIElement, left: CGFloat, top: CGFloat) {
-        position("\(label) left", element.frame.minX, left)
-        position("\(label) top", element.frame.minY, top)
-    }
-
-    /// Tab frames from the Home or Settings pill (16, 762, 358 x 64) or, with Folders selected, the Folders comparison
-    /// frame (49.9 pt tall tabs at y 769.2).
-    private func tabs(selected: String, folders: Bool = false) {
-        let top: CGFloat = folders ? 769.2 : 767
-        let height: CGFloat = folders ? 49.9 : 54
-        frame("sample_tab_home", app.buttons["sample_tab_home"],
-              CGRect(x: folders ? 19.4 : 21, y: top, width: 112.67, height: height))
-        frame("sample_tab_folders", app.buttons["sample_tab_folders"],
-              CGRect(x: folders ? 138.9 : 138.67, y: top, width: 112.67, height: height))
-        frame("sample_tab_settings", app.buttons["sample_tab_settings"],
-              CGRect(x: folders ? 258.5 : 256.33, y: top, width: 112.67, height: height))
-        XCTAssertTrue(app.buttons[selected].isSelected, "\(selected) is not selected")
-    }
-
-    private func verifyMismatches() {
-        XCTAssertTrue(mismatches.isEmpty, "Structural mismatches:\n" + mismatches.joined(separator: "\n"))
-    }
-
-    private func expectViewport() {
-        XCTAssertEqual(app.frame.width, 390, accuracy: 0.1, "Review requires the 390 x 844 pt viewport")
-        XCTAssertEqual(app.frame.height, 844, accuracy: 0.1, "Review requires the 390 x 844 pt viewport")
-    }
-
     // MARK: Launch and restore (UI-01)
 
     /// UI-01: the `-UITestHoldRestore` launch argument keeps the restore phase open.
@@ -180,7 +95,12 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
     func testHomeSignedIn() throws {
         try launchSignedInNotes("loadingPending")
         expectViewport()
-        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "signed-in state"), left: 16, top: 134)
+        leftTop(
+            "Recent Folders heading",
+            try element("home_recent_folders_heading", "signed-in state"),
+            left: 16,
+            top: 134
+        )
         tabs(selected: "sample_tab_home")
         verifyMismatches()
     }
@@ -192,16 +112,27 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         let progress = try element("notes_load_progress", "loading state")
         position("load progress centre x", progress.frame.midX, 195)
         position("load progress centre y", progress.frame.midY, 458)
-        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "loading state"), left: 16, top: 134)
+        leftTop(
+            "Recent Folders heading",
+            try element("home_recent_folders_heading", "loading state"),
+            left: 16,
+            top: 134
+        )
         tabs(selected: "sample_tab_home")
         verifyMismatches()
     }
 
-    /// UI-08 loaded-titles: Recent Folders 16, 134; Notes 16, 291; title-only list begins at 16, 329 across 358 pt; three cards.
+    /// UI-08 loaded-titles: Recent Folders 16, 134; Notes 16, 291; title-only list begins at 16, 329 across 358 pt;
+    /// three cards.
     func testHomeLoadedTitles() throws {
         try launchSignedInNotes("titlesLoaded")
         expectViewport()
-        leftTop("Recent Folders heading", try element("home_recent_folders_heading", "loaded state"), left: 16, top: 134)
+        leftTop(
+            "Recent Folders heading",
+            try element("home_recent_folders_heading", "loaded state"),
+            left: 16,
+            top: 134
+        )
         leftTop("Notes heading", try element("home_notes_heading", "loaded state"), left: 16, top: 291)
         let titleGrid = try element("notes_title_grid", "loaded state")
         leftTop("title-only note list", titleGrid, left: 16, top: 329)
@@ -239,7 +170,11 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         try launchSignedIn()
         expectViewport()
         app.buttons["sample_tab_folders"].tap()
-        frame("first folder row", try element("sample_folders_item", "folders state"), CGRect(x: 15, y: 296.3, width: 350, height: 37))
+        frame(
+            "first folder row",
+            try element("sample_folders_item", "folders state"),
+            CGRect(x: 15, y: 296.3, width: 350, height: 37)
+        )
         tabs(selected: "sample_tab_folders", folders: true)
         verifyMismatches()
     }
@@ -251,7 +186,11 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         app.buttons["sample_tab_settings"].tap()
         leftTop("account name", try element("settings_account_name", "signed-in state"), left: 80, top: 271)
         leftTop("account email", try element("settings_account_email", "signed-in state"), left: 80, top: 292)
-        frame("sign out action", try element("settings_sign_out", "signed-in state"), CGRect(x: 24, y: 324, width: 342, height: 48))
+        frame(
+            "sign out action",
+            try element("settings_sign_out", "signed-in state"),
+            CGRect(x: 24, y: 324, width: 342, height: 48)
+        )
         tabs(selected: "sample_tab_settings")
         verifyMismatches()
     }
@@ -262,7 +201,11 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         expectViewport()
         app.buttons["sample_tab_settings"].tap()
         leftTop("single identity", try element("settings_account_email", "single identity state"), left: 80, top: 280)
-        frame("sign out action", try element("settings_sign_out", "single identity state"), CGRect(x: 24, y: 324, width: 342, height: 48))
+        frame(
+            "sign out action",
+            try element("settings_sign_out", "single identity state"),
+            CGRect(x: 24, y: 324, width: 342, height: 48)
+        )
         tabs(selected: "sample_tab_settings")
         verifyMismatches()
     }
@@ -272,8 +215,17 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         try launchSignedIn(grant: "profileUnavailable")
         expectViewport()
         app.buttons["sample_tab_settings"].tap()
-        leftTop("generic status", try element("settings_account_status", "profile-unavailable state"), left: 80, top: 280)
-        frame("sign out action", try element("settings_sign_out", "profile-unavailable state"), CGRect(x: 24, y: 324, width: 342, height: 48))
+        leftTop(
+            "generic status",
+            try element("settings_account_status", "profile-unavailable state"),
+            left: 80,
+            top: 280
+        )
+        frame(
+            "sign out action",
+            try element("settings_sign_out", "profile-unavailable state"),
+            CGRect(x: 24, y: 324, width: 342, height: 48)
+        )
         tabs(selected: "sample_tab_settings")
         verifyMismatches()
     }
@@ -284,8 +236,14 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         expectViewport()
         app.buttons["sample_tab_settings"].tap()
         try element("settings_sign_out", "signed-in state").tap()
-        frame("sign-out progress row", try element("settings_sign_out_progress", "signing-out state"), CGRect(x: 24, y: 324, width: 342, height: 48))
-        if app.descendants(matching: .any)["settings_sign_out"].exists { mismatches.append("pending state still shows settings_sign_out") }
+        frame(
+            "sign-out progress row",
+            try element("settings_sign_out_progress", "signing-out state"),
+            CGRect(x: 24, y: 324, width: 342, height: 48)
+        )
+        if app.descendants(matching: .any)["settings_sign_out"].exists {
+            mismatches.append("pending state still shows settings_sign_out")
+        }
         tabs(selected: "sample_tab_settings")
         verifyMismatches()
     }
@@ -297,8 +255,99 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         app.buttons["sample_tab_settings"].tap()
         try element("settings_sign_out", "signed-in state").tap()
         leftTop("sign-out error", try element("settings_sign_out_error", "sign-out error state"), left: 80, top: 378)
-        frame("sign out action", try element("settings_sign_out", "sign-out error state"), CGRect(x: 24, y: 324, width: 342, height: 48))
+        frame(
+            "sign out action",
+            try element("settings_sign_out", "sign-out error state"),
+            CGRect(x: 24, y: 324, width: 342, height: 48)
+        )
         tabs(selected: "sample_tab_settings")
         verifyMismatches()
+    }
+}
+
+private extension OnboardingStructureTests {
+    // MARK: Launch helpers
+
+    func launch(_ extra: [String] = UITestAuth.freshSession) {
+        app.launchArguments = baseArguments + extra
+        app.launch()
+    }
+
+    func launchSignedIn(grant: String = "authorizationCodeGrant", extra: [String] = []) throws {
+        app.launchArguments = baseArguments
+        try UITestPreconditions.requireSignedInTabs(app, grant: grant, extra: extra)
+    }
+
+    /// Launches a signed-in session whose Notes responses come from the shared `notes-authenticated-titles.json` case.
+    func launchSignedInNotes(_ caseName: String) throws {
+        fixture.registerNotesSteps(try NotesFixture.steps(caseName), scenario: caseName)
+        let scenario = [LoopbackFixtureServer.scenarioArgument, caseName]
+        fixture.configure(for: scenario)
+        try launchSignedIn(extra: scenario)
+    }
+
+    // MARK: Frame checks
+
+    func element(_ identifier: String, _ message: String) throws -> XCUIElement {
+        let found = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        guard found.waitForExistence(timeout: 15) else {
+            throw UITestBlocked(reason: "\(message): \(identifier) not found")
+        }
+        return found
+    }
+
+    func position(_ label: String, _ actual: CGFloat, _ design: CGFloat) {
+        if abs(actual - design) > tolerance {
+            mismatches.append("\(label) is \(actual), design \(design) (tolerance \(tolerance) pt)")
+        }
+    }
+
+    func size(_ label: String, _ actual: CGFloat, _ design: CGFloat) {
+        if abs(actual - design) > design * 0.05 {
+            mismatches.append("\(label) is \(actual), design \(design) (tolerance \(design * 0.05) pt)")
+        }
+    }
+
+    /// Full frame: top-left position within tolerance and size within 5%.
+    func frame(_ label: String, _ element: XCUIElement, _ design: CGRect) {
+        let actual = element.frame
+        position("\(label) left", actual.minX, design.minX)
+        position("\(label) top", actual.minY, design.minY)
+        size("\(label) width", actual.width, design.width)
+        size("\(label) height", actual.height, design.height)
+    }
+
+    /// Text or centred element: centre x and top position only, because its frame is the text box.
+    func centredTop(_ label: String, _ element: XCUIElement, top: CGFloat) {
+        position("\(label) centre x", element.frame.midX, 195)
+        position("\(label) top", element.frame.minY, top)
+    }
+
+    func leftTop(_ label: String, _ element: XCUIElement, left: CGFloat, top: CGFloat) {
+        position("\(label) left", element.frame.minX, left)
+        position("\(label) top", element.frame.minY, top)
+    }
+
+    /// Tab frames from the Home or Settings pill (16, 762, 358 x 64) or, with Folders selected, the Folders comparison
+    /// frame (49.9 pt tall tabs at y 769.2).
+    func tabs(selected: String, folders: Bool = false) {
+        let top: CGFloat = folders ? 769.2 : 767
+        let height: CGFloat = folders ? 49.9 : 54
+        frame("sample_tab_home", app.buttons["sample_tab_home"],
+              CGRect(x: folders ? 19.4 : 21, y: top, width: 112.67, height: height))
+        frame("sample_tab_folders", app.buttons["sample_tab_folders"],
+              CGRect(x: folders ? 138.9 : 138.67, y: top, width: 112.67, height: height))
+        frame("sample_tab_settings", app.buttons["sample_tab_settings"],
+              CGRect(x: folders ? 258.5 : 256.33, y: top, width: 112.67, height: height))
+        XCTAssertTrue(app.buttons[selected].isSelected, "\(selected) is not selected")
+    }
+
+    func verifyMismatches() {
+        XCTAssertTrue(mismatches.isEmpty, "Structural mismatches:\n" + mismatches.joined(separator: "\n"))
+    }
+
+    func expectViewport() {
+        XCTAssertEqual(app.frame.width, 390, accuracy: 0.1, "Review requires the 390 x 844 pt viewport")
+        XCTAssertEqual(app.frame.height, 844, accuracy: 0.1, "Review requires the 390 x 844 pt viewport")
     }
 }

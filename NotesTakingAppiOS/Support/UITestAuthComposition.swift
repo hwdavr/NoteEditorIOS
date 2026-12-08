@@ -78,7 +78,9 @@ struct UITestAuthConfiguration {
             return arguments[index + 1]
         }
         func session(_ name: String) -> StubSession? {
-            value(name).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(StubSession.self, from: $0) }
+            value(name)
+                .flatMap { $0.data(using: .utf8) }
+                .flatMap { try? JSONDecoder().decode(StubSession.self, from: $0) }
         }
         resetSession = arguments.contains(Self.resetArgument)
         initialSession = session(Self.initialSessionArgument)

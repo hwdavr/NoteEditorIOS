@@ -1,10 +1,18 @@
 import XCTest
 
+private struct ContractNote {
+    let id: String
+    let name: String
+    let content: String
+    let parentID: String
+}
+
 /// Structural tab geometry on the 390 × 844 review viewport. Runs behind a signed-in session (see
 /// `UITestPreconditions.requireSignedInTabs`). The shell sits inside `MainTabView` (hidden navigation bar) with the
 /// account-era theme: Home shows the notes heading at the 16 pt content inset, Folders its illustrative row at the
 /// same inset, and Settings fills the area above the tab bar. Frames were measured on the signed-in shell on
-/// iPhone 16e (iOS 26.5) and follow the shipped screens (`HomeScreen` 16 pt leading inset, `FoldersScreen`, `SettingsScreen`).
+/// iPhone 16e (iOS 26.5) and follow the shipped screens
+/// (`HomeScreen` 16 pt leading inset, `FoldersScreen`, `SettingsScreen`).
 final class AppTabsStructureTests: UITestHTTPTestCase {
     /// Home answers the shared `emptyList` case; the stable Recent Folders heading is measured against the approved
     /// Home layout and remains visible across its note states.
@@ -33,54 +41,6 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         XCTAssertEqual(content.frame.minY, expectedContent.minY, accuracy: 4)
         XCTAssertEqual(content.frame.width, expectedContent.width, accuracy: expectedContent.width * 0.05)
         XCTAssertEqual(content.frame.height, expectedContent.height, accuracy: expectedContent.height * 0.05)
-    }
-
-    private func homeItems() throws -> [[String: Any]] {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        try scenario.requireScenarioID("home-preview-items")
-        guard let mock = (scenario.json["apiMocks"] as? [[String: Any]])?.first,
-              let items = mock["response"] as? [[String: Any]] else {
-            throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0].response")
-        }
-        return items
-    }
-
-    private func contractItems(emptyBody: Bool = false) throws -> [[String: Any]] {
-        let base = try homeItems()
-        guard let folderTemplate = base.first(where: { ($0["type"] as? String) == "folder" }),
-              let noteTemplate = base.first(where: { ($0["type"] as? String) == "note" }) else {
-            throw SharedScenarioError.malformed("home-preview-items.json#folder-and-note-templates")
-        }
-        let folders: [[String: Any]] = [
-            ("ideas", "Ideas", "2026-03-04T00:00:00Z"),
-            ("work", "Work", "2026-03-03T00:00:00Z"),
-            ("travel", "Travel", "2026-03-02T00:00:00Z"),
-            ("personal", "Personal", "2026-03-01T00:00:00Z")
-        ].map { id, name, updatedAt in
-            var item = folderTemplate
-            item["id"] = id
-            item["name"] = name
-            item["parentId"] = NSNull()
-            item["updatedAt"] = updatedAt
-            return item
-        }
-        let noteValues: [(String, String, String, String)] = [
-            ("project-synthesis", emptyBody ? "Empty body" : "Project synthesis", emptyBody ? "" : "Review the project plan and identify the next steps.", "ideas"),
-            ("reading-list", "Reading list", "Form follows function, but thoughtful details make it useful.", "ideas"),
-            ("shopping-list", "Shopping list", "Milk, bread and fresh fruit.", "ideas"),
-            ("untitled-note", "Untitled note", "Kyoto architecture and museums to visit.", "work")
-        ]
-        let notes: [[String: Any]] = noteValues.enumerated().map { index, value in
-            var item = noteTemplate
-            item["id"] = value.0
-            item["name"] = value.1
-            item["content"] = value.2
-            item["parentId"] = value.3
-            item["updatedAt"] = "2026-03-0\(4 - index)T00:00:00Z"
-            item["deletedAt"] = NSNull()
-            return item
-        }
-        return folders + notes
     }
 
     private func assertNoteCardFrames() {
@@ -116,15 +76,28 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         fixture.configure(for: scenarioArguments)
         app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + scenarioArguments
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 20), "the production tab shell is absent")
+        XCTAssertTrue(
+            app.buttons["sample_tab_home"].waitForExistence(timeout: 20),
+            "the production tab shell is absent"
+        )
         XCTAssertEqual(app.frame.width, 390, accuracy: 0.1, "the UI contract requires a 390 pt viewport")
         XCTAssertEqual(app.frame.height, 844, accuracy: 0.1, "the UI contract requires an 844 pt viewport")
     }
 
     private func visible(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 15), "missing production element \(identifier)", file: file, line: line)
-        XCTAssertTrue(element.isHittable || element.frame.intersects(app.frame), "element is not visible: \(identifier)", file: file, line: line)
+        XCTAssertTrue(
+            element.waitForExistence(timeout: 15),
+            "missing production element \(identifier)",
+            file: file,
+            line: line
+        )
+        XCTAssertTrue(
+            element.isHittable || element.frame.intersects(app.frame),
+            "element is not visible: \(identifier)",
+            file: file,
+            line: line
+        )
         XCTAssertGreaterThan(element.frame.width, 0, file: file, line: line)
         XCTAssertGreaterThan(element.frame.height, 0, file: file, line: line)
         XCTAssertGreaterThanOrEqual(element.frame.minX, 0, file: file, line: line)
@@ -164,7 +137,9 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         _ = visible("home_notes_heading")
         _ = visible("notes_title_list")
         assertNoteCardFrames()
-        XCTAssertTrue(app.staticTexts["Review the project plan and identify the next steps."].waitForExistence(timeout: 15))
+        XCTAssertTrue(
+            app.staticTexts["Review the project plan and identify the next steps."].waitForExistence(timeout: 15)
+        )
         XCTAssertTrue(app.staticTexts["Form follows function, but thoughtful details make it useful."].exists)
         XCTAssertTrue(app.staticTexts["Notes"].exists, "the approved section label must be exactly Notes")
         XCTAssertTrue(app.staticTexts["Search your notes..."].exists, "the approved static search row is missing")
@@ -202,7 +177,11 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         let folderElements = app.descendants(matching: .any)
             .matching(identifier: "home_folder_card")
             .allElementsBoundByIndex
-        XCTAssertEqual(folderElements.count, names.count, "Every visible preview card should expose its own accessibility container")
+        XCTAssertEqual(
+            folderElements.count,
+            names.count,
+            "Every visible preview card should expose its own accessibility container"
+        )
         let cardFrames = folderElements.prefix(names.count).map(\.frame)
         let heights = cardFrames.map { $0.height }
         XCTAssertTrue(
@@ -268,4 +247,79 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
     func testEmptyNotes() throws { try emptyNotes() }
     func testLoadError() throws { try loadError() }
     func testEmptyBody() throws { try emptyBody() }
+}
+
+// MARK: Contract fixtures
+
+private extension AppTabsStructureTests {
+    func homeItems() throws -> [[String: Any]] {
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        try scenario.requireScenarioID("home-preview-items")
+        guard let mock = (scenario.json["apiMocks"] as? [[String: Any]])?.first,
+              let items = mock["response"] as? [[String: Any]] else {
+            throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0].response")
+        }
+        return items
+    }
+
+    func contractNotes(emptyBody: Bool) -> [ContractNote] {
+        [
+            ContractNote(
+                id: "project-synthesis",
+                name: emptyBody ? "Empty body" : "Project synthesis",
+                content: emptyBody ? "" : "Review the project plan and identify the next steps.",
+                parentID: "ideas"
+            ),
+            ContractNote(
+                id: "reading-list",
+                name: "Reading list",
+                content: "Form follows function, but thoughtful details make it useful.",
+                parentID: "ideas"
+            ),
+            ContractNote(
+                id: "shopping-list",
+                name: "Shopping list",
+                content: "Milk, bread and fresh fruit.",
+                parentID: "ideas"
+            ),
+            ContractNote(
+                id: "untitled-note",
+                name: "Untitled note",
+                content: "Kyoto architecture and museums to visit.",
+                parentID: "work"
+            )
+        ]
+    }
+
+    func contractItems(emptyBody: Bool = false) throws -> [[String: Any]] {
+        let base = try homeItems()
+        guard let folderTemplate = base.first(where: { ($0["type"] as? String) == "folder" }),
+              let noteTemplate = base.first(where: { ($0["type"] as? String) == "note" }) else {
+            throw SharedScenarioError.malformed("home-preview-items.json#folder-and-note-templates")
+        }
+        let folders: [[String: Any]] = [
+            ("ideas", "Ideas", "2026-03-04T00:00:00Z"),
+            ("work", "Work", "2026-03-03T00:00:00Z"),
+            ("travel", "Travel", "2026-03-02T00:00:00Z"),
+            ("personal", "Personal", "2026-03-01T00:00:00Z")
+        ].map { id, name, updatedAt in
+            var item = folderTemplate
+            item["id"] = id
+            item["name"] = name
+            item["parentId"] = NSNull()
+            item["updatedAt"] = updatedAt
+            return item
+        }
+        let notes: [[String: Any]] = contractNotes(emptyBody: emptyBody).enumerated().map { index, note in
+            var item = noteTemplate
+            item["id"] = note.id
+            item["name"] = note.name
+            item["content"] = note.content
+            item["parentId"] = note.parentID
+            item["updatedAt"] = "2026-03-0\(4 - index)T00:00:00Z"
+            item["deletedAt"] = NSNull()
+            return item
+        }
+        return folders + notes
+    }
 }

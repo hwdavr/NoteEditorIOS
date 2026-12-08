@@ -31,10 +31,12 @@ TEST_TARGETS = (UNIT_TEST_TARGET, UI_TEST_TARGET)
 MAIN_SOURCE_DIR = APP_TARGET
 ASSET_ROOTS = [f"{APP_TARGET}/assets", f"{APP_TARGET}/Resources"]
 ASSET_URL_PREFIX = "file:///android_asset/"
+# The structure tests compare frames with the 390 x 844 pt design frames, so the default simulator is 390 pt wide
+# (iPhone 16e); harness/scripts/check-test-simulator.py checks that before a run.
 # No single routes file yet: --check-coverage needs --destinations-file.
 DESTINATIONS_FILE = ""
 XCODEBUILD_DESTINATION = ["-project", XCODE_PROJECT, "-scheme", XCODE_SCHEME,
-                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", "platform=iOS Simulator,name=iPhone 16")]
+                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", "platform=iOS Simulator,name=iPhone 16e")]
 # Third-party targets are excluded only if present in the fresh coverage result.
 COVERAGE_OPTIONAL_EXCLUDED_TARGETS = ["Auth0"]
 
@@ -329,7 +331,21 @@ class QUICK_CHANGE:
     SWIFTUI_VIEW = re.compile(r":\s*(?:some\s+)?View\b[^\n]*\{|\bvar\s+body\s*:\s*some\s+View\b")
     SCOPE = f"{APP_TARGET} Swift{{extra}}, test targets"
     EXTRA_LABELS = {"behavior": ", String Catalog", "screen": ", String Catalog",
-                    "appearance": ", String Catalog, asset catalogs, fonts"}
+                    "appearance": ", String Catalog, asset catalogs, fonts",
+                    "config": ", Package.resolved and package versions, Config/*.xcconfig values"}
+    # config kind: Swift package version bumps and changes to existing values only. Each changed line must
+    # match one pattern of its file; the gate requires the same `key`s before and after, so a new package
+    # pin, build setting, or file reference is out of scope (pbxproj accepts version lines only).
+    _RESOLVED_LINE = re.compile(r'^\s*"(?:revision|version|originHash)"\s*:\s*"[^"]*",?\s*$')
+    _PBXPROJ_VERSION_LINE = re.compile(
+        r'^\s*(?:minimumVersion|maximumVersion|version|revision|MARKETING_VERSION|CURRENT_PROJECT_VERSION)'
+        r'\s*=\s*[^;]+;\s*$')
+    _XCCONFIG_LINE = re.compile(r'^(?P<key>[A-Z][A-Z0-9_]*)\s*=.*$')
+    CONFIG_FILES = [
+        (re.compile(rf"^{APP_TARGET}\.xcodeproj/.*/Package\.resolved$"), [_RESOLVED_LINE]),
+        (re.compile(rf"^{APP_TARGET}\.xcodeproj/project\.pbxproj$"), [_PBXPROJ_VERSION_LINE]),
+        (re.compile(r"^Config/(?!Secrets)[^/]+\.xcconfig$"), [_XCCONFIG_LINE]),
+    ]
     # screen kind (a low-risk new screen): an existing NavigationStack may gain one destination; the change may
     # not add a stack or split view or handle URLs (counted against the base); the app entry and root view stay out.
     SCREEN_NAV_CODE = re.compile(r"\bNavigationStack\s*[({]|\.navigationDestination\s*\(")

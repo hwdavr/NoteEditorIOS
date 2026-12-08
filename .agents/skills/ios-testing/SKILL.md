@@ -29,8 +29,8 @@ completes and verifies the planned tests GREEN.
 - rule `SEC` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
-**Single-change plan (`api-contract-update`)**:
-- Sliced lane: the plan's Verification Strategy (approved layers per AC) and the slice's `### Tests` in `summary.md`, which this stage writes; single-change plan: `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
+**Plan**:
+- Sliced lane: the plan's Verification Strategy (approved layers per AC) and the slice's `### Tests` in `summary.md`, which this stage writes; bug fix: the Fix Plan's `## Verification` in `$FEATURE_DIR/implementation-plan.md` (what to prove, approved), with the tests written in `summary.md` `## Tests`, which this stage writes
 - `$FEATURE_DIR/implementation-plan.md` — approved Rule Applicability decisions and triggers
 
 **Sliced lane** (`sliced-lane-generator`):
@@ -42,8 +42,8 @@ completes and verifies the planned tests GREEN.
 ## Execute
 
 ### 1. Execute Planned Tests
-For a single-change plan, read the approved `$FEATURE_DIR/test-plan.md` and the Rule Applicability
-matrix in `implementation-plan.md`. For the sliced lane, write the slice's `### Tests` table in its
+For a bug fix, write `summary.md` `## Tests` (reproduction test first) for what the plan's
+`## Verification` names, and read the Rule Applicability matrix in `implementation-plan.md`. For the sliced lane, write the slice's `### Tests` table in its
 `summary.md` section ([summary template](../../../../harness/templates/summary-template.md)): one primary
 test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer, with
 the real test file, method, and exact command; then implement it. A legacy workspace uses its
@@ -101,7 +101,7 @@ gestures, return boundary, and visible post-return assertion.
 New or updated test files.
 New or updated shared JSON scenarios in `sharedContracts/test-scenarios/`.
 
-Single-change plan: the `api-contract-update testing` gate records the Testing stage when it passes. Sliced lane: record `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Test --slice <feature_id> --platform ios -- <the traceability check>`. Write the test count and coverage in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
+Bug fix: the `bug-fixing testing` gate records the Testing stage when it passes. Sliced lane: record `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Test --slice <feature_id> --platform ios -- <the traceability check>`. Write the test count and coverage in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
 
 ---
 

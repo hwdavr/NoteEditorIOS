@@ -142,7 +142,7 @@ def test_method_source(root, test_file, test_method):
 
 
 # ---------------------------------------------------------------------------------------------
-# Single-change plan (bug fix, API update) acceptance traceability (check-single-lane-traceability.py)
+# Bug-fix (single lane) acceptance traceability (check-single-lane-traceability.py)
 # ---------------------------------------------------------------------------------------------
 SINGLE_LANE_RENDERED_OUTPUT = False
 

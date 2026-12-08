@@ -24,8 +24,8 @@ static quality after Test Review. The canonical report structure and per-rule ch
 - The active diff, merge base/reviewed commit, changed production files, and mapped tests.
 - Fast or standard baseline: `$CHANGE_DIR/intent.md`, its `specs/` deltas or cited `AC-###`, any
   `UI_contract.md`, and the test review.
-- Single-change baseline (bug fix, API): `intent.md`, `specs/` deltas, `implementation-plan.md`,
-  `test-plan.md`, and the `review.md` Test Review part.
+- Bug-fix baseline: `implementation-plan.md` (Root Cause & Reproduction, `## Verification`),
+  `summary.md` (`## Tests`, `## Test Evidence`), and the `review.md` Test Review part.
 - Sliced-lane baseline: `intent.md`, `specs/` deltas, `implementation-plan.md` (the slice's `## Slices`
   row and Acceptance Coverage), its `tasks.md` section, its `summary.md` slice section, and the
   `review.md` Test Review part.

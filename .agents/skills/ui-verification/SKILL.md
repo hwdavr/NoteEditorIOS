@@ -37,7 +37,7 @@ opens a design file.
 
 - `docs/product/design_system.md` (tokens, components, iOS Component Registry) in the common harness.
 - `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the visual
-  slice's `summary.md` `### UI State Verification` (single-change plan: `test-plan.md`), and `implementation-plan.md` → UI State Stages.
+  slice's `summary.md` `### UI State Verification` (bug fix: `summary.md` `## UI State Verification`; fast and standard: `intent.md` `### UI State Verification`), and `implementation-plan.md` → UI State Stages.
 - The common and iOS `testing-runtime-evidence.md`; `swiftui-rules.md`, localization, navigation, and
   security rules only when Required, excepted, or diff-triggered.
 

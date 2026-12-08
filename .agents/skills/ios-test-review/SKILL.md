@@ -14,7 +14,7 @@ live in the `# Test Review` part of
 
 ## Load
 
-- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
+- **Fast or standard change**: `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
 - All test files mapped by the active plan, sprint contract, or `intent.md`, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
   the `# Test Review` part of `harness/templates/review-template.md`, and
@@ -63,7 +63,7 @@ Fast/standard: `check-quick-change.sh --platform ios` proves every delta `AC-###
 
 ### B2. Build complete requirement-to-test traceability
 
-List every functional requirement, acceptance criterion, and documented edge case from the active `specs/` deltas, `implementation-plan.md` (Acceptance Coverage), and the slice's `summary.md` Tests or `test-plan.md` (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
+List every functional requirement, acceptance criterion, and documented edge case from the active `specs/` deltas, `implementation-plan.md` (Acceptance Coverage), and the slice's `summary.md` Tests (bug fix: the plan's `## Verification` and `summary.md` `## Tests`) (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
 
 | Source ID | Required behavior | Test file + method | Production trigger exercised | Observable assertion | Evidence status | Result |
 |---|---|---|---|---|---|---|
@@ -86,7 +86,7 @@ From each FR/AC text (`WHEN`, `THEN`, `SHALL`, conditions, limits, failures), de
 success, each error, each boundary or limit, empty input, and each state branch the text implies.
 Add a row tagged `derived` per outcome; one without an exercising test is `REVISION REQUIRED`. Do not
 invent requirements: report a missing one as a specification gap. This is the edge-case review for
-fast and standard changes, which have no `test-plan.md`.
+fast and standard changes and bug fixes, whose plans name no test cases.
 
 ### B3. Review test quality and boundaries
 

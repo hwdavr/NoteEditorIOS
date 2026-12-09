@@ -3,7 +3,7 @@ import Testing
 @testable import NotesTakingAppiOS
 
 /// Answers each load with the next scripted outcome. `hold` keeps every answer in flight until `release`.
-private final class CollectionsRepositoryDouble: CollectionsRepository, @unchecked Sendable {
+final class CollectionsRepositoryDouble: CollectionsRepository, @unchecked Sendable {
     private let lock = NSLock()
     private var outcomes: [Result<NoteCollections, NoteTitleError>]
     private var count = 0
@@ -14,7 +14,45 @@ private final class CollectionsRepositoryDouble: CollectionsRepository, @uncheck
         held = hold
     }
 
+    struct Create: Equatable {
+        let isFolder: Bool
+        let parentId: String?
+        let name: String
+        let sortKey: String
+    }
+
+    private var created: [Create] = []
+    private var createOutcomes: [Result<Void, NoteTitleError>] = []
+    private var createHeld = false
+
     var calls: Int { lock.withLock { count } }
+
+    var creates: [Create] { lock.withLock { created } }
+
+    /// Scripts the next create answers; `hold` keeps each in flight until `releaseCreate`.
+    func scriptCreates(_ outcomes: [Result<Void, NoteTitleError>], hold: Bool = false) {
+        lock.withLock {
+            createOutcomes = outcomes
+            createHeld = hold
+        }
+    }
+
+    func releaseCreate() { lock.withLock { createHeld = false } }
+
+    func createItem(
+        isFolder: Bool,
+        parentId: String?,
+        name: String,
+        sortKey: String,
+        for identity: SessionIdentity
+    ) async throws {
+        let outcome: Result<Void, NoteTitleError> = lock.withLock {
+            created.append(Create(isFolder: isFolder, parentId: parentId, name: name, sortKey: sortKey))
+            return createOutcomes.isEmpty ? .success(()) : createOutcomes.removeFirst()
+        }
+        while lock.withLock({ createHeld }) { await Task.yield() }
+        try outcome.get()
+    }
 
     func release() { lock.withLock { held = false } }
 

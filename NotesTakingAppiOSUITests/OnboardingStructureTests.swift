@@ -165,7 +165,7 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
 
     // MARK: Folders and Settings (UI-11..UI-16)
 
-    /// UI-11 signed-in-preview: first My Notes row 15, 296.3 at 350 x 37; Folders selected.
+    /// UI-11 signed-in-preview: My Notes add button 335.5, 263.3 at 29.5 x 29.5; Folders selected.
     func testFoldersSignedInPreview() throws {
         // Home takes the first answer; the Folders tab takes the second, so the design's loaded state is measured.
         let emptyList = try NotesFixture.steps("emptyList")
@@ -177,9 +177,9 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         _ = try element("home_recent_folders_heading", "signed-in state")
         app.buttons["sample_tab_folders"].tap()
         frame(
-            "first folder row",
-            try element("sample_folders_item", "folders state"),
-            CGRect(x: 15, y: 296.3, width: 350, height: 37)
+            "My Notes add button",
+            try element("folders_tree_add_root", "folders state"),
+            CGRect(x: 335.5, y: 263.3, width: 29.5, height: 29.5)
         )
         tabs(selected: "sample_tab_folders", folders: true)
         verifyMismatches()

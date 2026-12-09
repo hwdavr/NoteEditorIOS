@@ -46,6 +46,8 @@ struct FixtureReceipt: Equatable {
     let hasAuthorization: Bool
     var step: Int?
     var query: String?
+    /// The request body of a POST, kept so a test can check what the app sent (never a credential).
+    var body: String?
 }
 
 enum FixtureServerError: Error {
@@ -166,9 +168,24 @@ final class LoopbackFixtureServer: @unchecked Sendable {
 
     private func accept(_ connection: NWConnection) {
         connection.start(queue: queue)
+        receive(connection, collected: Data())
+    }
+
+    /// Reads until the headers and the whole declared body have arrived: a POST body can follow its headers in a
+    /// later segment.
+    private func receive(_ connection: NWConnection, collected: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, _, _ in
-            guard let self, let data, let request = String(data: data, encoding: .utf8) else {
+            guard let self, let data else {
                 connection.cancel()
+                return
+            }
+            let all = collected + data
+            guard let request = String(data: all, encoding: .utf8) else {
+                connection.cancel()
+                return
+            }
+            if !Self.isComplete(request) {
+                self.receive(connection, collected: all)
                 return
             }
             let answer = self.respond(to: request)
@@ -180,6 +197,15 @@ final class LoopbackFixtureServer: @unchecked Sendable {
             }
             connection.send(content: answer.data, completion: .contentProcessed { _ in connection.cancel() })
         }
+    }
+
+    private static func isComplete(_ request: String) -> Bool {
+        let parts = request.components(separatedBy: "\r\n\r\n")
+        guard parts.count > 1 else { return false }
+        let length = parts[0].components(separatedBy: "\r\n")
+            .first { $0.lowercased().hasPrefix("content-length:") }
+            .flatMap { Int($0.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) } ?? 0
+        return parts.dropFirst().joined(separator: "\r\n\r\n").utf8.count >= length
     }
 
     private func respond(to request: String) -> (data: Data, hold: Bool) {
@@ -226,7 +252,8 @@ final class LoopbackFixtureServer: @unchecked Sendable {
             path: path,
             hasAuthorization: authorizationLine != nil,
             step: step,
-            query: query
+            query: query,
+            body: request.components(separatedBy: "\r\n\r\n").dropFirst().first.flatMap { $0.isEmpty ? nil : $0 }
         ))
         lock.unlock()
 

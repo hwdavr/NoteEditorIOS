@@ -114,9 +114,9 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
     }
 
     func testFolders() throws {
-        try check(tab: "sample_tab_folders", item: "sample_folders_item",
+        try check(tab: "sample_tab_folders", item: "folders_tree_add_root",
                   expected: CGRect(x: 138.7, y: 771, width: 112.7, height: 50),
-                  expectedContent: CGRect(x: 16, y: 298, width: 358, height: 37))
+                  expectedContent: CGRect(x: 335.5, y: 263.3, width: 29.5, height: 29.5))
     }
 
     func testSettings() throws {

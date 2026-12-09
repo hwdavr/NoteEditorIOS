@@ -64,7 +64,7 @@ extension AccountJourneyTests {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["sample_folders_item"].exists, "illustrative Folders control is interactive")
+        XCTAssertFalse(app.buttons["Alex Research Notes"].exists, "illustrative Shared row is interactive")
         openSettings()
         XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Connect"].exists, "illustrative Settings control is interactive")

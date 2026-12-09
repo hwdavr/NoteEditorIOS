@@ -33,15 +33,16 @@ struct FoldersScreen: View {
                 if let model, model.state == .failed {
                     CollectionsErrorView(onRetry: model.retry)
                 }
-                sectionTitle("folders_my_notes_heading")
-                    .padding(.top, -2)
-                    .padding(.bottom, -9)
-                row("folders_personal_label", symbol: "folder", identifier: "sample_folders_item")
-                row("folders_travel_plans_label", symbol: "folder", nested: true)
-                row("folders_hong_kong_label", symbol: "doc.text", nested: true)
-                row("folders_health_label", symbol: "folder", nested: true)
-                row("folders_work_label", symbol: "folder")
-                row("folders_ideas_label", symbol: "folder")
+                MyNotesTree(
+                    state: model?.state ?? .loading,
+                    rows: model?.treeRows ?? [],
+                    actions: FoldersTreeActions(
+                        onToggle: { model?.toggle($0) },
+                        onAdd: { model?.openAdd(parentId: $0) },
+                        onOptions: { model?.openActions($0) }
+                    )
+                )
+                .padding(.top, -2)
                 sectionTitle("folders_shared_heading")
                 row("folders_alex_notes_label", symbol: "doc.text")
                 row("folders_client_feedback_label", symbol: "doc.text")

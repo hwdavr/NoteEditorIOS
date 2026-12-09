@@ -19,7 +19,7 @@ final class AppTabsJourneyTests: UITestHTTPTestCase {
     func testSwitchTabsAndReturn() throws {
         try UITestPreconditions.requireSignedInTabs(app)
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_item"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["sample_tab_folders"].isSelected)
         app.buttons["sample_tab_settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].waitForExistence(timeout: 5))
@@ -39,7 +39,7 @@ final class AppTabsJourneyTests: UITestHTTPTestCase {
         try UITestPreconditions.requireSignedInTabs(app)
         XCTAssertTrue(app.descendants(matching: .any)["notes_title_list"].waitForExistence(timeout: 5))
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_item"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 5))
         app.buttons["sample_tab_settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].waitForExistence(timeout: 5))
     }
@@ -48,7 +48,7 @@ final class AppTabsJourneyTests: UITestHTTPTestCase {
         try UITestPreconditions.requireSignedInTabs(app)
         let tabs = [
             ("sample_tab_home", "notes_title_list"),
-            ("sample_tab_folders", "sample_folders_item"),
+            ("sample_tab_folders", "sample_folders_content"),
             ("sample_tab_settings", "sample_settings_content")
         ]
         for (tab, item) in tabs {

@@ -56,6 +56,16 @@ private struct CollectionsReviewRepository: CollectionsRepository {
             return collections
         }
     }
+
+    func createItem(
+        isFolder: Bool,
+        parentId: String?,
+        name: String,
+        sortKey: String,
+        for identity: SessionIdentity
+    ) async throws {
+        throw NoteTitleError.unavailable
+    }
 }
 
 private struct CollectionsReviewTitles: NoteTitleRepository {

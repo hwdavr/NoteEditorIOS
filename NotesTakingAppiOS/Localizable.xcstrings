@@ -1,6 +1,76 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "folders_add_create_error_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t create it. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "folders_add_in_parent_label %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@"
+          }
+        }
+      }
+    },
+    "folders_add_name_placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "folders_add_retry_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
+    "folders_add_sheet_subtitle_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to folder"
+          }
+        }
+      }
+    },
+    "folders_add_to_label %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to %@"
+          }
+        }
+      }
+    },
+    "folders_add_to_my_notes_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to My Notes"
+          }
+        }
+      }
+    },
     "folders_alex_notes_label": {
       "localizations": {
         "en": {
@@ -27,6 +97,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archive"
+          }
+        }
+      }
+    },
+    "folders_cancel_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
@@ -155,12 +235,32 @@
         }
       }
     },
+    "folders_create_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        }
+      }
+    },
     "folders_favorites_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Favorites"
+          }
+        }
+      }
+    },
+    "folders_folder_options_subtitle_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder options"
           }
         }
       }
@@ -205,6 +305,66 @@
         }
       }
     },
+    "folders_new_folder_option_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New folder"
+          }
+        }
+      }
+    },
+    "folders_new_folder_title_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New folder"
+          }
+        }
+      }
+    },
+    "folders_new_note_option_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New note"
+          }
+        }
+      }
+    },
+    "folders_new_note_title_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New note"
+          }
+        }
+      }
+    },
+    "folders_note_options_subtitle_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note options"
+          }
+        }
+      }
+    },
+    "folders_options_for_label %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options for %@"
+          }
+        }
+      }
+    },
     "folders_personal_label": {
       "localizations": {
         "en": {
@@ -235,6 +395,56 @@
         }
       }
     },
+    "folders_sheet_archive_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        }
+      }
+    },
+    "folders_sheet_description_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description"
+          }
+        }
+      }
+    },
+    "folders_sheet_favorite_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to favorites"
+          }
+        }
+      }
+    },
+    "folders_sheet_move_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to"
+          }
+        }
+      }
+    },
+    "folders_sheet_rename_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        }
+      }
+    },
     "folders_travel_label": {
       "localizations": {
         "en": {
@@ -255,12 +465,32 @@
         }
       }
     },
+    "folders_tree_empty_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No folders or notes yet"
+          }
+        }
+      }
+    },
     "folders_untitled_folder_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Untitled folder"
+          }
+        }
+      }
+    },
+    "folders_untitled_note_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled note"
           }
         }
       }

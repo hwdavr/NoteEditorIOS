@@ -215,7 +215,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
 
         expectTitles(["Groceries", "Milk, eggs, bread"])
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_item"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 10))
         app.buttons["sample_tab_home"].tap()
         expectTitles(["Groceries", "Milk, eggs, bread"])
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected after returning")
@@ -242,7 +242,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.staticTexts["Nested"].exists, "the second note title is missing")
         XCTAssertFalse(app.staticTexts["2026-03-01"].exists, "folder update time is shown as note content")
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_item"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 10))
         app.buttons["sample_tab_home"].tap()
         XCTAssertTrue(directBody.waitForExistence(timeout: 10), "the first body disappeared after tab return")
         XCTAssertTrue(nestedBody.exists, "the second body disappeared after tab return")

@@ -9,4 +9,6 @@ enum ThemeColors {
     static let textPrimary = Color(red: 25 / 255, green: 22 / 255, blue: 39 / 255)
     static let textSecondary = Color(red: 104 / 255, green: 99 / 255, blue: 128 / 255)
     static let error = Color(red: 178 / 255, green: 58 / 255, blue: 58 / 255)
+    static let sheetGrabber = Color(red: 199 / 255, green: 204 / 255, blue: 217 / 255)
+    static let sheetButton = Color(red: 230 / 255, green: 232 / 255, blue: 245 / 255)
 }

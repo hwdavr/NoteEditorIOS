@@ -4,30 +4,62 @@ import Foundation
 struct DefaultCollectionsRepository: CollectionsRepository {
     let service: NotesService
     let credentials: SessionCredentialProviding
+    var deviceIDs = DeviceIdentifierStore()
 
     func loadCollections(for identity: SessionIdentity) async throws -> NoteCollections {
+        let items = try await authorized(for: identity) { (token: String) async throws -> [NoteItemDTO]? in
+            guard case .items(let items) = try await service.listAllItems(accessToken: token) else { return nil }
+            return items
+        }
+        return Self.map(items)
+    }
+
+    func createItem(
+        isFolder: Bool,
+        parentId: String?,
+        name: String,
+        sortKey: String,
+        for identity: SessionIdentity
+    ) async throws {
+        let body = CreateItemRequestDTO(
+            parentId: parentId,
+            name: name,
+            content: isFolder ? nil : "",
+            sortKey: sortKey,
+            deviceId: deviceIDs.deviceID()
+        )
+        _ = try await authorized(for: identity) { (token: String) async throws -> Bool? in
+            guard case .created = try await service.createItem(accessToken: token, isFolder: isFolder, request: body)
+            else { return nil }
+            return true
+        }
+    }
+
+    /// One authorized call: a rejected token is renewed and the call replayed at most once. `nil` means rejected.
+    /// An answer from a session that ended or changed while the request ran is discarded.
+    private func authorized<Result>(
+        for identity: SessionIdentity,
+        _ call: (String) async throws -> Result?
+    ) async throws -> Result {
         var grant = try await grant { try await credentials.accessGrant(for: identity) }
         var replayed = false
         while true {
-            let response: NotesListResponse
+            let answer: Result?
             do {
-                response = try await service.listAllItems(accessToken: grant.accessToken)
+                answer = try await call(grant.accessToken)
             } catch {
                 throw NoteTitleError.unavailable
             }
-            switch response {
-            case .items(let items):
-                // A sign-out or newer sign-in during the request makes this result stale.
+            if let answer {
                 _ = try await self.grant { try await credentials.accessGrant(for: identity) }
-                return Self.map(items)
-            case .unauthorized:
-                if replayed {
-                    await credentials.invalidate(grant)
-                    throw NoteTitleError.sessionEnded
-                }
-                replayed = true
-                grant = try await self.grant { try await credentials.renewAfterRejection(of: grant) }
+                return answer
             }
+            if replayed {
+                await credentials.invalidate(grant)
+                throw NoteTitleError.sessionEnded
+            }
+            replayed = true
+            grant = try await self.grant { try await credentials.renewAfterRejection(of: grant) }
         }
     }
 
@@ -64,8 +96,29 @@ struct DefaultCollectionsRepository: CollectionsRepository {
         return NoteCollections(
             allNotes: active.filter { $0.dto.type == "note" }.map(\.item),
             favorites: active.filter { $0.dto.isFavorite == true }.map(\.item),
-            archive: entries.filter { $0.dto.deletedAt != nil }.map(\.item)
+            archive: entries.filter { $0.dto.deletedAt != nil }.map(\.item),
+            tree: tree(of: active)
         )
+    }
+
+    /// Owned, active items; an item whose parent is missing or archived is listed at the top level. Siblings are
+    /// ordered by `sortKey`, then identifier.
+    private static func tree(of active: [Entry]) -> [TreeItem] {
+        let owned = active.filter { $0.dto.isShared != true }
+        let ids = Set(owned.map(\.item.id))
+        let items = owned.map { entry -> TreeItem in
+            let parent = trimmed(entry.dto.parentId).flatMap { ids.contains($0) ? $0 : nil }
+            return TreeItem(
+                id: entry.item.id,
+                isFolder: entry.dto.type == "folder",
+                name: entry.item.name,
+                parentId: parent,
+                sortKey: entry.dto.sortKey ?? ""
+            )
+        }
+        return items.sorted { left, right in
+            left.sortKey == right.sortKey ? left.id < right.id : left.sortKey < right.sortKey
+        }
     }
 
     private struct Entry {

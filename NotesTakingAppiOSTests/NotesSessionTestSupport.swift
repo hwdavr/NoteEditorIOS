@@ -37,6 +37,7 @@ final class NotesStubScript: @unchecked Sendable {
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private var matched: [Int?] = []
     private var requests: [RequestReceipt] = []
+    private var bodies: [Data?] = []
 
     init(steps: [Step]) {
         self.steps = steps
@@ -47,7 +48,25 @@ final class NotesStubScript: @unchecked Sendable {
 
     var requestReceipts: [RequestReceipt] { lock.withLock { requests } }
 
+    /// The JSON body of each request in arrival order, read from `httpBodyStream` (URLSession streams every body).
+    var requestBodies: [Data?] { lock.withLock { bodies } }
+
     var unmatchedCount: Int { lock.withLock { matched.filter { $0 == nil }.count } }
+
+    private static func bodyData(of request: URLRequest) -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
 
     func answer(request: URLRequest, token: String, proto: NotesStubURLProtocol) -> Answer {
         lock.lock()
@@ -57,6 +76,7 @@ final class NotesStubScript: @unchecked Sendable {
             query: request.url?.query,
             hasBearerAuthorization: (request.value(forHTTPHeaderField: "Authorization") ?? "").hasPrefix("Bearer ")
         ))
+        bodies.append(Self.bodyData(of: request))
         guard let index = steps.indices.first(where: { !used.contains($0) && steps[$0].authorization == token }) else {
             matched.append(nil)
             lock.unlock()

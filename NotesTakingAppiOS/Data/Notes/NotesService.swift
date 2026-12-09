@@ -21,6 +21,37 @@ struct NoteItemDTO: Decodable, Sendable {
     /// Item version this device last synced; Archive sends it back as `lastSyncedVersion`.
     var version: Int64?
     var isFavorite: Bool?
+    /// Fractional-index position among the siblings; the Folders tree orders by it.
+    var sortKey: String?
+    /// `true` for an item shared with this account; the My Notes tree lists owned items only.
+    var isShared: Bool?
+}
+
+/// Body of `POST /v1/folders` and `POST /v1/notes`. `parentId` is sent as an explicit `null` at the top level;
+/// `content` is sent for notes only.
+struct CreateItemRequestDTO: Encodable, Sendable {
+    let parentId: String?
+    let name: String
+    let content: String?
+    let sortKey: String
+    let deviceId: String
+
+    enum CodingKeys: String, CodingKey { case parentId, name, content, sortKey, deviceId }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(parentId, forKey: .parentId)
+        try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(content, forKey: .content)
+        try container.encode(sortKey, forKey: .sortKey)
+        try container.encode(deviceId, forKey: .deviceId)
+    }
+}
+
+enum CreateItemResponse: Sendable {
+    case created
+    /// HTTP 401: the access token was refused.
+    case unauthorized
 }
 
 /// Body of `DELETE /v1/items/{itemID}`: the device and the item version this device last synced.
@@ -136,6 +167,33 @@ struct NotesService: Sendable {
             return .unauthorized
         default:
             Logger.network.notice("archive request failed: status \(http.statusCode)")
+            throw NotesServiceError.unexpectedStatus(http.statusCode)
+        }
+    }
+
+    /// `POST /v1/folders` or `POST /v1/notes`; any 2xx answer is a created item.
+    func createItem(
+        accessToken: String,
+        isFolder: Bool,
+        request body: CreateItemRequestDTO
+    ) async throws -> CreateItemResponse {
+        var request = try makeRequest(
+            path: isFolder ? "/v1/folders" : "/v1/notes",
+            method: "POST",
+            accessToken: accessToken
+        )
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let data = try await perform(request)
+        guard let http = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
+        switch http.statusCode {
+        case 200...299:
+            return .created
+        case 401:
+            Logger.network.notice("create request unauthorized")
+            return .unauthorized
+        default:
+            Logger.network.notice("create request failed: status \(http.statusCode)")
             throw NotesServiceError.unexpectedStatus(http.statusCode)
         }
     }

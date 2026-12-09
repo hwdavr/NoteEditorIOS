@@ -70,7 +70,7 @@ extension AuthenticatedHomeJourneyTests {
         app.staticTexts["Plans"].tap()
         XCTAssertTrue(allNotes.staticTexts["2 notes"].exists, "All Notes lost its total while Plans is selected")
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_item"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 10))
         app.buttons["sample_tab_home"].tap()
 
         XCTAssertTrue(app.staticTexts["home_notes_heading"].waitForExistence(timeout: 10))

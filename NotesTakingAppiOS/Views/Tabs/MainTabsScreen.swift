@@ -53,6 +53,22 @@ struct MainTabsScreen: View {
         .background(AppColors.background.ignoresSafeArea())
         // Frame coordinates: content and the pinned tab bar are placed from the design edges, not the native insets.
         .ignoresSafeArea(.container)
+        .overlay { foldersSheet }
+    }
+
+    /// Over the whole screen, tab bar included, so the sheet reaches the screen edges as designed.
+    @ViewBuilder private var foldersSheet: some View {
+        if model.selectedTab == .folders, let folders = foldersModel, let sheet = folders.sheet {
+            BottomSheetOverlay(height: sheet.designHeight, onDismiss: folders.dismissSheet) {
+                FoldersSheetContent(
+                    sheet: sheet,
+                    onChooseKind: { folders.chooseKind(isFolder: $0) },
+                    onNameChange: folders.changeName,
+                    onCreate: folders.create,
+                    onDismiss: folders.dismissSheet
+                )
+            }
+        }
     }
 
     private func tab(_ value: AppTab, title: LocalizedStringKey, symbol: String, identifier: String) -> some View {

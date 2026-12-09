@@ -20,6 +20,7 @@ struct NoteItemDTO: Decodable, Sendable {
     var accessRole: String?
     /// Item version this device last synced; Archive sends it back as `lastSyncedVersion`.
     var version: Int64?
+    var isFavorite: Bool?
 }
 
 /// Body of `DELETE /v1/items/{itemID}`: the device and the item version this device last synced.
@@ -82,7 +83,16 @@ struct NotesService: Sendable {
     }
 
     func listNotes(accessToken: String) async throws -> NotesListResponse {
-        let request = try makeRequest(path: "/v1/items", method: "GET", accessToken: accessToken)
+        try await list(accessToken: accessToken, query: nil)
+    }
+
+    /// Every item including archived ones (`deletedAt` set), for the Folders collections.
+    func listAllItems(accessToken: String) async throws -> NotesListResponse {
+        try await list(accessToken: accessToken, query: [URLQueryItem(name: "includeDeleted", value: "true")])
+    }
+
+    private func list(accessToken: String, query: [URLQueryItem]?) async throws -> NotesListResponse {
+        let request = try makeRequest(path: "/v1/items", method: "GET", accessToken: accessToken, query: query)
         let data = try await perform(request)
         guard let http = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
         switch http.statusCode {
@@ -130,14 +140,19 @@ struct NotesService: Sendable {
         }
     }
 
-    private func makeRequest(path: String, method: String, accessToken: String) throws -> URLRequest {
+    private func makeRequest(
+        path: String,
+        method: String,
+        accessToken: String,
+        query: [URLQueryItem]? = nil
+    ) throws -> URLRequest {
         guard let configuration,
               var components = URLComponents(url: configuration.baseURL, resolvingAgainstBaseURL: false) else {
             Logger.network.error("notes request blocked: endpoint is not configured")
             throw NotesServiceError.notConfigured
         }
         components.path = path
-        components.queryItems = nil
+        components.queryItems = query
         guard let url = components.url else { throw NotesServiceError.notConfigured }
         var request = URLRequest(url: url)
         request.httpMethod = method

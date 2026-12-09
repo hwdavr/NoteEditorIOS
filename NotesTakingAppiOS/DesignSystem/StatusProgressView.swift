@@ -17,6 +17,7 @@ extension EnvironmentValues {
 struct StatusProgressView: View {
     let diameter: CGFloat
     var identifier: String?
+    var color = ThemeColors.primary
     @Environment(\.reviewStaticProgress) private var isStatic
 
     var body: some View {
@@ -24,12 +25,12 @@ struct StatusProgressView: View {
             if isStatic {
                 Circle()
                     .trim(from: 0, to: 0.75)
-                    .stroke(ThemeColors.primary, style: StrokeStyle(lineWidth: max(2, diameter / 10), lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: max(2, diameter / 10), lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .padding(max(1, diameter / 10))
             } else {
                 // The system spinner is 20 pt; scale it to the designed diameter.
-                ProgressView().tint(ThemeColors.primary).scaleEffect(diameter / 20)
+                ProgressView().tint(color).scaleEffect(diameter / 20)
             }
         }
         .frame(width: diameter, height: diameter)

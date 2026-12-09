@@ -21,16 +21,6 @@
         }
       }
     },
-    "folders_archive_count_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0 notes"
-          }
-        }
-      }
-    },
     "folders_archive_label": {
       "localizations": {
         "en": {
@@ -51,6 +41,80 @@
         }
       }
     },
+    "folders_collection_back_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "folders_collection_empty_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No items yet"
+          }
+        }
+      }
+    },
+    "folders_collection_items_count %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "folders_collection_notes_count %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld note"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld notes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "folders_collections_error_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load your collections."
+          }
+        }
+      }
+    },
     "folders_collections_heading": {
       "localizations": {
         "en": {
@@ -61,12 +125,32 @@
         }
       }
     },
-    "folders_favorites_count_label": {
+    "folders_collections_loading_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "3 notes"
+            "value": "Loading"
+          }
+        }
+      }
+    },
+    "folders_collections_retry_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
+    "folders_count_unavailable_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "—"
           }
         }
       }
@@ -171,12 +255,12 @@
         }
       }
     },
-    "folders_twelve_notes_count_label": {
+    "folders_untitled_folder_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "12 notes"
+            "value": "Untitled folder"
           }
         }
       }

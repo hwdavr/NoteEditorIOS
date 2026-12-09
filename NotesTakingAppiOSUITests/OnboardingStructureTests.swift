@@ -167,8 +167,14 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
 
     /// UI-11 signed-in-preview: first My Notes row 15, 296.3 at 350 x 37; Folders selected.
     func testFoldersSignedInPreview() throws {
-        try launchSignedIn()
+        // Home takes the first answer; the Folders tab takes the second, so the design's loaded state is measured.
+        let emptyList = try NotesFixture.steps("emptyList")
+        fixture.registerNotesSteps(emptyList + emptyList, scenario: "emptyList")
+        let scenario = [LoopbackFixtureServer.scenarioArgument, "emptyList"]
+        fixture.configure(for: scenario)
+        try launchSignedIn(extra: scenario)
         expectViewport()
+        _ = try element("home_recent_folders_heading", "signed-in state")
         app.buttons["sample_tab_folders"].tap()
         frame(
             "first folder row",

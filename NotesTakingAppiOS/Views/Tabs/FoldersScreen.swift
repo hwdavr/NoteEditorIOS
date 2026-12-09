@@ -1,30 +1,41 @@
 import SwiftUI
 
 struct FoldersScreen: View {
+    /// `nil` only in review previews of other tabs: the tiles then stay in their loading state.
+    var model: FoldersViewModel?
+
     var body: some View {
+        ZStack {
+            if let model, let kind = model.openCollection, case .loaded(let collections) = model.state {
+                CollectionListScreen(kind: kind, items: collections.items(kind), onBack: model.close)
+            } else {
+                overview
+            }
+        }
+        .onAppear { model?.shown() }
+        .onDisappear { model?.hidden() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sample_folders_content")
+    }
+
+    /// The Collections tiles are the account's own; search, the folder tree and Shared are still sample content.
+    private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // Design frame: search 66–103 below the 62 pt status-bar chrome.
                 AppSearch().frame(height: 37)
+                // Design frame: heading at 120 (24 pt), tiles at 155, My Notes at 263, first row at 296.
                 Text("folders_collections_heading").font(.headline)
-                HStack(spacing: 8) {
-                    AppCard(color: AppColors.gray) {
-                        Image(systemName: "note.text")
-                        Text("folders_all_notes_label")
-                        Text("folders_twelve_notes_count_label").font(.caption)
-                    }
-                    AppCard(color: AppColors.yellow) {
-                        Image(systemName: "star")
-                        Text("folders_favorites_label")
-                        Text("folders_favorites_count_label").font(.caption)
-                    }
-                    AppCard(color: AppColors.purple) {
-                        Image(systemName: "archivebox")
-                        Text("folders_archive_label")
-                        Text("folders_archive_count_label").font(.caption)
-                    }
+                    .frame(height: 24)
+                    .padding(.top, 5)
+                CollectionTiles(state: model?.state ?? .loading) { model?.open($0) }
+                    .padding(.top, -1)
+                if let model, model.state == .failed {
+                    CollectionsErrorView(onRetry: model.retry)
                 }
                 sectionTitle("folders_my_notes_heading")
+                    .padding(.top, -2)
+                    .padding(.bottom, -9)
                 row("folders_personal_label", symbol: "folder", identifier: "sample_folders_item")
                 row("folders_travel_plans_label", symbol: "folder", nested: true)
                 row("folders_hong_kong_label", symbol: "doc.text", nested: true)
@@ -37,8 +48,9 @@ struct FoldersScreen: View {
                 row("folders_roadmap_label", symbol: "doc.text")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(EdgeInsets(top: DesignChrome.statusBarHeight + 4, leading: 16, bottom: 16, trailing: 16))
-        }.accessibilityIdentifier("sample_folders_content")
+            // The approved frame's content column is 350 pt wide, 15 pt from the left.
+            .padding(EdgeInsets(top: DesignChrome.statusBarHeight + 4, leading: 15, bottom: 16, trailing: 25))
+        }
     }
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {

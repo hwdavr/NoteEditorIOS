@@ -13,11 +13,15 @@ struct NotesTakingAppiOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: authViewModel) { identity in
-                services.makeHomeViewModel(identity: identity) { ended in
-                    authViewModel.sessionEnded(ended)
+            ContentView(
+                viewModel: authViewModel,
+                makeHomeViewModel: { identity in
+                    services.makeHomeViewModel(identity: identity) { authViewModel.sessionEnded($0) }
+                },
+                makeFoldersViewModel: { identity in
+                    services.makeFoldersViewModel(identity: identity) { authViewModel.sessionEnded($0) }
                 }
-            }
+            )
         }
     }
 }

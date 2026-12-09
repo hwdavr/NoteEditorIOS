@@ -6,9 +6,16 @@ struct ContentView: View {
     @State private var viewModel: AuthViewModel
     private let makeHomeViewModel: (SessionIdentity) -> HomeViewModel
 
-    init(viewModel: AuthViewModel, makeHomeViewModel: @escaping (SessionIdentity) -> HomeViewModel) {
+    private let makeFoldersViewModel: (SessionIdentity) -> FoldersViewModel
+
+    init(
+        viewModel: AuthViewModel,
+        makeHomeViewModel: @escaping (SessionIdentity) -> HomeViewModel,
+        makeFoldersViewModel: @escaping (SessionIdentity) -> FoldersViewModel
+    ) {
         _viewModel = State(initialValue: viewModel)
         self.makeHomeViewModel = makeHomeViewModel
+        self.makeFoldersViewModel = makeFoldersViewModel
     }
 
     var body: some View {
@@ -20,8 +27,17 @@ struct ContentView: View {
                 OnboardingScreen(viewModel: viewModel, status: status)
             case .signedIn(let account):
                 if let identity = viewModel.activeIdentity {
-                    SignedInRoot(identity: identity, make: makeHomeViewModel) { homeModel in
-                        MainTabView(homeModel: homeModel, account: account, signOutStatus: viewModel.signOutStatus) {
+                    SignedInRoot(
+                        identity: identity,
+                        makeHome: makeHomeViewModel,
+                        makeFolders: makeFoldersViewModel
+                    ) { homeModel, foldersModel in
+                        MainTabView(
+                            homeModel: homeModel,
+                            foldersModel: foldersModel,
+                            account: account,
+                            signOutStatus: viewModel.signOutStatus
+                        ) {
                             Task { await viewModel.signOut() }
                         }
                     }
@@ -33,19 +49,22 @@ struct ContentView: View {
     }
 }
 
-/// Holds the Home model of one session. A different identity gets a new model, so titles never cross sessions.
+/// Holds the tab models of one session. A different identity gets new models, so content never crosses sessions.
 private struct SignedInRoot<Content: View>: View {
     @State private var homeModel: HomeViewModel
-    let content: (HomeViewModel) -> Content
+    @State private var foldersModel: FoldersViewModel
+    let content: (HomeViewModel, FoldersViewModel) -> Content
 
     init(
         identity: SessionIdentity,
-        make: (SessionIdentity) -> HomeViewModel,
-        content: @escaping (HomeViewModel) -> Content
+        makeHome: (SessionIdentity) -> HomeViewModel,
+        makeFolders: (SessionIdentity) -> FoldersViewModel,
+        content: @escaping (HomeViewModel, FoldersViewModel) -> Content
     ) {
-        _homeModel = State(initialValue: make(identity))
+        _homeModel = State(initialValue: makeHome(identity))
+        _foldersModel = State(initialValue: makeFolders(identity))
         self.content = content
     }
 
-    var body: some View { content(homeModel) }
+    var body: some View { content(homeModel, foldersModel) }
 }

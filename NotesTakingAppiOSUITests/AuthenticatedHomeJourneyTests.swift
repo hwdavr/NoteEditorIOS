@@ -219,7 +219,8 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         app.buttons["sample_tab_home"].tap()
         expectTitles(["Groceries", "Milk, eggs, bread"])
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected after returning")
-        XCTAssertEqual(fixture.receipts.count, 1, "returning to Home reloaded the titles")
+        // The Folders tab has its own `includeDeleted=true` request, which is not a Home reload.
+        XCTAssertEqual(fixture.receipts.filter { $0.query == nil }.count, 1, "returning to Home reloaded the titles")
     }
 
     /// TC-US-2-08: the production app returns from Folders to Home with all fixture note bodies in the same session.
@@ -246,7 +247,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(directBody.waitForExistence(timeout: 10), "the first body disappeared after tab return")
         XCTAssertTrue(nestedBody.exists, "the second body disappeared after tab return")
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected after the return")
-        XCTAssertEqual(fixture.receipts.count, 1, "tab return issued an extra request")
+        XCTAssertEqual(fixture.receipts.filter { $0.query == nil }.count, 1, "tab return reloaded Home")
         XCTAssertEqual(fixture.receipts.first?.method, "GET")
         XCTAssertEqual(fixture.receipts.first?.path, "/v1/items")
         XCTAssertTrue(fixture.receipts.first?.hasAuthorization == true)

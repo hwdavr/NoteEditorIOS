@@ -3,6 +3,8 @@ import SwiftUI
 struct MainTabsScreen: View {
     @State private var model: TabSelectionViewModel
     let homeModel: HomeViewModel
+    /// `nil` only in review previews that do not show the Folders collections.
+    let foldersModel: FoldersViewModel?
     /// False only in the review preview of the idle Home state.
     let loadsHomeOnAppear: Bool
     let account: AccountDisplayModel
@@ -12,6 +14,7 @@ struct MainTabsScreen: View {
     init(
         model: TabSelectionViewModel = TabSelectionViewModel(),
         homeModel: HomeViewModel,
+        foldersModel: FoldersViewModel? = nil,
         loadsHomeOnAppear: Bool = true,
         account: AccountDisplayModel,
         signOutStatus: SignOutStatus,
@@ -19,6 +22,7 @@ struct MainTabsScreen: View {
     ) {
         _model = State(initialValue: model)
         self.homeModel = homeModel
+        self.foldersModel = foldersModel
         self.loadsHomeOnAppear = loadsHomeOnAppear
         self.account = account
         self.signOutStatus = signOutStatus
@@ -30,7 +34,7 @@ struct MainTabsScreen: View {
             Group {
                 switch model.selectedTab {
                 case .home: HomeScreen(model: homeModel, loadsOnAppear: loadsHomeOnAppear)
-                case .folders: FoldersScreen()
+                case .folders: FoldersScreen(model: foldersModel)
                 case .settings: SettingsScreen(account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
                 }
             }

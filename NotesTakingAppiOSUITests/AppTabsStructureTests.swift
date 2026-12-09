@@ -18,7 +18,9 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
     /// Home layout and remains visible across its note states.
     override func setUpWithError() throws {
         try super.setUpWithError()
-        fixture.registerNotesSteps(try NotesFixture.steps("emptyList"), scenario: "default")
+        // Home takes the first answer; the Folders tab takes the second, so its collections load.
+        let emptyList = try NotesFixture.steps("emptyList")
+        fixture.registerNotesSteps(emptyList + emptyList, scenario: "default")
     }
 
     private func check(tab: String, item: String, expected: CGRect, expectedContent: CGRect) throws {

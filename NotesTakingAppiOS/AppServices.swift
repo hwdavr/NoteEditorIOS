@@ -10,17 +10,20 @@ final class AppServices {
     let notesAPI: NotesAPIConfiguration?
     let noteTitleRepository: NoteTitleRepository
     let noteArchiver: NoteArchiving
+    let collectionsRepository: CollectionsRepository
 
     init(
         sessionRepository: SessionRepository,
         notesAPI: NotesAPIConfiguration?,
         noteTitleRepository: NoteTitleRepository,
-        noteArchiver: NoteArchiving
+        noteArchiver: NoteArchiving,
+        collectionsRepository: CollectionsRepository
     ) {
         self.sessionRepository = sessionRepository
         self.notesAPI = notesAPI
         self.noteTitleRepository = noteTitleRepository
         self.noteArchiver = noteArchiver
+        self.collectionsRepository = collectionsRepository
     }
 
     static func live(
@@ -65,7 +68,8 @@ final class AppServices {
             sessionRepository: restoring ?? repository,
             notesAPI: notesAPI,
             noteTitleRepository: noteTitles,
-            noteArchiver: noteArchiver
+            noteArchiver: noteArchiver,
+            collectionsRepository: DefaultCollectionsRepository(service: notesService, credentials: repository)
         )
     }
 
@@ -79,6 +83,13 @@ final class AppServices {
             archiver: noteArchiver,
             onSessionEnded: onSessionEnded
         )
+    }
+
+    func makeFoldersViewModel(
+        identity: SessionIdentity,
+        onSessionEnded: @escaping (SessionIdentity) -> Void
+    ) -> FoldersViewModel {
+        FoldersViewModel(identity: identity, repository: collectionsRepository, onSessionEnded: onSessionEnded)
     }
 
     func makeAuthViewModel() -> AuthViewModel {

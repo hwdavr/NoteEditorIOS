@@ -45,6 +45,7 @@ struct FixtureReceipt: Equatable {
     let path: String
     let hasAuthorization: Bool
     var step: Int?
+    var query: String?
 }
 
 enum FixtureServerError: Error {
@@ -186,7 +187,9 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         let requestLine = (lines.first ?? "").split(separator: " ")
         let method = requestLine.first.map(String.init) ?? ""
         let target = requestLine.count > 1 ? String(requestLine[1]) : ""
-        let path = target.split(separator: "?", maxSplits: 1).first.map(String.init) ?? target
+        let parts = target.split(separator: "?", maxSplits: 1).map(String.init)
+        let path = parts.first ?? target
+        let query = parts.count > 1 ? parts[1] : nil
         let authorizationLine = lines.first { $0.lowercased().hasPrefix("authorization:") }
         let bearer: String? = authorizationLine
             .map { String($0.dropFirst("authorization:".count)).trimmingCharacters(in: .whitespaces) }
@@ -222,7 +225,8 @@ final class LoopbackFixtureServer: @unchecked Sendable {
             method: method,
             path: path,
             hasAuthorization: authorizationLine != nil,
-            step: step
+            step: step,
+            query: query
         ))
         lock.unlock()
 

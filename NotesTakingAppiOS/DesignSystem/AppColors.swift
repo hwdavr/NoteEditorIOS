@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum AppColors {
+    static let border = Color(red: 231 / 255, green: 227 / 255, blue: 246 / 255)
     static let background = Color(red: 244 / 255, green: 247 / 255, blue: 1)
     static let primary = Color(red: 110 / 255, green: 123 / 255, blue: 1)
     static let text = Color(red: 25 / 255, green: 22 / 255, blue: 39 / 255)

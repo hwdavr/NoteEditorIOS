@@ -77,10 +77,6 @@ private struct TreeReviewTitles: NoteTitleRepository {
     func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle] { [] }
 }
 
-private struct TreeReviewArchiver: NoteArchiving {
-    func archive(_ note: NoteTitle, for identity: SessionIdentity) async throws -> NoteArchiveOutcome { .failed }
-}
-
 /// The production tab shell over a deterministic repository, driven to a state through the model's own methods.
 @MainActor
 private struct TreeReviewScene {
@@ -108,7 +104,6 @@ private struct TreeReviewScene {
         home = HomeViewModel(
             identity: identity,
             repository: TreeReviewTitles(),
-            archiver: TreeReviewArchiver(),
             onSessionEnded: { _ in }
         )
         self.folders = folders
@@ -214,30 +209,6 @@ private struct TreeReviewScene {
         $0.changeName("Projects")
         $0.create()
     })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-folder-actions") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: { $0.openActions("personal") })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-note-actions") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: { $0.openActions("hong-kong") })
     MainTabsScreen(
         model: scene.tabs,
         homeModel: scene.home,

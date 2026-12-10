@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import NotesTakingAppiOS
 
-/// Archive against the production `NotesService` and `DefaultNoteArchiver`: only the HTTP answers are doubles. The
-/// request must be `DELETE /v1/items/{itemID}` and the note leaves this device only for a `merged` answer.
-struct NotesArchiveIntegrationTests {
+/// Item changes against the production `NotesService` and `DefaultItemActions`: only the HTTP answers are doubles. A
+/// change counts only for a `merged` answer.
+struct ItemActionsIntegrationTests {
     private struct Fixture {
-        let archiver: DefaultNoteArchiver
+        let actions: DefaultItemActions
         let identity: SessionIdentity
         let script: NotesStubScript
     }
@@ -20,20 +20,20 @@ struct NotesArchiveIntegrationTests {
         let (sessionRepository, identity) = try await signedIn(account, renewer: renewer)
         let (service, script) = try makeNotesService(steps)
         let defaults = try #require(UserDefaults(suiteName: "archive-tests-\(UUID().uuidString)"))
-        let archiver = DefaultNoteArchiver(
+        let actions = DefaultItemActions(
             service: service,
             credentials: sessionRepository,
             deviceIDs: DeviceIdentifierStore(defaults: defaults)
         )
-        return Fixture(archiver: archiver, identity: identity, script: script)
+        return Fixture(actions: actions, identity: identity, script: script)
     }
 
     private func step(_ status: Int, _ body: String, token: String) -> NotesStubScript.Step {
         NotesStubScript.Step(authorization: token, status: status, body: Data(body.utf8), hold: false)
     }
 
-    private func editableNote(id: String = "note-1", version: Int64? = 4, editable: Bool = true) throws -> NoteTitle {
-        try #require(NoteTitle(id: id, title: "Groceries", folderIds: [], version: version, editable: editable))
+    private func apply(_ change: ItemChange, with fixture: Fixture) async throws -> Bool {
+        try await fixture.actions.apply(change, itemID: "note-1", version: 4, for: fixture.identity)
     }
 
     @Test func mergedAnswerArchivesWithOneDeleteRequest() async throws {
@@ -42,9 +42,9 @@ struct NotesArchiveIntegrationTests {
         let answer = #"{"status":"merged","item":{"id":"note-1","deletedAt":"2026-12-08T00:00:00Z"}}"#
         let fixture = try await fixture([step(200, answer, token: account.credentials.accessToken)])
 
-        let outcome = try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+        let applied = try await apply(.archive, with: fixture)
 
-        #expect(outcome == .archived(noteID: "note-1"))
+        #expect(applied)
         #expect(fixture.script.requestReceipts == [NotesStubScript.RequestReceipt(
             method: "DELETE", path: "/v1/items/note-1", query: nil, hasBearerAuthorization: true
         )])
@@ -57,9 +57,9 @@ struct NotesArchiveIntegrationTests {
         let answer = #"{"status":"conflict","item":null}"#
         let fixture = try await fixture([step(200, answer, token: account.credentials.accessToken)])
 
-        let outcome = try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+        let applied = try await apply(.archive, with: fixture)
 
-        #expect(outcome == .failed)
+        #expect(!applied)
     }
 
     @Test func httpErrorLeavesTheNoteInPlace() async throws {
@@ -67,9 +67,9 @@ struct NotesArchiveIntegrationTests {
         let account = try accountResult("authorizationCodeGrant", in: grants)
         let fixture = try await fixture([step(500, "", token: account.credentials.accessToken)])
 
-        let outcome = try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+        let applied = try await apply(.archive, with: fixture)
 
-        #expect(outcome == .failed)
+        #expect(!applied)
     }
 
     @Test(arguments: [
@@ -81,9 +81,9 @@ struct NotesArchiveIntegrationTests {
         let token = try originalToken()
         let fixture = try await fixture([step(status, body, token: token)])
 
-        let outcome = try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+        let applied = try await apply(.archive, with: fixture)
 
-        #expect(outcome == .failed)
+        #expect(!applied)
         #expect(fixture.script.requestReceipts.count == 1)
     }
 
@@ -91,9 +91,9 @@ struct NotesArchiveIntegrationTests {
         // No scripted step, so the request fails in transport without an HTTP response.
         let fixture = try await fixture([])
 
-        let outcome = try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+        let applied = try await apply(.archive, with: fixture)
 
-        #expect(outcome == .failed)
+        #expect(!applied)
         #expect(fixture.script.requestReceipts.count == 1)
     }
 
@@ -105,9 +105,9 @@ struct NotesArchiveIntegrationTests {
             renewer: renewer
         )
 
-        let outcome = try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+        let applied = try await apply(.archive, with: fixture)
 
-        #expect(outcome == .archived(noteID: "note-1"))
+        #expect(applied)
         #expect(renewer.calls == 1)
         #expect(fixture.script.receiptSteps == [0, 1])
     }
@@ -119,7 +119,7 @@ struct NotesArchiveIntegrationTests {
         )
 
         await #expect(throws: NoteTitleError.sessionEnded) {
-            try await fixture.archiver.archive(try editableNote(), for: fixture.identity)
+            try await apply(.archive, with: fixture)
         }
         #expect(fixture.script.receiptSteps == [0, 1])
     }
@@ -140,15 +140,33 @@ struct NotesArchiveIntegrationTests {
         )))
     }
 
-    @Test func readOnlyOrUnversionedNoteSendsNothing() async throws {
-        let fixture = try await fixture([])
+    @Test(arguments: [
+        (ItemChange.favorite(true), "PATCH", "/v1/items/note-1/favorite"),
+        (ItemChange.rename("New"), "PATCH", "/v1/items/note-1/rename"),
+        (ItemChange.description("Text"), "PATCH", "/v1/items/note-1/content"),
+        (ItemChange.move(parentId: "work"), "PATCH", "/v1/items/note-1/move"),
+        (ItemChange.archive, "DELETE", "/v1/items/note-1")
+    ])
+    func eachChangeSendsOneRequest(change: ItemChange, method: String, path: String) async throws {
+        let answer = #"{"status":"merged","item":null}"#
+        let fixture = try await fixture([step(200, answer, token: try originalToken())])
 
-        let readOnly = try await fixture.archiver.archive(try editableNote(editable: false), for: fixture.identity)
-        let unversioned = try await fixture.archiver.archive(try editableNote(version: nil), for: fixture.identity)
+        let applied = try await apply(change, with: fixture)
 
-        #expect(readOnly == .failed)
-        #expect(unversioned == .failed)
-        #expect(fixture.script.requestReceipts.isEmpty)
+        #expect(applied)
+        #expect(fixture.script.requestReceipts == [NotesStubScript.RequestReceipt(
+            method: method, path: path, query: nil, hasBearerAuthorization: true
+        )])
+    }
+
+    @Test func moveToTheTopLevelEncodesAnExplicitNullParent() throws {
+        let body = try JSONEncoder().encode(
+            MoveItemRequestDTO(parentId: nil, deviceId: "ios-test", lastSyncedVersion: 4)
+        )
+        let fields = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+
+        #expect(fields["parentId"] is NSNull)
+        #expect(fields.count == 3)
     }
 
     @Test func deleteBodyCarriesTheDeviceAndSyncedVersion() throws {

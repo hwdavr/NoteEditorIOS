@@ -113,7 +113,10 @@ struct DefaultCollectionsRepository: CollectionsRepository {
                 isFolder: entry.dto.type == "folder",
                 name: entry.item.name,
                 parentId: parent,
-                sortKey: entry.dto.sortKey ?? ""
+                sortKey: entry.dto.sortKey ?? "",
+                version: entry.dto.version,
+                isFavorite: entry.dto.isFavorite == true,
+                description: entry.dto.type == "folder" ? entry.dto.content ?? "" : ""
             )
         }
         return items.sorted { left, right in

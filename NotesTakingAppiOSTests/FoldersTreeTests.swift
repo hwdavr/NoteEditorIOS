@@ -104,9 +104,19 @@ struct FoldersTreeTests {
         failing.shown()
         await settle { failing.state == .failed }
         failing.openAdd(parentId: nil)
-        failing.openActions("travel")
         #expect(failing.treeRows.isEmpty)
         #expect(failing.sheet == nil)
+    }
+
+    /// AC-042: after a move the tree reloads with the destination folder expanded.
+    @Test func refreshAfterAMoveExpandsTheDestination() async {
+        let (model, _) = await loadedModel()
+        #expect(model.treeRows.first { $0.id == "travel" }?.expanded == false)
+
+        model.refresh(expanding: "travel")
+        await settle { model.treeRows.contains { $0.id == "trip" } }
+
+        #expect(model.treeRows.first { $0.id == "travel" }?.expanded == true)
     }
 
     /// AC-026..029: Create stays disabled while blank, trims the name and appends after the last sibling.
@@ -194,20 +204,13 @@ struct FoldersTreeTests {
         #expect(ended.count == 1)
     }
 
-    /// AC-032/033: the actions sheets describe the row; nothing else changes.
-    @Test func actionsSheets() async {
-        let (model, repository) = await loadedModel()
-        model.openActions("travel")
-        #expect(model.sheet == .actions(id: "travel", isFolder: true, name: "travel"))
-        model.dismissSheet()
+    /// The tree rows give the shared actions sheet its target; an unknown id has none.
+    @Test func targetsForTheActionsSheet() async {
+        let (model, _) = await loadedModel()
+        #expect(model.targetFor("travel")?.isFolder == true)
         model.toggle("travel")
-        model.openActions("trip")
-        #expect(model.sheet == .actions(id: "trip", isFolder: false, name: "Trip"))
-        model.openActions("missing")
-        #expect(model.sheet == .actions(id: "trip", isFolder: false, name: "Trip"))
-        model.dismissSheet()
-        #expect(model.sheet == nil)
-        #expect(repository.creates.isEmpty)
+        #expect(model.targetFor("trip")?.isFolder == false)
+        #expect(model.targetFor("missing") == nil)
     }
 
     /// AC-026: the request bodies are the contracted ones: explicit null parent, content for notes only.

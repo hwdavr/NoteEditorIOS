@@ -62,8 +62,7 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
                   item.type == "folder" || item.type == "note", unique[rawID] == nil else { continue }
             unique[rawID] = item
         }
-        let formatter = ISO8601DateFormatter()
-        let fractionalFormatter = ISO8601DateFormatter()
+        let formatter = ISO8601DateFormatter(), fractionalFormatter = ISO8601DateFormatter()
         fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var folders: [String: (name: String, date: Date)] = [:]
         for (id, item) in unique where item.type == "folder" {
@@ -92,7 +91,8 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
                     body: HomePreviewContentMapper.toPreviewText(item.content),
                     folderIds: ancestors,
                     version: item.version,
-                    editable: item.accessRole == "full_access"
+                    editable: item.accessRole == "full_access", isFavorite: item.isFavorite == true,
+                    parentId: item.parentId
                   ), seenNotes.insert(title.id).inserted else { continue }
             titles.append(title)
             for folderID in ancestors { counts[folderID, default: 0] += 1 }

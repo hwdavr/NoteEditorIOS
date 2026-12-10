@@ -4,6 +4,7 @@ import SwiftUI
 struct MainTabView: View {
     let homeModel: HomeViewModel
     let foldersModel: FoldersViewModel
+    let itemsModel: ItemActionsViewModel
     let account: AccountDisplayModel
     let signOutStatus: SignOutStatus
     let onSignOut: () -> Void
@@ -13,6 +14,7 @@ struct MainTabView: View {
             MainTabsScreen(
                 homeModel: homeModel,
                 foldersModel: foldersModel,
+                itemsModel: itemsModel,
                 account: account,
                 signOutStatus: signOutStatus,
                 onSignOut: onSignOut

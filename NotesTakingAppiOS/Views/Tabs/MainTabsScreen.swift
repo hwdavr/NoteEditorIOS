@@ -5,6 +5,8 @@ struct MainTabsScreen: View {
     let homeModel: HomeViewModel
     /// `nil` only in review previews that do not show the Folders collections.
     let foldersModel: FoldersViewModel?
+    /// `nil` only in review previews that open no item actions.
+    let itemsModel: ItemActionsViewModel?
     /// False only in the review preview of the idle Home state.
     let loadsHomeOnAppear: Bool
     let account: AccountDisplayModel
@@ -15,6 +17,7 @@ struct MainTabsScreen: View {
         model: TabSelectionViewModel = TabSelectionViewModel(),
         homeModel: HomeViewModel,
         foldersModel: FoldersViewModel? = nil,
+        itemsModel: ItemActionsViewModel? = nil,
         loadsHomeOnAppear: Bool = true,
         account: AccountDisplayModel,
         signOutStatus: SignOutStatus,
@@ -23,6 +26,7 @@ struct MainTabsScreen: View {
         _model = State(initialValue: model)
         self.homeModel = homeModel
         self.foldersModel = foldersModel
+        self.itemsModel = itemsModel
         self.loadsHomeOnAppear = loadsHomeOnAppear
         self.account = account
         self.signOutStatus = signOutStatus
@@ -33,8 +37,14 @@ struct MainTabsScreen: View {
         VStack(spacing: 0) {
             Group {
                 switch model.selectedTab {
-                case .home: HomeScreen(model: homeModel, loadsOnAppear: loadsHomeOnAppear)
-                case .folders: FoldersScreen(model: foldersModel)
+                case .home:
+                    HomeScreen(model: homeModel, loadsOnAppear: loadsHomeOnAppear) { id in
+                        homeModel.targetFor(id).map { itemsModel?.open($0) }
+                    }
+                case .folders:
+                    FoldersScreen(model: foldersModel) { id in
+                        foldersModel?.targetFor(id).map { itemsModel?.open($0) }
+                    }
                 case .settings: SettingsScreen(account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
                 }
             }
@@ -54,6 +64,7 @@ struct MainTabsScreen: View {
         // Frame coordinates: content and the pinned tab bar are placed from the design edges, not the native insets.
         .ignoresSafeArea(.container)
         .overlay { foldersSheet }
+        .overlay { itemOverlays }
     }
 
     /// Over the whole screen, tab bar included, so the sheet reaches the screen edges as designed.
@@ -67,6 +78,24 @@ struct MainTabsScreen: View {
                     onCreate: folders.create,
                     onDismiss: folders.dismissSheet
                 )
+            }
+        }
+    }
+
+    /// The item actions sheet, the Move to screen and the failure dialog, shared by Home and Folders.
+    @ViewBuilder private var itemOverlays: some View {
+        if let items = itemsModel {
+            if let sheet = items.sheet {
+                BottomSheetOverlay(height: sheet.designHeight, onDismiss: items.dismiss) {
+                    ItemSheetContent(sheet: sheet, model: items)
+                }
+            }
+            if let move = items.move {
+                MoveScreen(move: move, model: items)
+                    .ignoresSafeArea(.container)
+            }
+            if items.errorDialog {
+                ItemFailedDialog(onDismiss: items.dismissError)
             }
         }
     }

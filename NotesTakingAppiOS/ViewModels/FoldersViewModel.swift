@@ -20,7 +20,6 @@ struct TreeRowUi: Equatable, Identifiable {
 enum FoldersSheetUi: Equatable {
     case add(parentId: String?, parentName: String?)
     case name(NameSheet)
-    case actions(id: String, isFolder: Bool, name: String?)
 
     struct NameSheet: Equatable {
         let isFolder: Bool
@@ -168,10 +167,26 @@ final class FoldersViewModel {
         }
     }
 
-    /// The actions sheets list their options disabled; nothing changes data.
-    func openActions(_ id: String) {
-        guard let item = tree.first(where: { $0.id == id }) else { return }
-        sheet = .actions(id: item.id, isFolder: item.isFolder, name: item.name)
+    /// The item behind a row's more button, for the shared item actions sheet; `nil` until the tree is loaded.
+    func targetFor(_ id: String) -> ItemTarget? {
+        tree.first { $0.id == id }.map {
+            ItemTarget(
+                id: $0.id,
+                isFolder: $0.isFolder,
+                name: $0.name,
+                version: $0.version,
+                isFavorite: $0.isFavorite,
+                parentId: $0.parentId,
+                description: $0.description
+            )
+        }
+    }
+
+    /// Reloads the shown tab after a merged change; a move also opens the destination folder.
+    func refresh(expanding folderId: String?) {
+        guard visible else { return }
+        if let folderId { expanded.insert(folderId) }
+        startLoad(keepExpanded: true)
     }
 
     func dismissSheet() {

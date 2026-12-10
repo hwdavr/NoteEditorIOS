@@ -42,6 +42,11 @@ struct TreeItem: Equatable, Sendable, Identifiable {
     let name: String?
     let parentId: String?
     let sortKey: String
+    /// Item version this device last synced; every change sends it. `nil` when the server did not return one.
+    var version: Int64?
+    var isFavorite = false
+    /// The folder description (a folder's item content); empty for a note.
+    var description = ""
 }
 
 /// Fractional-index keys for appending an item at the end of its siblings.

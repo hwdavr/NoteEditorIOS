@@ -62,7 +62,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -78,7 +77,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -102,7 +100,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(expected)]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -121,7 +118,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -146,7 +142,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -167,7 +162,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { ended.append($0) }
         )
 
@@ -184,7 +178,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.titles([title])]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -199,7 +192,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.titles([title])]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -224,7 +216,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(preview)]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -243,7 +234,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(HomePreview(folders: [], titles: []))]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -259,7 +249,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.failure(.unavailable)]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -296,7 +285,6 @@ struct HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: NoteTitleRepositoryDouble([.preview(HomePreview(folders: [emptyFolder], titles: []))]),
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 

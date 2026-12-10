@@ -40,7 +40,6 @@ private struct ReviewTitleRepository: NoteTitleRepository {
     HomeViewModel(
         identity: SessionIdentity(subject: "review", generation: UUID()),
         repository: ReviewTitleRepository(outcome: outcome),
-        archiver: ReviewNoteArchiver(),
         onSessionEnded: { _ in }
     )
 }

@@ -70,30 +70,30 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         XCTAssertFalse(fixture.receipts.contains { $0.method == "POST" })
     }
 
-    /// AC-032: the folder actions sheet lists its options disabled and dismisses.
-    func testFolderActionsSheetIsDisabledAndDismisses() throws {
+    /// AC-032: the folder actions sheet offers every folder action and dismisses.
+    func testFolderActionsSheetOffersActionsAndDismisses() throws {
         try openFolders()
         app.buttons["Options for Work"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folders_actions_sheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 5))
         for name in ["favorite", "move", "description", "rename", "archive"] {
-            XCTAssertFalse(app.buttons["folders_action_\(name)"].isEnabled, name)
+            XCTAssertTrue(app.buttons["item_action_\(name)"].isEnabled, name)
         }
         tapOutsideSheet()
-        XCTAssertTrue(waitForDisappearance(of: app.descendants(matching: .any)["folders_actions_sheet"]))
+        XCTAssertTrue(waitForDisappearance(of: app.descendants(matching: .any)["item_actions_sheet"]))
     }
 
-    /// AC-033: the note actions sheet has no description option, and its options are disabled.
-    func testNoteActionsSheetIsDisabledAndDismisses() throws {
+    /// AC-033: the note actions sheet has no description option.
+    func testNoteActionsSheetHasNoDescriptionAndDismisses() throws {
         try openFolders()
         row("Work").tap()
         app.buttons["Options for Roadmap"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folders_actions_sheet"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["folders_action_description"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["item_action_description"].exists)
         for name in ["favorite", "move", "rename", "archive"] {
-            XCTAssertFalse(app.buttons["folders_action_\(name)"].isEnabled, name)
+            XCTAssertTrue(app.buttons["item_action_\(name)"].isEnabled, name)
         }
         tapOutsideSheet()
-        XCTAssertTrue(waitForDisappearance(of: app.descendants(matching: .any)["folders_actions_sheet"]))
+        XCTAssertTrue(waitForDisappearance(of: app.descendants(matching: .any)["item_actions_sheet"]))
     }
 
     /// folders-tree-loading: the heading's add button is disabled and no rows show while the tree loads.
@@ -257,11 +257,12 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
     private func openFolders(
         treeStep: NotesStep? = nil,
         posts: [FixtureRoute]? = nil,
+        later: [[String: Any]]? = nil,
         waitForRows: Bool = true
     ) throws {
         let home = try NotesFixture.homePreviewSteps(items: [])
         let initial = try treeStep.map { [$0] } ?? NotesFixture.homePreviewSteps(items: Self.first)
-        let reloaded = try NotesFixture.homePreviewSteps(items: Self.second)
+        let reloaded = try NotesFixture.homePreviewSteps(items: later ?? Self.second)
         fixture.registerNotesSteps(home + initial + reloaded + reloaded, scenario: Self.scenarioName)
         fixture.register(posts ?? [
             FixtureRoute(method: "POST", path: "/v1/folders", status: 201, body: Data("{}".utf8)),
@@ -276,5 +277,43 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         if waitForRows {
             XCTAssertTrue(row("Work").waitForExistence(timeout: 20), "the tree did not load")
         }
+    }
+}
+
+// MARK: Move to
+
+extension FoldersTreeJourneyTests {
+    /// A long tree still scrolls to its end after a failed move: the last folder rests fully above the message.
+    func testLongMoveTreeScrollsAboveTheFailureMessage() throws {
+        let folders = (1...30).map { Self.item("f\($0)", "folder", "Folder \($0)", key: String(format: "b%02d", $0)) }
+        let long = Self.first + folders
+        try openFolders(
+            treeStep: try Self.step(items: long),
+            posts: [FixtureRoute(method: "PATCH", path: "/v1/items/plan/move", status: 500, body: Data("{}".utf8))],
+            later: long
+        )
+        row("Work").tap()
+        app.buttons["Options for Roadmap"].tap()
+        app.buttons["item_action_move"].tap()
+        let destinations = app.buttons.matching(identifier: "move_destination")
+        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 10))
+        destinations.firstMatch.tap()
+        app.buttons["move_confirm_button"].tap()
+        let error = app.staticTexts["move_error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 10))
+
+        let last = destinations.matching(NSPredicate(format: "label == %@", "Folder 30")).firstMatch
+        for _ in 0..<8 where !(last.isHittable && last.frame.maxY <= error.frame.minY) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxY, error.frame.minY)
+        XCTAssertGreaterThanOrEqual(last.frame.height, 48)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "move-long-tree-failed"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }

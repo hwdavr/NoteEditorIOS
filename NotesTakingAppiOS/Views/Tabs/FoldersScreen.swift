@@ -3,6 +3,8 @@ import SwiftUI
 struct FoldersScreen: View {
     /// `nil` only in review previews of other tabs: the tiles then stay in their loading state.
     var model: FoldersViewModel?
+    /// Opens the item actions sheet for a tree row.
+    var onOptions: (String) -> Void = { _ in }
 
     var body: some View {
         ZStack {
@@ -39,7 +41,7 @@ struct FoldersScreen: View {
                     actions: FoldersTreeActions(
                         onToggle: { model?.toggle($0) },
                         onAdd: { model?.openAdd(parentId: $0) },
-                        onOptions: { model?.openActions($0) }
+                        onOptions: onOptions
                     )
                 )
                 .padding(.top, -2)

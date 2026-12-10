@@ -72,10 +72,6 @@ private struct CollectionsReviewTitles: NoteTitleRepository {
     func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle] { [] }
 }
 
-private struct CollectionsReviewArchiver: NoteArchiving {
-    func archive(_ note: NoteTitle, for identity: SessionIdentity) async throws -> NoteArchiveOutcome { .failed }
-}
-
 /// The models behind the production tab shell, with a deterministic repository.
 @MainActor
 private struct CollectionsReviewScene {
@@ -102,7 +98,6 @@ private struct CollectionsReviewScene {
         home = HomeViewModel(
             identity: identity,
             repository: CollectionsReviewTitles(),
-            archiver: CollectionsReviewArchiver(),
             onSessionEnded: { _ in }
         )
         self.folders = folders

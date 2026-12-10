@@ -6,12 +6,12 @@ extension AuthenticatedHomeJourneyTests {
         try launchHomePreviewFixture()
 
         app.buttons.matching(identifier: "home_note_options_button").firstMatch.tap()
-        let archive = app.buttons["home_note_archive_action"]
+        let archive = app.buttons["item_action_archive"]
         XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
         XCTAssertTrue(archive.isEnabled, "Archive is disabled for an editable note")
-        let favorite = app.descendants(matching: .any).matching(identifier: "home_note_favorite_action").firstMatch
+        let favorite = app.buttons["item_action_favorite"]
         XCTAssertTrue(favorite.exists, "favorite row is missing")
-        XCTAssertFalse(favorite.isEnabled, "favorite is enabled")
+        XCTAssertTrue(favorite.isEnabled, "favorite is disabled for an editable note")
         attachScreenshot("UI-03 home-note-options-archive-enabled")
     }
 
@@ -24,16 +24,16 @@ extension AuthenticatedHomeJourneyTests {
         XCTAssertGreaterThan(noteCountBefore, 0, "Home shows no note options buttons")
 
         optionsButtons.firstMatch.tap()
-        let archive = app.buttons["home_note_archive_action"]
+        let archive = app.buttons["item_action_archive"]
         XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
         archive.tap()
 
-        let dialog = app.descendants(matching: .any).matching(identifier: "home_note_archive_failed_dialog").firstMatch
+        let dialog = app.descendants(matching: .any).matching(identifier: "item_action_failed_dialog").firstMatch
         XCTAssertTrue(dialog.waitForExistence(timeout: 10), "a failed archive shows no error dialog")
-        XCTAssertTrue(dialog.staticTexts["Couldn't archive note"].exists, "the dialog title is missing")
-        XCTAssertTrue(dialog.staticTexts["Your note wasn't changed. Try again."].exists, "the dialog text is missing")
+        XCTAssertTrue(dialog.staticTexts["Couldn’t update item"].exists, "the dialog title is missing")
+        XCTAssertTrue(dialog.staticTexts["Nothing was changed. Try again."].exists, "the dialog text is missing")
         attachScreenshot("UI-04 home-note-options-archive-failed")
-        app.buttons["home_note_archive_failed_ok"].tap()
+        app.buttons["item_action_failed_ok"].tap()
         XCTAssertFalse(dialog.exists, "the error dialog stays after OK")
 
         XCTAssertEqual(
@@ -58,11 +58,11 @@ extension AuthenticatedHomeJourneyTests {
         )
 
         app.buttons.matching(identifier: "home_note_options_button").firstMatch.tap()
-        let archive = app.buttons["home_note_archive_action"]
+        let archive = app.buttons["item_action_archive"]
         XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
         archive.tap()
 
-        let progress = app.descendants(matching: .any).matching(identifier: "home_note_archive_progress").firstMatch
+        let progress = app.descendants(matching: .any).matching(identifier: "item_action_progress").firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 10), "no progress arc while the archive is in flight")
         // A tap on the locked row must not send a second DELETE; the coordinate tap bypasses the hittable check.
         archive.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -73,22 +73,22 @@ extension AuthenticatedHomeJourneyTests {
             "a locked Archive row sent a second DELETE"
         )
         XCTAssertTrue(app.staticTexts["Archive"].exists, "the Archive label changed while in flight")
-        XCTAssertEqual(archive.value as? String, "Archiving…", "the row does not announce its progress")
+        XCTAssertEqual(archive.value as? String, "In progress", "the row does not announce its progress")
         XCTAssertFalse(
-            app.descendants(matching: .any).matching(identifier: "home_note_archive_failed_dialog").firstMatch.exists,
+            app.descendants(matching: .any).matching(identifier: "item_action_failed_dialog").firstMatch.exists,
             "the error dialog showed before the answer"
         )
         attachScreenshot("UI-05 home-note-options-archive-pending")
         // A swipe down must not dismiss the sheet while the request is in flight.
-        app.staticTexts["Note options"].swipeDown(velocity: .fast)
+        app.staticTexts["Note options"].firstMatch.swipeDown(velocity: .fast)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(archive.exists, "the sheet was dismissed while the archive was in flight")
         XCTAssertTrue(progress.exists, "the progress arc left while the archive was in flight")
 
         fixture.releaseHeldResponses()
-        let dialog = app.descendants(matching: .any).matching(identifier: "home_note_archive_failed_dialog").firstMatch
+        let dialog = app.descendants(matching: .any).matching(identifier: "item_action_failed_dialog").firstMatch
         XCTAssertTrue(dialog.waitForExistence(timeout: 10), "the released failure shows no error dialog")
-        app.buttons["home_note_archive_failed_ok"].tap()
+        app.buttons["item_action_failed_ok"].tap()
         XCTAssertTrue(
             fixture.receipts.contains { $0.method == "DELETE" && $0.path == "/v1/items/note-1" },
             "the Archive DELETE was not sent for note-1"
@@ -111,10 +111,10 @@ extension AuthenticatedHomeJourneyTests {
         XCTAssertTrue(app.staticTexts["Direct body"].waitForExistence(timeout: 20), "Home did not load the notes")
 
         app.buttons.matching(identifier: "home_note_options_button").firstMatch.tap()
-        let archive = app.buttons["home_note_archive_action"]
+        let archive = app.buttons["item_action_archive"]
         XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
         XCTAssertFalse(archive.isEnabled, "Archive is enabled for a read-only note")
-        for identifier in ["home_note_favorite_action", "home_note_move_action", "home_note_rename_action"] {
+        for identifier in ["item_action_favorite", "item_action_move", "item_action_rename"] {
             let row = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
             XCTAssertTrue(row.exists, "\(identifier) is missing")
             XCTAssertFalse(row.isEnabled, "\(identifier) is enabled")

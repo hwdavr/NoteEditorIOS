@@ -11,7 +11,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -30,7 +29,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -45,7 +43,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -63,7 +60,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -84,7 +80,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { ended.append($0) }
         )
 
@@ -101,7 +96,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { ended.append($0) }
         )
 
@@ -118,7 +112,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -178,7 +171,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
         model.loadIfNeeded()
@@ -202,7 +194,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
 
@@ -233,7 +224,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
         model.loadIfNeeded()
@@ -248,7 +238,6 @@ extension HomeViewModelTests {
         let model = HomeViewModel(
             identity: identity,
             repository: repository,
-            archiver: NoteArchiverDouble(),
             onSessionEnded: { _ in }
         )
         model.loadIfNeeded()

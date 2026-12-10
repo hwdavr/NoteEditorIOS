@@ -60,13 +60,47 @@ struct DeleteItemRequestDTO: Encodable, Sendable {
     let lastSyncedVersion: Int64
 }
 
-/// Answer to the item removal. The archive is applied only when `status` is `merged`.
+struct FavoriteItemRequestDTO: Encodable, Sendable {
+    let isFavorite: Bool
+    let deviceId: String
+    let lastSyncedVersion: Int64
+}
+
+struct RenameItemRequestDTO: Encodable, Sendable {
+    let name: String
+    let deviceId: String
+    let lastSyncedVersion: Int64
+}
+
+struct UpdateItemContentRequestDTO: Encodable, Sendable {
+    let content: String
+    let deviceId: String
+    let lastSyncedVersion: Int64
+}
+
+/// Body of `PATCH /v1/items/{itemID}/move`; a move to the top level sends an explicit `null` parent.
+struct MoveItemRequestDTO: Encodable, Sendable {
+    let parentId: String?
+    let deviceId: String
+    let lastSyncedVersion: Int64
+
+    enum CodingKeys: String, CodingKey { case parentId, deviceId, lastSyncedVersion }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(parentId, forKey: .parentId)
+        try container.encode(deviceId, forKey: .deviceId)
+        try container.encode(lastSyncedVersion, forKey: .lastSyncedVersion)
+    }
+}
+
+/// Answer to an item change. It is applied only when `status` is `merged`.
 struct MutationResultDTO: Decodable, Sendable {
     let status: String?
     let item: NoteItemDTO?
 }
 
-enum ArchiveResponse: Sendable {
+enum MutationResponse: Sendable {
     case result(MutationResultDTO)
     /// HTTP 401: the access token was refused.
     case unauthorized
@@ -143,13 +177,36 @@ struct NotesService: Sendable {
         }
     }
 
-    /// `DELETE /v1/items/{itemID}` (the server's Archive, a soft delete of the item and its descendants).
-    func archiveItem(
+    /// The one endpoint of `change` on an item: favorite, rename, content and move are `PATCH`; Archive is `DELETE`.
+    func changeItem(
         accessToken: String,
         itemID: String,
-        request body: DeleteItemRequestDTO
-    ) async throws -> ArchiveResponse {
-        var request = try makeRequest(path: "/v1/items/\(itemID)", method: "DELETE", accessToken: accessToken)
+        change: ItemChange,
+        deviceID: String,
+        version: Int64
+    ) async throws -> MutationResponse {
+        let suffix: String
+        let body: any Encodable
+        var method = "PATCH"
+        switch change {
+        case .favorite(let isFavorite):
+            suffix = "/favorite"
+            body = FavoriteItemRequestDTO(isFavorite: isFavorite, deviceId: deviceID, lastSyncedVersion: version)
+        case .rename(let name):
+            suffix = "/rename"
+            body = RenameItemRequestDTO(name: name, deviceId: deviceID, lastSyncedVersion: version)
+        case .description(let content):
+            suffix = "/content"
+            body = UpdateItemContentRequestDTO(content: content, deviceId: deviceID, lastSyncedVersion: version)
+        case .move(let parentId):
+            suffix = "/move"
+            body = MoveItemRequestDTO(parentId: parentId, deviceId: deviceID, lastSyncedVersion: version)
+        case .archive:
+            suffix = ""
+            method = "DELETE"
+            body = DeleteItemRequestDTO(deviceId: deviceID, lastSyncedVersion: version)
+        }
+        var request = try makeRequest(path: "/v1/items/\(itemID)\(suffix)", method: method, accessToken: accessToken)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
         let data = try await perform(request)
@@ -158,15 +215,15 @@ struct NotesService: Sendable {
         case 200:
             guard data.body.count <= Self.maxResponseBytes,
                   let result = try? JSONDecoder().decode(MutationResultDTO.self, from: data.body) else {
-                Logger.network.error("archive response rejected: malformed body")
+                Logger.network.error("item change response rejected: malformed body")
                 throw NotesServiceError.malformedBody
             }
             return .result(result)
         case 401:
-            Logger.network.notice("archive request unauthorized")
+            Logger.network.notice("item change unauthorized")
             return .unauthorized
         default:
-            Logger.network.notice("archive request failed: status \(http.statusCode)")
+            Logger.network.notice("item change failed: status \(http.statusCode)")
             throw NotesServiceError.unexpectedStatus(http.statusCode)
         }
     }

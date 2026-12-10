@@ -20,6 +20,9 @@ struct NotesTakingAppiOSApp: App {
                 },
                 makeFoldersViewModel: { identity in
                     services.makeFoldersViewModel(identity: identity) { authViewModel.sessionEnded($0) }
+                },
+                makeItemsViewModel: { identity in
+                    services.makeItemActionsViewModel(identity: identity) { authViewModel.sessionEnded($0) }
                 }
             )
         }

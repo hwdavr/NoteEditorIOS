@@ -9,20 +9,20 @@ final class AppServices {
     /// and never substitute a placeholder URL.
     let notesAPI: NotesAPIConfiguration?
     let noteTitleRepository: NoteTitleRepository
-    let noteArchiver: NoteArchiving
+    let itemChanger: ItemChanging
     let collectionsRepository: CollectionsRepository
 
     init(
         sessionRepository: SessionRepository,
         notesAPI: NotesAPIConfiguration?,
         noteTitleRepository: NoteTitleRepository,
-        noteArchiver: NoteArchiving,
+        itemChanger: ItemChanging,
         collectionsRepository: CollectionsRepository
     ) {
         self.sessionRepository = sessionRepository
         self.notesAPI = notesAPI
         self.noteTitleRepository = noteTitleRepository
-        self.noteArchiver = noteArchiver
+        self.itemChanger = itemChanger
         self.collectionsRepository = collectionsRepository
     }
 
@@ -59,7 +59,7 @@ final class AppServices {
             ?? NotesAPIConfiguration.production(from: info)
         let notesService = NotesService(configuration: notesAPI)
         let noteTitles = DefaultNoteTitleRepository(service: notesService, credentials: repository)
-        let noteArchiver = DefaultNoteArchiver(
+        let itemChanger = DefaultItemActions(
             service: notesService,
             credentials: repository,
             deviceIDs: DeviceIdentifierStore()
@@ -68,7 +68,7 @@ final class AppServices {
             sessionRepository: restoring ?? repository,
             notesAPI: notesAPI,
             noteTitleRepository: noteTitles,
-            noteArchiver: noteArchiver,
+            itemChanger: itemChanger,
             collectionsRepository: DefaultCollectionsRepository(service: notesService, credentials: repository)
         )
     }
@@ -80,7 +80,6 @@ final class AppServices {
         HomeViewModel(
             identity: identity,
             repository: noteTitleRepository,
-            archiver: noteArchiver,
             onSessionEnded: onSessionEnded
         )
     }
@@ -90,6 +89,18 @@ final class AppServices {
         onSessionEnded: @escaping (SessionIdentity) -> Void
     ) -> FoldersViewModel {
         FoldersViewModel(identity: identity, repository: collectionsRepository, onSessionEnded: onSessionEnded)
+    }
+
+    func makeItemActionsViewModel(
+        identity: SessionIdentity,
+        onSessionEnded: @escaping (SessionIdentity) -> Void
+    ) -> ItemActionsViewModel {
+        ItemActionsViewModel(
+            identity: identity,
+            changer: itemChanger,
+            collections: collectionsRepository,
+            onSessionEnded: onSessionEnded
+        )
     }
 
     func makeAuthViewModel() -> AuthViewModel {

@@ -14,7 +14,6 @@ struct FoldersSheetContent: View {
             switch sheet {
             case .add(_, let parentName): add(parentName)
             case .name(let name): nameStep(name)
-            case .actions(_, let isFolder, let name): actions(isFolder: isFolder, name: name)
             }
         }
         .padding(EdgeInsets(top: 26, leading: 16, bottom: 12, trailing: 16))
@@ -26,7 +25,6 @@ struct FoldersSheetContent: View {
         switch sheet {
         case .add: "folders_add_sheet"
         case .name: "folders_add_name_sheet"
-        case .actions: "folders_actions_sheet"
         }
     }
 
@@ -50,7 +48,6 @@ struct FoldersSheetContent: View {
         switch sheet {
         case .add(_, let name): name
         case .name(let step): step.parentName
-        case .actions(_, _, let name): name
         }
     }
 
@@ -105,10 +102,7 @@ struct FoldersSheetContent: View {
                             .frame(maxWidth: .infinity, minHeight: 50)
                     }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white)
-                .background(AppColors.primary, in: RoundedRectangle(cornerRadius: 14))
-                .opacity(sheet.canCreate ? 1 : 0.4)
+                .buttonStyle(PrimaryFillButtonStyle(faded: !sheet.canCreate))
                 .disabled(!sheet.canCreate)
                 .accessibilityIdentifier("folders_add_create")
             }
@@ -116,36 +110,10 @@ struct FoldersSheetContent: View {
         }
     }
 
-    // The actions are not available yet: shown, disabled, and never acting.
-    private func actions(isFolder: Bool, name: String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            heading(
-                title: name.map { Text($0) }
-                    ?? Text(isFolder ? "folders_untitled_folder_label" : "folders_untitled_note_label"),
-                subtitle: isFolder ? "folders_folder_options_subtitle_label" : "folders_note_options_subtitle_label",
-                identifier: "folders_actions_heading"
-            )
-            optionRow("star", "folders_sheet_favorite_label", "folders_action_favorite", enabled: false) {}
-            optionRow("folder", "folders_sheet_move_label", "folders_action_move", enabled: false) {}
-            if isFolder {
-                optionRow(
-                    "doc.text", "folders_sheet_description_label", "folders_action_description", enabled: false
-                ) {}
-            }
-            optionRow("pencil", "folders_sheet_rename_label", "folders_action_rename", enabled: false) {}
-            optionRow(
-                "archivebox", "folders_sheet_archive_label", "folders_action_archive", enabled: false,
-                tint: ThemeColors.error
-            ) {}
-        }
-    }
-
     private func optionRow(
         _ symbol: String,
         _ title: LocalizedStringKey,
         _ identifier: String,
-        enabled: Bool = true,
-        tint: Color = ThemeColors.textPrimary,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -154,13 +122,11 @@ struct FoldersSheetContent: View {
                 Text(title)
             }
                 .font(.system(size: 16))
-                .foregroundStyle(tint)
+                .foregroundStyle(ThemeColors.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .opacity(enabled ? 1 : 0.5)
-        .disabled(!enabled)
         .accessibilityIdentifier(identifier)
     }
 }
@@ -236,7 +202,6 @@ extension FoldersSheetUi {
         switch self {
         case .add: 234
         case .name(let step): step.failed ? 264 : 244
-        case .actions(_, let isFolder, _): isFolder ? 390 : 338
         }
     }
 }

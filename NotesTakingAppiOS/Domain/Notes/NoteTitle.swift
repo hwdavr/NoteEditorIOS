@@ -14,6 +14,9 @@ struct NoteTitle: Equatable, Hashable, Sendable, Identifiable {
     let version: Int64?
     /// True only for a `full_access` note; a read-only or unknown-role note cannot be archived.
     let editable: Bool
+    let isFavorite: Bool
+    /// The folder that holds the note directly; `nil` at the top level.
+    let parentId: String?
 
     /// Returns `nil` for a blank identifier so a note that cannot be tracked stably is never displayed.
     init?(
@@ -22,7 +25,9 @@ struct NoteTitle: Equatable, Hashable, Sendable, Identifiable {
         body: String? = nil,
         folderIds: Set<String> = [],
         version: Int64? = nil,
-        editable: Bool = false
+        editable: Bool = false,
+        isFavorite: Bool = false,
+        parentId: String? = nil
     ) {
         guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }
         self.id = id
@@ -31,6 +36,9 @@ struct NoteTitle: Equatable, Hashable, Sendable, Identifiable {
         self.folderIds = folderIds
         self.version = version
         self.editable = editable
+        self.isFavorite = isFavorite
+        self.parentId = parentId?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? parentId : nil
     }
 
     private static func sanitize(_ value: String?) -> String? {

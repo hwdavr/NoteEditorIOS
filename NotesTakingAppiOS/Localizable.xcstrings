@@ -660,103 +660,12 @@
         }
       }
     },
-    "home_note_archive_failed_message_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your note wasn't changed. Try again."
-          }
-        }
-      }
-    },
-    "home_note_archive_failed_ok_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        }
-      }
-    },
-    "home_note_archive_failed_title_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't archive note"
-          }
-        }
-      }
-    },
-    "home_note_archive_in_progress_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archiving…"
-          }
-        }
-      }
-    },
-    "home_note_archive_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archive"
-          }
-        }
-      }
-    },
-    "home_note_favorite_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add to Favorites"
-          }
-        }
-      }
-    },
-    "home_note_move_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move to"
-          }
-        }
-      }
-    },
     "home_note_options_button_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "More note actions"
-          }
-        }
-      }
-    },
-    "home_note_options_subtitle_label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note options"
-          }
-        }
-      }
-    },
-    "home_note_rename_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename"
           }
         }
       }
@@ -925,6 +834,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "15 notes"
+          }
+        }
+      }
+    },
+    "item_action_failed_message_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was changed. Try again."
+          }
+        }
+      }
+    },
+    "item_action_failed_ok_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "item_action_failed_title_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t update item"
+          }
+        }
+      }
+    },
+    "item_description_error_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save it. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "item_in_progress_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        }
+      }
+    },
+    "item_move_current_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        }
+      }
+    },
+    "item_move_error_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t move it. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "item_move_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move"
+          }
+        }
+      }
+    },
+    "item_move_load_error_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load your folders."
+          }
+        }
+      }
+    },
+    "item_move_loading_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading folders…"
+          }
+        }
+      }
+    },
+    "item_move_title_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to"
+          }
+        }
+      }
+    },
+    "item_remove_favorite_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from favorites"
+          }
+        }
+      }
+    },
+    "item_rename_error_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t rename it. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "item_save_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
           }
         }
       }

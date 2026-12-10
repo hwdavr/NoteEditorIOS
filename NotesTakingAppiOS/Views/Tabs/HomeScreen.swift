@@ -6,6 +6,8 @@ struct HomeScreen: View {
     let model: HomeViewModel
     /// False only in the review preview of the idle state, which must not start the load.
     var loadsOnAppear = true
+    /// Opens the item actions sheet for a note card.
+    var onOpenNoteOptions: (String) -> Void = { _ in }
 
     var body: some View {
         HomeContent(
@@ -16,11 +18,7 @@ struct HomeScreen: View {
             selectedFolderName: model.selectedFolderName,
             onRetry: { model.retry() },
             onSelectFolder: { model.selectFolder($0) },
-            noteAction: model.noteAction,
-            onOpenNoteOptions: { model.openNoteOptions($0) },
-            onDismissNoteOptions: { model.dismissNoteOptions() },
-            onArchiveNote: { model.archiveNote() },
-            onDismissArchiveFailure: { model.dismissArchiveFailure() }
+            onOpenNoteOptions: onOpenNoteOptions
         )
         .task { if loadsOnAppear { model.loadIfNeeded() } }
     }
@@ -40,12 +38,7 @@ struct HomeContent: View {
     var selectedFolderName: String?
     let onRetry: () -> Void
     var onSelectFolder: (String?) -> Void = { _ in }
-    /// The active note action: the options sheet, its archive progress, or the archive error.
-    var noteAction: HomeNoteAction?
     var onOpenNoteOptions: (String) -> Void = { _ in }
-    var onDismissNoteOptions: () -> Void = {}
-    var onArchiveNote: () -> Void = {}
-    var onDismissArchiveFailure: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -91,19 +84,6 @@ struct HomeContent: View {
                 .accessibilityIdentifier("home_floating_add")
                 .padding(.trailing, 16)
                 .padding(.bottom, 19)
-        }
-        .sheet(isPresented: noteSheetBinding) {
-            if let note = noteSheetNote {
-                HomeNoteOptionsSheet(note: note, archiving: isArchiving, onArchive: onArchiveNote)
-                    .presentationDetents([.height(350)])
-                    .presentationBackground(ThemeColors.surface)
-                    .interactiveDismissDisabled(isArchiving)
-            }
-        }
-        .overlay {
-            if noteAction == .archiveFailed {
-                HomeArchiveFailedDialog(onDismiss: onDismissArchiveFailure)
-            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sample_home_content")
@@ -370,24 +350,4 @@ private struct FolderPreviewCountLabel: View {
             .accessibilityIdentifier("home_folder_note_count")
             .accessibilityValue(exactLabel)
     }
-}
-
-private extension HomeContent {
-    /// The note the options sheet is showing, through both the options and the archiving steps.
-    private var noteSheetNote: NoteTitleItem? {
-        switch noteAction {
-        case .options(let note)?, .archiving(let note)?: return note
-        case .archiveFailed?, nil: return nil
-        }
-    }
-
-    private var isArchiving: Bool {
-        if case .archiving? = noteAction { return true }
-        return false
-    }
-
-    private var noteSheetBinding: Binding<Bool> {
-        Binding(get: { noteSheetNote != nil }, set: { if !$0 { onDismissNoteOptions() } })
-    }
-
 }

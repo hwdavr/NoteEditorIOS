@@ -8,14 +8,18 @@ struct ContentView: View {
 
     private let makeFoldersViewModel: (SessionIdentity) -> FoldersViewModel
 
+    private let makeItemsViewModel: (SessionIdentity) -> ItemActionsViewModel
+
     init(
         viewModel: AuthViewModel,
         makeHomeViewModel: @escaping (SessionIdentity) -> HomeViewModel,
-        makeFoldersViewModel: @escaping (SessionIdentity) -> FoldersViewModel
+        makeFoldersViewModel: @escaping (SessionIdentity) -> FoldersViewModel,
+        makeItemsViewModel: @escaping (SessionIdentity) -> ItemActionsViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
         self.makeHomeViewModel = makeHomeViewModel
         self.makeFoldersViewModel = makeFoldersViewModel
+        self.makeItemsViewModel = makeItemsViewModel
     }
 
     var body: some View {
@@ -30,11 +34,13 @@ struct ContentView: View {
                     SignedInRoot(
                         identity: identity,
                         makeHome: makeHomeViewModel,
-                        makeFolders: makeFoldersViewModel
-                    ) { homeModel, foldersModel in
+                        makeFolders: makeFoldersViewModel,
+                        makeItems: makeItemsViewModel
+                    ) { homeModel, foldersModel, itemsModel in
                         MainTabView(
                             homeModel: homeModel,
                             foldersModel: foldersModel,
+                            itemsModel: itemsModel,
                             account: account,
                             signOutStatus: viewModel.signOutStatus
                         ) {
@@ -53,18 +59,30 @@ struct ContentView: View {
 private struct SignedInRoot<Content: View>: View {
     @State private var homeModel: HomeViewModel
     @State private var foldersModel: FoldersViewModel
-    let content: (HomeViewModel, FoldersViewModel) -> Content
+    @State private var itemsModel: ItemActionsViewModel
+    let content: (HomeViewModel, FoldersViewModel, ItemActionsViewModel) -> Content
 
     init(
         identity: SessionIdentity,
         makeHome: (SessionIdentity) -> HomeViewModel,
         makeFolders: (SessionIdentity) -> FoldersViewModel,
-        content: @escaping (HomeViewModel, FoldersViewModel) -> Content
+        makeItems: (SessionIdentity) -> ItemActionsViewModel,
+        content: @escaping (HomeViewModel, FoldersViewModel, ItemActionsViewModel) -> Content
     ) {
         _homeModel = State(initialValue: makeHome(identity))
         _foldersModel = State(initialValue: makeFolders(identity))
+        _itemsModel = State(initialValue: makeItems(identity))
         self.content = content
     }
 
-    var body: some View { content(homeModel, foldersModel) }
+    var body: some View {
+        content(homeModel, foldersModel, itemsModel)
+            // A merged change reloads what both tabs show.
+            .task {
+                itemsModel.onChanged = { [weak homeModel, weak foldersModel] folderId in
+                    homeModel?.refresh()
+                    foldersModel?.refresh(expanding: folderId)
+                }
+            }
+    }
 }

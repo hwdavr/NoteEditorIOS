@@ -46,9 +46,8 @@ journeys in the common `docs/product/journey-registry.yaml` and run
 Keyboard geometry is proven in the shipped app: the XCUITest taps the real input, waits for
 `app.keyboards` to exist, measures the controls' `frame` against the keyboard's top edge, dismisses the
 keyboard (Return key, swipe, or tap outside), waits for it to disappear, and asserts restored geometry.
-Record the open/dismiss methods, the scoped `xcodebuild test -only-testing:` command, and the run result
-(`.xcresult` or a JUnit report converted from it) in the test plan's `IME Production Boundary` table. A
-skipped test (`XCTSkip`, `.disabled`) never counts.
+Tag the tests as the common rule says and keep the run result (`.xcresult` or a JUnit report converted
+from it) in `evidence/test-results/ios/`. A skipped test (`XCTSkip`, `.disabled`) never counts.
 
 ## UI Conformance Evidence
 

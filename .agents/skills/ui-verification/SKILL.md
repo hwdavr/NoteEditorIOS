@@ -36,8 +36,9 @@ opens a design file.
 ## Load
 
 - `docs/product/design_system.md` (tokens, components, iOS Component Registry) in the common harness.
-- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the visual
-  slice's `summary.md` `### UI State Verification` (bug fix: `summary.md` `## UI State Verification`; fast and standard: `intent.md` `### UI State Verification`), and `implementation-plan.md` → UI State Stages.
+- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the previews
+  named by state ID and the tests tagged `state:<State ID>` (`harness/scripts/lib/test_tags.py`;
+  plans name no test), and `implementation-plan.md` → UI State Stages.
 - The common and iOS `testing-runtime-evidence.md`; `swiftui-rules.md`, localization, navigation, and
   security rules only when Required, excepted, or diff-triggered.
 
@@ -96,7 +97,7 @@ or `accept`, and never commit a `screenshots-baseline/`: those are screenshot go
 `NotesTakingAppiOSUITests/<Feature>ReviewCaptureTests.swift` launches the shipped app with
 `XCUIApplication().launch()` (launch arguments may select deterministic fixture data), focuses the input,
 waits for `app.keyboards`, takes `XCUIScreen.main.screenshot()`, and keeps it as an `XCTAttachment` with
-`lifetime = .keepAlways`. Run it on the simulator whose pt size equals the Viewport and export it:
+`lifetime = .keepAlways`. Tag it `state:<State ID>`. Run it on the simulator whose pt size equals the Viewport and export it:
 
 ```bash
 xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS \
@@ -115,7 +116,8 @@ the keyboard.
 ### 3. Structural checks
 
 Run each state's structural test (unit test for view-model-driven structure, or XCUITest for runtime
-layout). It asserts presence, order, visibility, clipping/overlap, and frames against the contract
+layout), tagged `state:<State ID>`, with its `.xcresult` in
+`$FEATURE_DIR/evidence/test-results/ios/`. It asserts presence, order, visibility, clipping/overlap, and frames against the contract
 tolerance for every critical element, using stable `accessibilityIdentifier`s. A failure returns to
 implementation.
 
@@ -145,8 +147,7 @@ bash harness/scripts/check-rendered-output-contract.sh --platform ios \
 Fill `$FEATURE_DIR/ui_verification.json` (one file keyed by platform, `"platforms": {"android": …, "ios": …}`,
 when the change covers both apps) from the common `harness/templates/ui-verification-template.json`
 (set `capture.renderer` to `swiftshot` with its `device`, or `xcuitest` for a keyboard-open-only run;
-set `review_capture_test` to the planned `…ReviewPreviews.swift#<state-id>` or keyboard-open
-`…ReviewCaptureTests.swift#method`) and validate:
+set each state's `capture_sha256` to the hash of the capture the user approved) and validate:
 
 ```bash
 # from the common harness root

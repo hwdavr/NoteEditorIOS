@@ -313,6 +313,68 @@ def journey_runner_label(cmd):
 
 
 # ---------------------------------------------------------------------------------------------
+# Tests found by the tags in their comments (lib/test_tags.py)
+# ---------------------------------------------------------------------------------------------
+class TEST_TAGS:
+    ROOTS = [UNIT_TEST_TARGET, UI_TEST_TARGET]
+    SUFFIX = ".swift"
+    CLASS = re.compile(r"^([ \t]*)(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:final|public|internal|private)\s+)*"
+                       r"(?:class(?!\s+(?:func|var)\b)|struct|actor|extension)\s+(\w+)")
+    FUNCTION = re.compile(r"^([ \t]*)(?:@\w+(?:\([^)]*\))?\s+)*"
+                          r"(?:(?:public|private|internal|fileprivate|final|override|static|nonisolated|class)\s+)*"
+                          r"func\s+(\w+)\s*\(")
+    RESULT_KINDS = ".xcresult bundle (or a JUnit report converted from one)"
+    PRODUCTION_ENTRY = APP_TARGET
+
+    @staticmethod
+    def is_test(declaration, method):
+        return method.startswith("test") or "@Test" in declaration
+
+    @staticmethod
+    def is_ui_test(path):
+        return path.startswith(f"{UI_TEST_TARGET}/")
+
+    @staticmethod
+    def is_review_capture(path):
+        return path.startswith(f"{UI_TEST_TARGET}/") and path.endswith(("ReviewCaptureTests.swift", "ReviewCaptureTest.swift"))
+
+    @staticmethod
+    def preview_target(project_root, state_id):
+        """Review captures are named #Previews: the preview's name is the state ID."""
+        root = Path(project_root)
+        declared = re.compile(rf"#Preview\s*\(\s*\"{re.escape(state_id)}\"")
+        return [f"{path.relative_to(root).as_posix()}#{state_id}"
+                for path in sorted((root / APP_TARGET).rglob("ReviewPreviews/*ReviewPreviews.swift"))
+                if declared.search(path.read_text(encoding="utf-8"))]
+
+    @staticmethod
+    def key(test):
+        return f"{test.cls}#{test.method}"
+
+    @staticmethod
+    def command(test):
+        bundle = test.path.split("/", 1)[0]
+        return (f"xcodebuild test -project {XCODE_PROJECT} -scheme {XCODE_SCHEME} "
+                f"-only-testing:{bundle}/{test.cls}/{test.method}")
+
+    @staticmethod
+    def results(folder):
+        found = []
+        for bundle in sorted(Path(folder).rglob("*.xcresult")):
+            for _target, identifier, result in _xcresult_cases(bundle):
+                parts = identifier.removesuffix("()").split("/")
+                found.append((f"{parts[-2] if len(parts) > 1 else ''}#{parts[-1]}", result == "Passed"))
+        for path in sorted(Path(folder).rglob("*.xml")):
+            if any(part.endswith(".xcresult") for part in path.parts):
+                continue
+            for case in ET.parse(path).getroot().iter("testcase"):
+                failed = any(case.find(tag) is not None for tag in ("failure", "error", "skipped"))
+                found.append((f'{case.get("classname", "").split(".")[-1]}#{case.get("name", "").removesuffix("()")}',
+                              not failed))
+        return found
+
+
+# ---------------------------------------------------------------------------------------------
 # Quick change (check-quick-change.sh)
 # ---------------------------------------------------------------------------------------------
 class QUICK_CHANGE:

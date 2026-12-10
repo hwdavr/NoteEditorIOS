@@ -45,8 +45,9 @@ completes and verifies the planned tests GREEN.
 For a bug fix, write `summary.md` `## Tests` (reproduction test first) for what the plan's
 `## Verification` names, and read the Rule Applicability matrix in `implementation-plan.md`. For the sliced lane, write the slice's `### Tests` table in its
 `summary.md` section ([summary template](../../../../harness/templates/summary-template.md)): one primary
-test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer, with
-the real test file, method, and exact command; then implement it. A legacy workspace uses its
+test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer; then
+implement it, tagged with what it covers instead of naming it in the row
+(`harness/scripts/lib/test_tags.py`). A legacy workspace uses its
 `test-plan.md` rows and `feature_list.json` entry. When the slice's Journey required is Yes,
 implement the named acceptance-test owner as a production-entry journey with the declared
 actions, return boundary, and visible post-return assertion. Map every `Required` rule
@@ -80,6 +81,8 @@ The checker excludes SwiftUI views, DesignSystem rendering components, review pr
 composition from unit-test coverage by default. Keep the explicit `--exclude-target` option for a third-party target only when that target appears in the
 `.xcresult` report.
 
+Keep the final runs' `.xcresult` (`-resultBundlePath`, or a copy) in
+`$FEATURE_DIR/evidence/test-results/ios/`: the gates find each tagged test's result there.
 Record the exact command, exit code, test count, and coverage percentage in the stage evidence. Keep verbose tool output in a referenced log or generated report; do not copy it into the summary.
 
 For the harness workflow, after writing tests and before leaving this stage, run the
@@ -87,11 +90,10 @@ acceptance-test traceability checker (a common gate) in evaluation mode from the
 ```bash
 bash harness/scripts/check-acceptance-test-traceability.sh --platform ios "$FEATURE_DIR" --evaluate "$FEATURE_ID"
 ```
-The gate requires every selected acceptance Test ID to name a real test method and
-suite-scoped command. A shared scenario declared by that Test ID must be referenced
-from the named method. For a required production journey, also run
-`bash harness/scripts/check-journey-test-contract.sh --platform ios` with the planned test file,
-method, and production entry point; the source checker must find the real navigation,
+The gate requires every selected acceptance Test ID to have a tagged test in its layer. A shared
+scenario declared by that Test ID must be referenced from that test. For a required production
+journey, also run `bash harness/scripts/check-journey-test-contract.sh --platform ios` with the
+tagged test's file, method, and the production entry point; the source checker must find the real navigation,
 gestures, return boundary, and visible post-return assertion.
 
 ---

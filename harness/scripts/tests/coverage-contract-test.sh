@@ -106,4 +106,23 @@ expect_failure "default unit-coverage exclusion matched no source files: /NotesT
   env PATH="$fake_bin:$PATH" COVERAGE_FIXTURE_JSON="$fixture_without_design_system" \
   bash "$CHECKER" "$result_bundle" --exclude-target SwiftMath --min-overall 70
 
+# Swift package checkouts are third-party code: excluded without any option, even from a Views/ folder.
+fixture_with_package=$(jq -c '.targets += [{"name": "Auth0", "lineCoverage": 0, "files": [
+    {"name": "Auth0.swift", "path": "/project/Build/SourcePackages/checkouts/Auth0.swift/Auth0/Auth0.swift",
+     "coveredLines": 0, "executableLines": 900}]}]' <<< "$fixture_json")
+package_output=$(PATH="$fake_bin:$PATH" COVERAGE_FIXTURE_JSON="$fixture_with_package" \
+  bash "$CHECKER" "$result_bundle" --exclude-target SwiftMath --min-overall 70)
+grep -Fq "Third-party package targets excluded by default: Auth0" <<< "$package_output"
+grep -Fq "line coverage: 70.00% (14/20)" <<< "$package_output"
+# A caller that still names the package keeps working.
+PATH="$fake_bin:$PATH" COVERAGE_FIXTURE_JSON="$fixture_with_package" \
+  bash "$CHECKER" "$result_bundle" --exclude-target SwiftMath --exclude-target-if-present Auth0 --min-overall 70
+# A package that is part of this repository is project code and stays measured.
+fixture_with_local_package=$(jq -c '.targets += [{"name": "LocalKit", "lineCoverage": 0, "files": [
+    {"name": "Kit.swift", "path": "/project/Packages/LocalKit/Sources/Kit.swift",
+     "coveredLines": 0, "executableLines": 900}]}]' <<< "$fixture_json")
+expect_failure "is below the required 70%" env PATH="$fake_bin:$PATH" \
+  COVERAGE_FIXTURE_JSON="$fixture_with_local_package" \
+  bash "$CHECKER" "$result_bundle" --exclude-target SwiftMath --min-overall 70
+
 echo "PASS: coverage checker excludes SwiftUI views/design-system/review/test-support source, enforces weighted thresholds, explicit target exclusions, and per-file thresholds."

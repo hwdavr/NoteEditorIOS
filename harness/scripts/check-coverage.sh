@@ -12,7 +12,8 @@ Options:
   --min-overall <percent>       Minimum weighted line coverage (default: 80).
   --min-file <path>=<percent>   Minimum coverage for one file, repeatable.
 
-Coverage from XCTest bundles is excluded automatically. The overall threshold
+Coverage from XCTest bundles and from third-party Swift package checkouts
+(SourcePackages/checkouts) is excluded automatically. The overall threshold
 measures testable product logic only. SwiftUI views, DesignSystem rendering components, review previews, and
 UI-test-only app composition are excluded from unit-test coverage; verify those
 with UI and visual-conformance checks.
@@ -138,19 +139,30 @@ excluded_path_fragments_json=$(printf '%s\n' "${EXCLUDED_PATH_FRAGMENTS[@]}" | j
 
 for excluded_fragment in "${EXCLUDED_PATH_FRAGMENTS[@]}"; do
   excluded_file_count=$(jq --argjson excluded "$excluded_json" --arg fragment "$excluded_fragment" \
-    '[.targets[] | select((.name as $name | ($excluded | index($name)) == null)) | .files[]? | select((.path // "") | contains($fragment))] | length' \
+    '[.targets[] | select((.name as $name | ($excluded | index($name)) == null)) | .files[]? | select(((.path // "") | contains($fragment)) and ((.path // "") | contains("/SourcePackages/checkouts/") | not))] | length' \
     "$coverage_json")
   [ "$excluded_file_count" -gt 0 ] \
     || fail "default unit-coverage exclusion matched no source files: $excluded_fragment"
 done
 
+# Third-party code is recognised by where its sources were checked out, so a new dependency needs no option here.
+# Packages kept inside this repository are not under SourcePackages and stay measured.
+THIRD_PARTY_PATH_FRAGMENT="/SourcePackages/checkouts/"
+third_party_targets=$(jq -r --arg fragment "$THIRD_PARTY_PATH_FRAGMENT" \
+  '[.targets[] | select(any(.files[]?; (.path // "") | contains($fragment))) | .name] | join(",")' "$coverage_json")
+if [ -n "$third_party_targets" ]; then
+  echo "Third-party package targets excluded by default: $third_party_targets"
+fi
+
 filtered_coverage_json=$(mktemp "${TMPDIR:-/tmp}/notes-coverage-filtered.XXXXXX")
 trap 'rm -f "$coverage_json" "$filtered_coverage_json"' EXIT
-jq --argjson excluded "$excluded_json" --argjson fragments "$excluded_path_fragments_json" '
+jq --argjson excluded "$excluded_json" --argjson fragments "$excluded_path_fragments_json" \
+  --arg third_party "$THIRD_PARTY_PATH_FRAGMENT" '
   .targets |= map(
     select((.name as $name | ($excluded | index($name)) == null))
     | .files |= map(
         . as $file
+        | select((($file.path // "") | contains($third_party)) | not)
         | select(($fragments | any(. as $fragment | ($file.path // "") | contains($fragment))) | not)
       )
   )

@@ -144,7 +144,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         )
         XCTAssertTrue(app.staticTexts["Form follows function, but thoughtful details make it useful."].exists)
         XCTAssertTrue(app.staticTexts["Notes"].exists, "the approved section label must be exactly Notes")
-        XCTAssertTrue(app.staticTexts["Search your notes..."].exists, "the approved static search row is missing")
+        XCTAssertTrue(app.textFields["home_search_field"].exists, "the approved Home search field is missing")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "home_floating_add").firstMatch.exists,
             "the approved static Home floating plus is missing"
@@ -234,7 +234,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         assertNoteCardFrames()
         XCTAssertTrue(app.staticTexts["Empty body"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Notes"].exists, "the approved section label must be exactly Notes")
-        XCTAssertTrue(app.staticTexts["Search your notes..."].exists, "the approved static search row is missing")
+        XCTAssertTrue(app.textFields["home_search_field"].exists, "the approved Home search field is missing")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "home_floating_add").firstMatch.exists,
             "the approved static Home floating plus is missing"

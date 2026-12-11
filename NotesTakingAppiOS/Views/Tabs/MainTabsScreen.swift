@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainTabsScreen: View {
     @State private var model: TabSelectionViewModel
+    @State private var keyboardShown = false
     let homeModel: HomeViewModel
     /// `nil` only in review previews that do not show the Folders collections.
     let foldersModel: FoldersViewModel?
@@ -49,16 +50,10 @@ struct MainTabsScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            HStack(spacing: 5) {
-                tab(.home, title: "tabs_home_label", symbol: "house", identifier: "sample_tab_home")
-                tab(.folders, title: "tabs_folders_label", symbol: "folder", identifier: "sample_tab_folders")
-                tab(.settings, title: "tabs_settings_label", symbol: "gearshape", identifier: "sample_tab_settings")
-            }
-            .padding(5)
-            .background(.white, in: Capsule())
-            .padding(.horizontal, 16)
-            .padding(.bottom, 18)
+            // The content ends above the keyboard, and the tab bar gives way to it.
+            if !keyboardShown { tabBar }
         }
+        .onKeyboardVisibilityChange { keyboardShown = $0 }
         .foregroundStyle(AppColors.text)
         .background(AppColors.background.ignoresSafeArea())
         // Frame coordinates: content and the pinned tab bar are placed from the design edges, not the native insets.
@@ -98,6 +93,18 @@ struct MainTabsScreen: View {
                 ItemFailedDialog(onDismiss: items.dismissError)
             }
         }
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 5) {
+            tab(.home, title: "tabs_home_label", symbol: "house", identifier: "sample_tab_home")
+            tab(.folders, title: "tabs_folders_label", symbol: "folder", identifier: "sample_tab_folders")
+            tab(.settings, title: "tabs_settings_label", symbol: "gearshape", identifier: "sample_tab_settings")
+        }
+        .padding(5)
+        .background(.white, in: Capsule())
+        .padding(.horizontal, 16)
+        .padding(.bottom, 18)
     }
 
     private func tab(_ value: AppTab, title: LocalizedStringKey, symbol: String, identifier: String) -> some View {

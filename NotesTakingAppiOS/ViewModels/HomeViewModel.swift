@@ -34,13 +34,22 @@ final class HomeViewModel {
     }
     /// Every active note, shown on the All Notes card whichever folder is selected.
     private(set) var allNotesCount = 0
+    /// Held in memory only: the query is never saved, logged or sent.
+    private(set) var searchQuery = ""
+    /// True while the query narrows the notes, so an empty list is a search with no match.
+    var isSearching: Bool { !SearchQuery(searchQuery).isBlank }
 
     @ObservationIgnored private let identity: SessionIdentity
     @ObservationIgnored private let repository: NoteTitleRepository
     @ObservationIgnored private let onSessionEnded: (SessionIdentity) -> Void
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var requestID = 0
-    @ObservationIgnored private var titles: [NoteTitle] = []
+    @ObservationIgnored private var titles: [NoteTitle] = [] {
+        didSet { foldedNotes = [:] }
+    }
+    @ObservationIgnored private var query = SearchQuery("")
+    /// Folded title and body per note, built on first search and kept until the next load.
+    @ObservationIgnored private var foldedNotes: [String: [String]] = [:]
 
     init(
         identity: SessionIdentity,
@@ -70,6 +79,14 @@ final class HomeViewModel {
         guard case .loaded = state else { return }
         if let folderID, !folders.contains(where: { $0.id == folderID }) { return }
         selectedFolderID = folderID
+        state = .loaded(visibleItems())
+    }
+
+    /// Narrows the selected filter as the user types; the query is kept while loading or failed.
+    func updateSearchQuery(_ text: String) {
+        searchQuery = text
+        query = SearchQuery(text)
+        guard case .loaded = state else { return }
         state = .loaded(visibleItems())
     }
 
@@ -117,6 +134,7 @@ final class HomeViewModel {
             if !folders.contains(where: { $0.id == selectedFolderID }) { selectedFolderID = nil }
             state = .loaded(visibleItems())
         case .failure(.sessionEnded):
+            updateSearchQuery("")
             onSessionEnded(identity)
         case .failure:
             break
@@ -156,8 +174,10 @@ final class HomeViewModel {
         case .failure(.sessionChanged):
             // The session this model belongs to is gone; the owner replaces the model.
             state = .idle
+            updateSearchQuery("")
         case .failure(.sessionEnded):
             state = .idle
+            updateSearchQuery("")
             onSessionEnded(identity)
         case .failure(.unavailable):
             state = .failed
@@ -169,7 +189,15 @@ final class HomeViewModel {
         return Self.items(from: titles.filter { title in
             guard let selected else { return true }
             return title.folderIds.contains(selected)
-        })
+        }.filter(matchesQuery))
+    }
+
+    private func matchesQuery(_ note: NoteTitle) -> Bool {
+        guard !query.isBlank else { return true }
+        let fields = foldedNotes[note.id]
+            ?? [SearchQuery.fold(note.title ?? ""), SearchQuery.fold(note.body ?? "")]
+        foldedNotes[note.id] = fields
+        return query.matches(foldedFields: fields)
     }
 
     static func items(from titles: [NoteTitle]) -> [NoteTitleItem] {

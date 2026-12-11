@@ -12,6 +12,7 @@ enum AppColors {
     static let mintStroke = Color(red: 20 / 255, green: 144 / 255, blue: 106 / 255)
     static let gray = Color(red: 230 / 255, green: 234 / 255, blue: 242 / 255)
     static let search = Color(red: 230 / 255, green: 234 / 255, blue: 242 / 255)
+    static let searchIcon = Color(red: 142 / 255, green: 149 / 255, blue: 155 / 255)
     static let avatar = Color(red: 232 / 255, green: 195 / 255, blue: 157 / 255)
     static let iconNotebook = Color(red: 104 / 255, green: 99 / 255, blue: 128 / 255)
     static let iconNote = Color(red: 20 / 255, green: 144 / 255, blue: 106 / 255)

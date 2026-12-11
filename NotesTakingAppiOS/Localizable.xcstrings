@@ -775,6 +775,16 @@
         }
       }
     },
+    "home_search_empty_state": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No notes match your search."
+          }
+        }
+      }
+    },
     "home_travel_count_label": {
       "localizations": {
         "en": {
@@ -1064,6 +1074,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "your ideas"
+          }
+        }
+      }
+    },
+    "search_clear_button_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear search"
           }
         }
       }

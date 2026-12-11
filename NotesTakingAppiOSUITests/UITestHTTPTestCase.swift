@@ -285,3 +285,95 @@ class UITestHTTPTestCase: XCTestCase {
         fixture.stop()
     }
 }
+
+// MARK: Helpers shared by the journey test classes
+
+extension UITestHTTPTestCase {
+    /// Registers the case's ordered steps, selects them with `-UITestScenario`, and launches from the case's session
+    /// seed with its renewal outcome. `expectTabs` waits for the signed-in tab shell; cases whose session ends during
+    /// the first load launch without that precondition, because the tab shell may never be observed.
+    func launchCase(
+        _ caseName: String,
+        scenario: SharedScenario,
+        grants: SharedScenario,
+        holdFirst: Bool = false,
+        expectTabs: Bool = true,
+        extra: [String] = []
+    ) throws {
+        let entry = try scenario.caseNamed(caseName)
+        let session = try XCTUnwrap(entry["session"] as? String)
+        let subject = try NotesFixture.subject(ofSession: session)
+        _ = try grants.caseNamed(session)
+        fixture.registerNotesSteps(try NotesFixture.steps(caseName, holdFirst: holdFirst), scenario: caseName)
+        let scenarioArguments = [LoopbackFixtureServer.scenarioArgument, caseName]
+        fixture.configure(for: scenarioArguments)
+        let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
+        if expectTabs {
+            try UITestPreconditions.requireSignedInTabs(app, grant: session, extra: scenarioArguments + renewal + extra)
+        } else {
+            app.launchArguments += try UITestAuth.seededSession(session) + scenarioArguments + renewal + extra
+            app.launch()
+        }
+    }
+
+    /// Waits for the element with `identifier`. When it never appears, attaches the accessibility tree and fails.
+    @discardableResult
+    func expectElement(
+        _ identifier: String,
+        _ message: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> XCUIElement {
+        let element = app.descendants(matching: .any)[identifier]
+        if !element.waitForExistence(timeout: 15) {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "\(identifier)-accessibility-tree"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("\(message) (\(identifier) not found)", file: file, line: line)
+        }
+        return element
+    }
+
+    // MARK: Shared assertions
+
+    /// Waits for the Home title list and checks the displayed titles, in any grid order.
+    func expectTitles(_ expected: [String], file: StaticString = #filePath, line: UInt = #line) {
+        let items = app.descendants(matching: .any).matching(identifier: "notes_title_list")
+        if !items.firstMatch.waitForExistence(timeout: 15) {
+            let snapshot = XCTAttachment(string: app.debugDescription)
+            snapshot.name = "home-accessibility-tree"
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("no note title is displayed; receipts=\(fixture.receipts)", file: file, line: line)
+            return
+        }
+        let labels = app.staticTexts.matching(NSPredicate(format: "label IN %@", expected))
+            .allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(labels.sorted(), expected.sorted(), file: file, line: line)
+    }
+
+    /// The session ended: onboarding shows the sign-in-again message and the tab shell is gone.
+    func expectSessionExpired(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(
+            app.descendants(matching: .any)["onboarding_session_expired"].waitForExistence(timeout: 15),
+            "onboarding does not show the sign-in-again message",
+            file: file,
+            line: line
+        )
+        XCTAssertTrue(app.buttons["onboarding_log_in"].exists, "onboarding is not displayed", file: file, line: line)
+        XCTAssertFalse(
+            app.buttons["sample_tab_home"].exists,
+            "tabs remain after the session ended",
+            file: file,
+            line: line
+        )
+    }
+
+    /// Plain-text body excerpts from the case's first answer, which Home displays in its note cards.
+    func noteBodies(_ entry: [String: Any]) throws -> [String] {
+        let notes = entry["notes"] as? [[String: Any]] ?? []
+        let rows = notes.first?["body"] as? [[String: Any]] ?? []
+        return rows.compactMap { $0["content"] as? String }
+    }
+}

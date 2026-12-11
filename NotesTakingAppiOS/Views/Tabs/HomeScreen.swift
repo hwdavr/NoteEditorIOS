@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Stateful Home wrapper: starts the session's first title load and forwards Retry and folder selection. The model
-/// outlives tab switches, so returning to Home shows the titles and folder already selected.
+/// outlives tab switches, so returning to Home shows the titles, folder and search already chosen.
 struct HomeScreen: View {
     let model: HomeViewModel
     /// False only in the review preview of the idle state, which must not start the load.
@@ -18,7 +18,10 @@ struct HomeScreen: View {
             selectedFolderName: model.selectedFolderName,
             onRetry: { model.retry() },
             onSelectFolder: { model.selectFolder($0) },
-            onOpenNoteOptions: onOpenNoteOptions
+            onOpenNoteOptions: onOpenNoteOptions,
+            searchQuery: model.searchQuery,
+            isSearching: model.isSearching,
+            onSearchQueryChange: { model.updateSearchQuery($0) }
         )
         .task { if loadsOnAppear { model.loadIfNeeded() } }
     }
@@ -28,6 +31,8 @@ struct HomeScreen: View {
 struct HomeContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shimmer = false
+    @State private var keyboardShown = false
+    @FocusState private var searchFocused: Bool
     let state: HomeNotesState
     var folders: [FolderPreview] = []
     /// Active note count shown on the All Notes card.
@@ -39,11 +44,18 @@ struct HomeContent: View {
     let onRetry: () -> Void
     var onSelectFolder: (String?) -> Void = { _ in }
     var onOpenNoteOptions: (String) -> Void = { _ in }
+    var searchQuery = ""
+    /// True while the query narrows the notes.
+    var isSearching = false
+    var onSearchQueryChange: (String) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                AppSearch().frame(height: 46)
+                AppSearch(avatarSize: 36, input: searchInput)
+                    .padding(.top, 2)
+                    .padding(.bottom, 4)
+                    .frame(minHeight: 46)
                 if state == .failed {
                     errorStatus.frame(maxWidth: .infinity, minHeight: 522)
                 } else {
@@ -73,31 +85,24 @@ struct HomeContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(EdgeInsets(top: DesignChrome.statusBarHeight + 10, leading: 16, bottom: 16, trailing: 16))
         }
+        .scrollDismissesKeyboard(.immediately)
         .overlay(alignment: .bottomTrailing) {
-            Image(systemName: "plus")
-                .font(.system(size: 26))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .background(ThemeColors.primary, in: RoundedRectangle(cornerRadius: 18))
-                .allowsHitTesting(false)
-                .accessibilityElement()
-                .accessibilityIdentifier("home_floating_add")
-                .padding(.trailing, 16)
-                .padding(.bottom, 19)
+            if !keyboardShown { floatingAdd }
         }
+        .onKeyboardVisibilityChange { keyboardShown = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sample_home_content")
-    }
-
-    private var notesHeading: String {
-        guard let selectedFolderName else { return String(localized: "home_notes_heading_label") }
-        let format = String(localized: "home_notes_in_folder_heading_label")
-        return String.localizedStringWithFormat(format, selectedFolderName)
     }
 
     @ViewBuilder private var noteContent: some View {
         if case .loaded(let items) = state, !items.isEmpty {
             noteGrid(items).frame(maxWidth: .infinity, minHeight: 328, alignment: .topLeading)
+        } else if isSearching && state == .loaded([]) {
+            Text("home_search_empty_state")
+                .font(.system(size: 14))
+                .foregroundStyle(ThemeColors.textSecondary)
+                .accessibilityIdentifier("home_search_empty")
+                .frame(maxWidth: .infinity, minHeight: 328, alignment: .topLeading)
         } else if state == .empty || state == .loaded([]) {
             emptyStatus
                 .padding([.top, .leading], 12)
@@ -205,6 +210,8 @@ struct HomeContent: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
                     Button {
+                        // Opening the item sheet closes the search keyboard first.
+                        searchFocused = false
                         onOpenNoteOptions(entry.element.id)
                     } label: {
                         Image(systemName: "ellipsis")
@@ -269,6 +276,37 @@ struct HomeContent: View {
             }
             .accessibilityIdentifier("home_retry")
         }
+    }
+}
+
+/// The search field input, the floating add button and the notes heading.
+private extension HomeContent {
+    var searchInput: SearchInput {
+        SearchInput(
+            text: Binding(get: { searchQuery }, set: onSearchQueryChange),
+            focus: $searchFocused,
+            fieldIdentifier: "home_search_field",
+            clearIdentifier: "home_search_clear"
+        )
+    }
+
+    var floatingAdd: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 26))
+            .foregroundStyle(.white)
+            .frame(width: 56, height: 56)
+            .background(ThemeColors.primary, in: RoundedRectangle(cornerRadius: 18))
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityIdentifier("home_floating_add")
+            .padding(.trailing, 16)
+            .padding(.bottom, 19)
+    }
+
+    var notesHeading: String {
+        guard let selectedFolderName else { return String(localized: "home_notes_heading_label") }
+        let format = String(localized: "home_notes_in_folder_heading_label")
+        return String.localizedStringWithFormat(format, selectedFolderName)
     }
 }
 

@@ -6,6 +6,7 @@ import XCTest
 final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     private static let folderActions = ["favorite", "move", "description", "rename", "archive"]
     private static let moveButton = CGRect(x: 16, y: 770, width: 358, height: 50)
+    private static let editButtonsTop: CGFloat = 748
 
     private static let designTree: [[String: Any]] = [
         item("personal", "folder", "Personal", key: "a0"),
@@ -196,11 +197,25 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     private func assertDescriptionText(top: CGFloat) {
         let field = element("sheet_description_field")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let buttonsTop = assertEditButtons()
         XCTAssertEqual(field.frame.minX, 32, accuracy: 4)
-        XCTAssertEqual(field.frame.minY, top, accuracy: 4)
+        XCTAssertEqual(buttonsTop - field.frame.minY, Self.editButtonsTop - top, accuracy: 4)
         XCTAssertEqual(field.frame.width, 326, accuracy: 5)
-        assertFrame(app.buttons["sheet_cancel"], at: CGRect(x: 16, y: 748, width: 171, height: 50))
-        assertFrame(app.buttons["sheet_save"], at: CGRect(x: 203, y: 748, width: 171, height: 50))
+    }
+
+    /// The software keyboard lifts the whole sheet, so heights are measured from the sheet's buttons. Without a
+    /// keyboard the buttons sit where the frames draw them. Returns the buttons' top.
+    private func assertEditButtons() -> CGFloat {
+        let keyboardShown = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        let cancel = app.buttons["sheet_cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        let top = keyboardShown ? cancel.frame.minY : Self.editButtonsTop
+        if keyboardShown {
+            XCTAssertLessThanOrEqual(cancel.frame.maxY, app.keyboards.firstMatch.frame.minY, "buttons under keyboard")
+        }
+        assertFrame(cancel, at: CGRect(x: 16, y: top, width: 171, height: 50))
+        assertFrame(app.buttons["sheet_save"], at: CGRect(x: 203, y: top, width: 171, height: 50))
+        return top
     }
 
     private func assertFrame(_ element: XCUIElement, at expected: CGRect) {
@@ -220,9 +235,9 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     }
 
     private func assertEdit(_ field: String, top: CGFloat, height: CGFloat) {
-        assertFrame(element(field), at: CGRect(x: 16, y: top, width: 358, height: height))
-        assertFrame(app.buttons["sheet_cancel"], at: CGRect(x: 16, y: 748, width: 171, height: 50))
-        assertFrame(app.buttons["sheet_save"], at: CGRect(x: 203, y: 748, width: 171, height: 50))
+        XCTAssertTrue(element(field).waitForExistence(timeout: 5))
+        let lift = Self.editButtonsTop - assertEditButtons()
+        assertFrame(element(field), at: CGRect(x: 16, y: top - lift, width: 358, height: height))
     }
 
     /// The frames draw 44 pt rows on a 48 pt step; the app keeps the 48 pt touch target, so centres are compared.

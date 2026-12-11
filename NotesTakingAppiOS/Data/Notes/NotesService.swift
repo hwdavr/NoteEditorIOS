@@ -16,6 +16,8 @@ struct NoteItemDTO: Decodable, Sendable {
     let parentId: String?
     let updatedAt: String?
     let deletedAt: String?
+    static let fullAccessRole = "full_access"
+
     /// `full_access` marks an editable note; any other or missing role is read-only (fail closed).
     var accessRole: String?
     /// Item version this device last synced; Archive sends it back as `lastSyncedVersion`.

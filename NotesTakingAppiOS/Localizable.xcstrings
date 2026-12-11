@@ -385,6 +385,16 @@
         }
       }
     },
+    "folders_search_empty_state": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No folders or notes match your search."
+          }
+        }
+      }
+    },
     "folders_shared_heading": {
       "localizations": {
         "en": {

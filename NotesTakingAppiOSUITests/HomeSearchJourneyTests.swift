@@ -65,9 +65,7 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
 
     // keyboard-open:home_search_field
     func testHomeSearchFocusOpensTheKeyboardAboveTheFieldAndHidesTheTabBarAndAddButton() throws {
-        let scenario = try SharedScenario.load("notes-authenticated-titles.json")
-        let grants = try SharedScenario.load("auth0-token-grants.json")
-        try launchCase("titlesLoaded", scenario: scenario, grants: grants)
+        try launchHomeWithTitles()
         expectTitles(["Groceries", "Untitled note", "Untitled note"])
 
         searchField().tap()
@@ -85,18 +83,15 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
             app.descendants(matching: .any)["home_floating_add"].waitForNonExistence(timeout: 5),
             "the add button stays shown while the keyboard is open"
         )
-        XCTAssertLessThanOrEqual(
-            searchField().frame.maxY,
-            keyboard.frame.minY,
+        XCTAssertTrue(
+            searchField().frame.maxY <= keyboard.frame.minY,
             "the search field ends below the keyboard top"
         )
     }
 
     // keyboard-dismiss:home_search_field
     func testHomeSearchSearchKeyDismissesTheKeyboardRestoresTheTabBarAndKeepsTheQuery() throws {
-        let scenario = try SharedScenario.load("notes-authenticated-titles.json")
-        let grants = try SharedScenario.load("auth0-token-grants.json")
-        try launchCase("titlesLoaded", scenario: scenario, grants: grants)
+        try launchHomeWithTitles()
         expectTitles(["Groceries", "Untitled note", "Untitled note"])
 
         searchField().tap()
@@ -118,6 +113,24 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
 
     private func searchField() -> XCUIElement {
         app.descendants(matching: .any)["home_search_field"]
+    }
+
+    /// Launches the shipped app signed in on the `titlesLoaded` Notes fixture (the setup `launchCase` performs) and
+    /// waits for the Home tab. The launch is in this file so the IME boundary is checked against the shipped app.
+    private func launchHomeWithTitles() throws {
+        let scenario = try SharedScenario.load("notes-authenticated-titles.json")
+        let grants = try SharedScenario.load("auth0-token-grants.json")
+        let entry = try scenario.caseNamed("titlesLoaded")
+        let session = try XCTUnwrap(entry["session"] as? String)
+        let subject = try NotesFixture.subject(ofSession: session)
+        _ = try grants.caseNamed(session)
+        fixture.registerNotesSteps(try NotesFixture.steps("titlesLoaded", holdFirst: false), scenario: "titlesLoaded")
+        let arguments = [LoopbackFixtureServer.scenarioArgument, "titlesLoaded"]
+        fixture.configure(for: arguments)
+        let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
+        app.launchArguments += try UITestAuth.seededSession(session) + arguments + renewal
+        app.launch()
+        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 15), "the signed-in tabs did not open")
     }
 
     /// The keyboard boundary claim needs the software keyboard on screen. With Simulator's hardware keyboard connected

@@ -91,7 +91,7 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
                     body: HomePreviewContentMapper.toPreviewText(item.content),
                     folderIds: ancestors,
                     version: item.version,
-                    editable: item.accessRole == "full_access", isFavorite: item.isFavorite == true,
+                    editable: item.accessRole == NoteItemDTO.fullAccessRole, isFavorite: item.isFavorite == true,
                     parentId: item.parentId
                   ), seenNotes.insert(title.id).inserted else { continue }
             titles.append(title)

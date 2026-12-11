@@ -7,28 +7,42 @@ struct CollectionTiles: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            tile(Spec(kind: .allNotes, title: "folders_all_notes_label", symbol: "note.text",
+            tile(Spec(kind: .allNotes, title: "folders_all_notes_label", icon: .asset("notebook"),
                       tint: AppColors.iconNotebook, fill: AppColors.gray, identifier: "folders_collection_all_notes"))
-            tile(Spec(kind: .favorites, title: "folders_favorites_label", symbol: "star",
+            tile(Spec(kind: .favorites, title: "folders_favorites_label", icon: .symbol("star"),
                       tint: AppColors.iconStar, fill: AppColors.yellow, identifier: "folders_collection_favorites"))
-            tile(Spec(kind: .archive, title: "folders_archive_label", symbol: "archivebox",
+            tile(Spec(kind: .archive, title: "folders_archive_label", icon: .symbol("archivebox"),
                       tint: AppColors.iconFolder, fill: AppColors.purple, identifier: "folders_collection_archive"))
         }
+    }
+
+    private enum Icon {
+        case symbol(String)
+        case asset(String)
     }
 
     private struct Spec {
         let kind: CollectionKind
         let title: LocalizedStringKey
-        let symbol: String
+        let icon: Icon
         let tint: Color
         let fill: Color
         let identifier: String
     }
 
+    /// The notebook is a design asset: no SF Symbol draws the design's spiral notebook.
+    @ViewBuilder
+    private func icon(_ icon: Icon) -> some View {
+        switch icon {
+        case .symbol(let name): Image(systemName: name)
+        case .asset(let name): Image(name).renderingMode(.template)
+        }
+    }
+
     private func tile(_ spec: Spec) -> some View {
         Button { onOpen(spec.kind) } label: {
             VStack(alignment: .leading, spacing: 7) {
-                Image(systemName: spec.symbol)
+                icon(spec.icon)
                     .foregroundStyle(spec.tint)
                     .frame(width: 33, height: 33)
                     .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 11))

@@ -22,23 +22,15 @@ struct SearchInput {
     let clearIdentifier: String
 }
 
-/// Without an input the field is the static label (Folders, until its search is delivered).
+/// The search field of a tab with the account avatar. The field grows with the text scale.
 struct AppSearch: View {
     var avatarSize: CGFloat = 38
-    var input: SearchInput?
+    var minFieldHeight: CGFloat = 40
+    let input: SearchInput
 
     var body: some View {
         HStack(spacing: 8) {
-            if let input {
-                SearchField(input: input)
-            } else {
-                Label(String(localized: "search_notes_field_placeholder"), systemImage: "magnifyingglass")
-                    .font(.subheadline)
-                    .foregroundStyle(ThemeColors.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(AppColors.search, in: RoundedRectangle(cornerRadius: 8))
-            }
+            SearchField(input: input, minHeight: minFieldHeight)
             Image(systemName: "person")
                 .foregroundStyle(ThemeColors.textPrimary)
                 .frame(width: avatarSize, height: avatarSize)
@@ -51,6 +43,7 @@ struct AppSearch: View {
 /// The search key only closes the keyboard: results already follow every edit.
 private struct SearchField: View {
     let input: SearchInput
+    let minHeight: CGFloat
     @ScaledMetric private var textSize: CGFloat = 14
 
     var body: some View {
@@ -78,7 +71,7 @@ private struct SearchField: View {
             if !input.text.wrappedValue.isEmpty { clearButton }
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: 40)
+        .frame(minHeight: minHeight)
         .background {
             RoundedRectangle(cornerRadius: 8)
                 .fill(AppColors.search)

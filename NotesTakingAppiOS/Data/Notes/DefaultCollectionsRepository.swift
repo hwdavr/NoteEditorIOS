@@ -97,16 +97,16 @@ struct DefaultCollectionsRepository: CollectionsRepository {
             allNotes: active.filter { $0.dto.type == "note" }.map(\.item),
             favorites: active.filter { $0.dto.isFavorite == true }.map(\.item),
             archive: entries.filter { $0.dto.deletedAt != nil }.map(\.item),
-            tree: tree(of: active)
+            tree: tree(of: active.filter { $0.dto.isShared != true }),
+            shared: tree(of: active.filter { $0.dto.isShared == true })
         )
     }
 
-    /// Owned, active items; an item whose parent is missing or archived is listed at the top level. Siblings are
-    /// ordered by `sortKey`, then identifier.
-    private static func tree(of active: [Entry]) -> [TreeItem] {
-        let owned = active.filter { $0.dto.isShared != true }
-        let ids = Set(owned.map(\.item.id))
-        let items = owned.map { entry -> TreeItem in
+    /// The active items of one set (owned, or shared with the account); an item whose parent is missing from the set
+    /// or archived is listed at the top level. Siblings are ordered by `sortKey`, then identifier.
+    private static func tree(of entries: [Entry]) -> [TreeItem] {
+        let ids = Set(entries.map(\.item.id))
+        let items = entries.map { entry -> TreeItem in
             let parent = trimmed(entry.dto.parentId).flatMap { ids.contains($0) ? $0 : nil }
             return TreeItem(
                 id: entry.item.id,
@@ -116,12 +116,19 @@ struct DefaultCollectionsRepository: CollectionsRepository {
                 sortKey: entry.dto.sortKey ?? "",
                 version: entry.dto.version,
                 isFavorite: entry.dto.isFavorite == true,
-                description: entry.dto.type == "folder" ? entry.dto.content ?? "" : ""
+                description: entry.dto.type == "folder" ? entry.dto.content ?? "" : "",
+                body: preview(of: entry.item),
+                editable: entry.dto.isShared != true || entry.dto.accessRole == NoteItemDTO.fullAccessRole
             )
         }
         return items.sorted { left, right in
             left.sortKey == right.sortKey ? left.id < right.id : left.sortKey < right.sortKey
         }
+    }
+
+    private static func preview(of item: CollectionItem) -> String {
+        if case .note(let preview) = item.kind { return preview ?? "" }
+        return ""
     }
 
     private struct Entry {

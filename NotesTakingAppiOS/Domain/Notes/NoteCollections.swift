@@ -25,6 +25,8 @@ struct NoteCollections: Equatable, Sendable {
     var archive: [CollectionItem] = []
     /// Owned, active items of My Notes, siblings in `sortKey` order.
     var tree: [TreeItem] = []
+    /// Active items shared with the account, ordered like `tree`; search reads them.
+    var shared: [TreeItem] = []
 
     func items(_ kind: CollectionKind) -> [CollectionItem] {
         switch kind {
@@ -35,7 +37,8 @@ struct NoteCollections: Equatable, Sendable {
     }
 }
 
-/// One owned, active item of the My Notes tree. A `nil` name renders the untitled label.
+/// One active item of the My Notes tree or of the items shared with the account. A `nil` name renders the untitled
+/// label.
 struct TreeItem: Equatable, Sendable, Identifiable {
     let id: String
     let isFolder: Bool
@@ -47,6 +50,10 @@ struct TreeItem: Equatable, Sendable, Identifiable {
     var isFavorite = false
     /// The folder description (a folder's item content); empty for a note.
     var description = ""
+    /// Readable body text of a note, which search reads; empty for a folder.
+    var body = ""
+    /// False for a shared item the account may only read.
+    var editable = true
 }
 
 /// Fractional-index keys for appending an item at the end of its siblings.

@@ -17,6 +17,8 @@ extension EnvironmentValues {
 struct StatusProgressView: View {
     let diameter: CGFloat
     var identifier: String?
+    /// What the identified element announces.
+    var label: LocalizedStringKey?
     var color = ThemeColors.primary
     @Environment(\.reviewStaticProgress) private var isStatic
 
@@ -38,7 +40,10 @@ struct StatusProgressView: View {
         // One element of exactly the laid-out size, so callers can identify and measure the indicator.
         .background {
             if let identifier {
-                Color.clear.accessibilityElement().accessibilityIdentifier(identifier)
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(label.map { Text($0) } ?? Text(verbatim: ""))
+                    .accessibilityIdentifier(identifier)
             }
         }
     }

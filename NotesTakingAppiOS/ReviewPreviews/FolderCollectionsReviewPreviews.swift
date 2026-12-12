@@ -36,7 +36,7 @@ private enum CollectionsFixture {
     static let allNotesList = NoteCollections(allNotes: [hongKong, packing, meeting, untitled])
 }
 
-private struct CollectionsReviewRepository: CollectionsRepository {
+struct CollectionsReviewRepository: CollectionsRepository {
     enum Outcome: Sendable {
         case loading
         case failure
@@ -68,30 +68,67 @@ private struct CollectionsReviewRepository: CollectionsRepository {
     }
 }
 
-private struct CollectionsReviewTitles: NoteTitleRepository {
+struct CollectionsReviewTitles: NoteTitleRepository {
     func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle] { [] }
+}
+
+let reviewPreviewAccount = AccountDisplayModel(name: "Alex Morgan", email: "alex.morgan@example.com")
+
+@MainActor
+func reviewTabsContent(
+    model: TabSelectionViewModel,
+    homeModel: HomeViewModel,
+    foldersModel: FoldersViewModel? = nil,
+    loadsHomeOnAppear: Bool = true,
+    account: AccountDisplayModel = reviewPreviewAccount,
+    signOutStatus: SignOutStatus = .idle,
+    onSignOut: @escaping () -> Void = {}
+) -> some View {
+    MainTabsScreen(
+        model: model,
+        homeModel: homeModel,
+        foldersModel: foldersModel,
+        loadsHomeOnAppear: loadsHomeOnAppear,
+        account: account,
+        signOutStatus: signOutStatus,
+        onSignOut: onSignOut
+    )
+    .environment(\.reviewStaticProgress, true)
+}
+
+/// Shared tile counts used by tree, search, and sheet review fixtures.
+func applyReviewTileCounts(to collections: inout NoteCollections) {
+    collections.allNotes = (0..<12).map { CollectionItem(id: "n\($0)", kind: .note(preview: nil), name: "N") }
+    collections.favorites = (0..<3).map { CollectionItem(id: "f\($0)", kind: .folder, name: "F") }
+    collections.archive = (0..<2).map { CollectionItem(id: "a\($0)", kind: .folder, name: "A") }
 }
 
 /// The models behind the production tab shell, with a deterministic repository.
 @MainActor
-private struct CollectionsReviewScene {
+struct FoldersReviewScene {
     let tabs = TabSelectionViewModel()
     let home: HomeViewModel
     let folders: FoldersViewModel
-    let account = AccountDisplayModel(name: "Alex Morgan", email: "alex.morgan@example.com")
+    let account = reviewPreviewAccount
 
-    init(_ outcome: CollectionsReviewRepository.Outcome, open kind: CollectionKind? = nil) {
+    init(
+        _ outcome: CollectionsReviewRepository.Outcome,
+        showFoldersOnAppear: Bool = false,
+        afterFoldersLoad: (@MainActor (FoldersViewModel) -> Void)? = nil
+    ) {
         let identity = SessionIdentity(subject: "review", generation: UUID())
         let folders = FoldersViewModel(
             identity: identity,
             repository: CollectionsReviewRepository(outcome: outcome),
             onSessionEnded: { _ in }
         )
-        if let kind {
+        if showFoldersOnAppear {
             folders.shown()
+        }
+        if let afterFoldersLoad {
             Task { @MainActor in
                 while folders.state == .loading { await Task.yield() }
-                folders.open(kind)
+                afterFoldersLoad(folders)
             }
         }
         tabs.selectTab(.folders)
@@ -104,88 +141,58 @@ private struct CollectionsReviewScene {
     }
 }
 
-#Preview("folders-collections-ready") {
-    let scene = CollectionsReviewScene(.loaded(CollectionsFixture.ready))
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+extension FoldersReviewScene {
+    var content: some View {
+        reviewTabsContent(model: tabs, homeModel: home, foldersModel: folders, account: account)
+    }
 }
-#Preview("folders-collections-loading") {
-    let scene = CollectionsReviewScene(.loading)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+
+private enum CollectionsPreviewState {
+    case ready
+    case loading
+    case failed
+    case allNotes
+    case favorites
+    case archive
+    case emptyFavorites
 }
-#Preview("folders-collections-failed") {
-    let scene = CollectionsReviewScene(.failure)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
+
+@MainActor
+private func collectionScene(_ collections: NoteCollections, open kind: CollectionKind) -> FoldersReviewScene {
+    FoldersReviewScene(
+        .loaded(collections),
+        showFoldersOnAppear: true,
+        afterFoldersLoad: { $0.open(kind) }
     )
-    .environment(\.reviewStaticProgress, true)
 }
-#Preview("collection-all-notes") {
-    let scene = CollectionsReviewScene(.loaded(CollectionsFixture.allNotesList), open: .allNotes)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+
+@MainActor
+private func collectionsReviewPreview(_ state: CollectionsPreviewState) -> some View {
+    let scene: FoldersReviewScene
+    switch state {
+    case .ready:
+        scene = FoldersReviewScene(.loaded(CollectionsFixture.ready))
+    case .loading:
+        scene = FoldersReviewScene(.loading)
+    case .failed:
+        scene = FoldersReviewScene(.failure)
+    case .allNotes:
+        scene = collectionScene(CollectionsFixture.allNotesList, open: .allNotes)
+    case .favorites:
+        scene = collectionScene(CollectionsFixture.ready, open: .favorites)
+    case .archive:
+        scene = collectionScene(CollectionsFixture.ready, open: .archive)
+    case .emptyFavorites:
+        scene = collectionScene(NoteCollections(), open: .favorites)
+    }
+    return scene.content
 }
-#Preview("collection-favorites") {
-    let scene = CollectionsReviewScene(.loaded(CollectionsFixture.ready), open: .favorites)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("collection-archive") {
-    let scene = CollectionsReviewScene(.loaded(CollectionsFixture.ready), open: .archive)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("collection-favorites-empty") {
-    let scene = CollectionsReviewScene(.loaded(NoteCollections()), open: .favorites)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
+
+#Preview("folders-collections-ready") { collectionsReviewPreview(.ready) }
+#Preview("folders-collections-loading") { collectionsReviewPreview(.loading) }
+#Preview("folders-collections-failed") { collectionsReviewPreview(.failed) }
+#Preview("collection-all-notes") { collectionsReviewPreview(.allNotes) }
+#Preview("collection-favorites") { collectionsReviewPreview(.favorites) }
+#Preview("collection-archive") { collectionsReviewPreview(.archive) }
+#Preview("collection-favorites-empty") { collectionsReviewPreview(.emptyFavorites) }
 #endif

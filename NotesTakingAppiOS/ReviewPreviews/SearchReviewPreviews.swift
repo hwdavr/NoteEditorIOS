@@ -67,9 +67,7 @@ private enum SearchFixture {
     /// Tiles show the counts of the design frames; the tree and the shared items are the real mapping of the items.
     static func collections(idleTree: Bool) -> NoteCollections {
         var collections = DefaultCollectionsRepository.map(idleTree ? idleItems : items)
-        collections.allNotes = (0..<12).map { CollectionItem(id: "n\($0)", kind: .note(preview: nil), name: "N") }
-        collections.favorites = (0..<3).map { CollectionItem(id: "f\($0)", kind: .folder, name: "F") }
-        collections.archive = (0..<2).map { CollectionItem(id: "a\($0)", kind: .folder, name: "A") }
+        applyReviewTileCounts(to: &collections)
         return collections
     }
 }
@@ -153,159 +151,32 @@ private final class SearchReviewModels {
     }
 }
 
-private let searchReviewAccount = AccountDisplayModel(name: "Alex Morgan", email: "alex.morgan@example.com")
-
-#Preview("home-search-idle") {
-    let models = SearchReviewModels(.home)
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
+private extension SearchReviewModels {
+    var content: some View {
+        reviewTabsContent(model: tabs, homeModel: home, foldersModel: folders)
+        .task { await self.apply() }
+    }
 }
 
-#Preview("home-search-typing") {
-    let models = SearchReviewModels(.home, query: "pla")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
+@MainActor
+private func searchReviewPreview(
+    _ tab: AppTab,
+    outcome: SearchReviewOutcome = .loaded,
+    query: String = "",
+    idleTree: Bool = false
+) -> some View {
+    SearchReviewModels(tab, outcome, query: query, idleTree: idleTree).content
 }
 
-#Preview("home-search-results") {
-    let models = SearchReviewModels(.home, query: "plan")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("home-search-no-matches") {
-    let models = SearchReviewModels(.home, query: "zebra")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("home-search-loading") {
-    let models = SearchReviewModels(.home, .loading, query: "plan")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("home-search-failed") {
-    let models = SearchReviewModels(.home, .failure, query: "plan")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("folders-search-idle") {
-    let models = SearchReviewModels(.folders, idleTree: true)
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("folders-search-results") {
-    let models = SearchReviewModels(.folders, query: "plan")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("folders-search-no-matches") {
-    let models = SearchReviewModels(.folders, query: "zebra")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("folders-search-loading") {
-    let models = SearchReviewModels(.folders, .loading, query: "plan")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
-
-#Preview("folders-search-failed") {
-    let models = SearchReviewModels(.folders, .failure, query: "plan")
-    MainTabsScreen(
-        model: models.tabs,
-        homeModel: models.home,
-        foldersModel: models.folders,
-        account: searchReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-    .task { await models.apply() }
-}
+#Preview("home-search-idle") { searchReviewPreview(.home) }
+#Preview("home-search-typing") { searchReviewPreview(.home, query: "pla") }
+#Preview("home-search-results") { searchReviewPreview(.home, query: "plan") }
+#Preview("home-search-no-matches") { searchReviewPreview(.home, query: "zebra") }
+#Preview("home-search-loading") { searchReviewPreview(.home, outcome: .loading, query: "plan") }
+#Preview("home-search-failed") { searchReviewPreview(.home, outcome: .failure, query: "plan") }
+#Preview("folders-search-idle") { searchReviewPreview(.folders, idleTree: true) }
+#Preview("folders-search-results") { searchReviewPreview(.folders, query: "plan") }
+#Preview("folders-search-no-matches") { searchReviewPreview(.folders, query: "zebra") }
+#Preview("folders-search-loading") { searchReviewPreview(.folders, outcome: .loading, query: "plan") }
+#Preview("folders-search-failed") { searchReviewPreview(.folders, outcome: .failure, query: "plan") }
 #endif

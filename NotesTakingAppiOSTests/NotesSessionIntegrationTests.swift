@@ -277,3 +277,68 @@ struct NotesSessionIntegrationTests {
         )
     }
 }
+
+private struct CloneAuditDisposition {
+    let id: Int
+    let reason: String
+}
+
+private func auditTableCells(_ line: String) -> [String] {
+    line.split(separator: "|", omittingEmptySubsequences: false)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+}
+
+private func baselineAuditRows(_ lines: [String], platform: String) -> [CloneAuditDisposition] {
+    lines.compactMap { line in
+        let cells = auditTableCells(line)
+        guard cells.count >= 5, cells[1].hasPrefix("\(platform) "),
+              let id = Int(cells[1].dropFirst(platform.count + 1)) else { return nil }
+        return CloneAuditDisposition(id: id, reason: cells[3])
+    }
+}
+
+private func freshAuditRows(_ lines: [String], heading: String) -> [CloneAuditDisposition] {
+    guard let start = lines.firstIndex(where: { $0.hasPrefix(heading) }) else { return [] }
+    return lines.dropFirst(start + 1).prefix(while: { !$0.hasPrefix("### ") }).compactMap { line in
+        let cells = auditTableCells(line)
+        guard cells.count >= 4, let id = Int(cells[1]) else { return nil }
+        return CloneAuditDisposition(id: id, reason: cells[3])
+    }
+}
+
+extension NotesSessionIntegrationTests {
+    // intent#SC-001
+    // intent#SC-002
+    @Test func testBaselineReportInventoryAndFreshReportAreCoveredByDispositions() throws {
+        let commonRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let evidence = commonRoot.appending(path: ".scratch/2026-12-12-jscpd-refactor/evidence")
+        try #require(FileManager.default.fileExists(atPath: evidence.path))
+        let baselineURL = evidence.appending(path: "baseline-jscpd/ios-jscpd-report.json")
+        let freshURL = evidence.appending(path: "final-jscpd/ios-jscpd-report.json")
+        let baselineJSON = try JSONSerialization.jsonObject(with: Data(contentsOf: baselineURL))
+        let freshJSON = try JSONSerialization.jsonObject(with: Data(contentsOf: freshURL))
+        let baseline = try #require(baselineJSON as? [String: Any])
+        let fresh = try #require(freshJSON as? [String: Any])
+        let baselineClones = try #require(baseline["duplicates"] as? [[String: Any]])
+        let freshClones = try #require(fresh["duplicates"] as? [[String: Any]])
+        let statistics = try #require(fresh["statistics"] as? [String: Any])
+        let total = try #require(statistics["total"] as? [String: Any])
+        let freshCount = try #require(total["clones"] as? Int)
+        let lines = try String(contentsOf: evidence.appending(path: "clone-dispositions.md"), encoding: .utf8)
+            .components(separatedBy: .newlines)
+        let baselineRows = baselineAuditRows(lines, platform: "ios")
+        let freshRows = freshAuditRows(lines, heading: "### Ios — ")
+
+        #expect(baselineClones.count == 39)
+        #expect(freshClones.count == freshCount)
+        #expect(Set(baselineRows.map(\.id)) == Set(1...baselineClones.count))
+        #expect(baselineRows.count == Set(baselineRows.map(\.id)).count)
+        #expect(baselineRows.allSatisfy { $0.reason.hasPrefix("Verified — ") })
+        #expect(freshRows.count == freshCount)
+        for (index, row) in freshRows.enumerated() {
+            #expect(row.id == index + 1)
+            #expect(!row.reason.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+}

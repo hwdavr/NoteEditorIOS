@@ -17,6 +17,8 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         item("ideas", "folder", "Ideas", key: "a2")
     ]
 
+    // state:folders-folder-actions-enabled
+    // intent#SC-004
     func testStructureOfFolderActions() throws {
         try openFolders(tree: Self.designTree)
         openOptions("Personal")
@@ -59,6 +61,8 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         XCTAssertFalse(app.staticTexts["sheet_edit_error"].exists)
     }
 
+    // state:folders-rename-failed
+    // intent#SC-004
     func testStructureOfFailedRename() throws {
         try openFolders(
             routes: [FixtureRoute(method: "PATCH", path: "/v1/items/personal/rename", status: 500)],
@@ -152,6 +156,8 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         fixture.releaseHeldResponses()
     }
 
+    // state:home-rename-sheet
+    // intent#SC-004
     func testStructureOfHomeRenameSheet() throws {
         try openHome()
         app.buttons["item_action_rename"].tap()

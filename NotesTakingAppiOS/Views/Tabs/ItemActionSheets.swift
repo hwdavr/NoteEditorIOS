@@ -130,14 +130,7 @@ struct ItemSheetContent: View {
 
     private func buttons(_ edit: EditSheetState) -> some View {
         HStack(spacing: 16) {
-            Button(action: model.dismiss) {
-                Text("folders_cancel_label").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.plain)
-            .background(ThemeColors.sheetButton, in: RoundedRectangle(cornerRadius: 14))
-            .foregroundStyle(AppColors.text)
-            .disabled(edit.saving)
-            .accessibilityIdentifier("sheet_cancel")
+            SheetCancelButton(identifier: "sheet_cancel", disabled: edit.saving, action: model.dismiss)
             Button(action: model.save) {
                 if edit.saving {
                     ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 50)
@@ -259,5 +252,23 @@ struct PrimaryFillButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .background(AppColors.primary.opacity(faded ? 0.5 : 1), in: RoundedRectangle(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Shared cancel control for the add and item-edit sheets.
+struct SheetCancelButton: View {
+    let identifier: String
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("folders_cancel_label").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .buttonStyle(.plain)
+        .background(ThemeColors.sheetButton, in: RoundedRectangle(cornerRadius: 14))
+        .foregroundStyle(AppColors.text)
+        .disabled(disabled)
+        .accessibilityIdentifier(identifier)
     }
 }

@@ -33,9 +33,7 @@ private enum ReviewTargets {
 
     static var collections: NoteCollections {
         var collections = NoteCollections(tree: tree)
-        collections.allNotes = (0..<12).map { CollectionItem(id: "n\($0)", kind: .note(preview: nil), name: "N") }
-        collections.favorites = (0..<3).map { CollectionItem(id: "f\($0)", kind: .folder, name: "F") }
-        collections.archive = (0..<2).map { CollectionItem(id: "a\($0)", kind: .folder, name: "A") }
+        applyReviewTileCounts(to: &collections)
         return collections
     }
 }

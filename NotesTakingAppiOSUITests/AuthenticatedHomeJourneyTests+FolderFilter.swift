@@ -106,6 +106,7 @@ extension AuthenticatedHomeJourneyTests {
         XCTAssertEqual(heading.label, "Notes")
     }
 
+    // state:folder-border-populated
     /// UI-01 to UI-03 layouts: the selected card and, relative to it, the heading below. Offsets are taken from the
     /// card because the design's status bar is taller than the simulator's.
     func testHomeFolderFilterSelectedStatesMatchTheDesignBounds() throws {

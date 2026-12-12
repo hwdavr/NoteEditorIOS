@@ -185,6 +185,8 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         verifyMismatches()
     }
 
+    // state:signed-in-account
+    // intent#SC-004
     /// UI-12 signed-in: name 80, 271; email 80, 292; Sign out 24, 324, 342 x 48; Settings selected.
     func testSettingsSignedIn() throws {
         try launchSignedIn()

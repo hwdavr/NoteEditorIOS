@@ -121,6 +121,8 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.buttons["folders_tree_add_root"].isEnabled)
     }
 
+    // state:folders-add-name-failed
+    // intent#SC-004
     /// folders-add-name-failed: a rejected create keeps the sheet open with the error and a Retry button.
     func testFailedCreateKeepsTheSheetWithErrorAndRetry() throws {
         try openFolders(posts: [FixtureRoute(method: "POST", path: "/v1/folders", status: 500, body: Data("{}".utf8))])
@@ -136,6 +138,8 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["folders_add_name_sheet"].exists)
     }
 
+    // state:folders-add-name-folder
+    // intent#SC-004
     /// AC-026 to AC-029: a folder created from a folder's `+` appears under it, expanded, and the request is the
     /// contracted one. The real keyboard shows with the sheet's buttons still reachable above it.
     func testCreateFolderAppearsExpandedUnderItsParent() throws {
@@ -194,6 +198,8 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
 
     // MARK: Structure — expected values come from design/*.layout.json (UI-1)
 
+    // state:folders-tree-ready
+    // intent#SC-004
     func testTreeRowsMatchTheDesign() throws {
         try openFolders()
         let heading = app.buttons["folders_tree_add_root"].frame
@@ -218,6 +224,7 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         return XCTWaiter.wait(for: [gone], timeout: 10) == .completed
     }
 
+    // keyboard-open:folders_add_name_field
     /// IME production boundary, open: the real keyboard shows and the sheet's controls stay above its edge.
     func testImeOpenKeepsSheetButtonsAboveKeyboard() throws {
         try openFolders()
@@ -233,6 +240,7 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(field.frame.maxY <= edge)
     }
 
+    // keyboard-dismiss:folders_add_name_field
     /// IME production boundary, dismiss: after the keyboard goes the sheet stays open and its controls are restored.
     func testImeDismissKeepsSheetOpenAndRestoresGeometry() throws {
         try openFolders()

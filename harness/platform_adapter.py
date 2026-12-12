@@ -560,6 +560,7 @@ class UI_CONTRACT:
     _FIXED_LAYOUT = re.compile(r"\.(?:fixedLayout|sizeThatFitsLayout)\b|\.previewLayout\s*\(")
     _VIEW_DECL = re.compile(r"\bstruct\s+([A-Z][A-Za-z0-9_]*)\s*:\s*(?:[A-Za-z0-9_.]+\s*,\s*)*View\b")
     _VIEW_CALL = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\s*\(")
+    _FUNCTION_CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
     _SCREEN_NAME = re.compile(r"(?:Screen|ScreenContent)$|^ContentView$")
 
     @staticmethod
@@ -574,6 +575,72 @@ class UI_CONTRACT:
             if depth == 0:
                 return match.group(1), source[start:index]
         return match.group(1), source[start:]
+
+    @staticmethod
+    def _local_function_body(sources, name):
+        """Body of a review-preview helper, used to trace fixture wrappers to their rendered screen."""
+        declaration = re.compile(rf"\bfunc\s+{re.escape(name)}\s*\(")
+        for source in sources:
+            for match in declaration.finditer(source):
+                # A parameter can have a closure default (`completion: (() -> Void)? = {}`).
+                # Skip the complete parameter list before looking for the function body.
+                opening_paren = source.find("(", match.start(), match.end())
+                depth = 1
+                closing_paren = None
+                for index in range(opening_paren + 1, len(source)):
+                    if source[index] == "(":
+                        depth += 1
+                    elif source[index] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            closing_paren = index
+                            break
+                if closing_paren is None:
+                    continue
+                opening = source.find("{", closing_paren + 1)
+                if opening < 0:
+                    continue
+                depth = 1
+                for index in range(opening + 1, len(source)):
+                    depth += {"{": 1, "}": -1}.get(source[index], 0)
+                    if depth == 0:
+                        return source[opening + 1:index]
+        return None
+
+    @staticmethod
+    def _local_type_body(sources, name):
+        """Bodies of a review-preview fixture type and its extensions."""
+        declaration = re.compile(rf"\b(?:struct|class|enum|actor|extension)\s+{re.escape(name)}\b[^{{]*\{{")
+        bodies = []
+        for source in sources:
+            for match in declaration.finditer(source):
+                opening = match.end() - 1
+                depth = 1
+                for index in range(opening + 1, len(source)):
+                    depth += {"{": 1, "}": -1}.get(source[index], 0)
+                    if depth == 0:
+                        bodies.append(source[opening + 1:index])
+                        break
+        return "\n".join(bodies) if bodies else None
+
+    @staticmethod
+    def _preview_renders_screen(sources, body, screens, visited=None):
+        """Follow local preview helpers so deterministic fixtures may wrap production screens."""
+        if any(call in screens for call in UI_CONTRACT._VIEW_CALL.findall(body)):
+            return True
+        visited = set() if visited is None else visited
+        for name in UI_CONTRACT._FUNCTION_CALL.findall(body):
+            if name in visited:
+                continue
+            helper = UI_CONTRACT._local_function_body(sources, name)
+            if helper is None:
+                helper = UI_CONTRACT._local_type_body(sources, name)
+            if helper is None:
+                continue
+            visited.add(name)
+            if UI_CONTRACT._preview_renders_screen(sources, helper, screens, visited):
+                return True
+        return False
 
     @staticmethod
     def _app_screen_views(project_root):
@@ -600,7 +667,12 @@ class UI_CONTRACT:
             return (f"UI state {state_id} is a screen-frame, but its preview {name} uses a fixed or size-that-fits "
                     "layout; render it at the device size so the status bar and safe areas are drawn")
         screens = UI_CONTRACT._app_screen_views(project_root)
-        if not any(call in screens for call in UI_CONTRACT._VIEW_CALL.findall(body)):
+        review_previews = Path(project_root) / MAIN_SOURCE_DIR / "ReviewPreviews"
+        preview_path = Path(project_root) / path
+        sources = [preview_path.read_text(encoding="utf-8")]
+        sources.extend(candidate.read_text(encoding="utf-8") for candidate in sorted(review_previews.glob("*.swift"))
+                       if candidate != preview_path)
+        if not UI_CONTRACT._preview_renders_screen(sources, body, screens):
             return (f"UI state {state_id} is a screen-frame, but its preview {name} renders no production screen "
                     f"(a *Screen, *ScreenContent, or ContentView declared in {MAIN_SOURCE_DIR}/); "
                     "a padded component is not a screen")

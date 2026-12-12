@@ -78,10 +78,12 @@ final class SheetActionsJourneyTests: SheetActionsUITestCase {
 
     // MARK: IME production boundary (behavior: sheet-stays-open)
 
+    // keyboard-open:sheet_rename_field
     func testImeOpenRenameKeepsButtonsAboveKeyboard() throws {
         try assertKeyboardOpens(action: "item_action_rename", field: "sheet_rename_field")
     }
 
+    // keyboard-dismiss:sheet_rename_field
     func testImeDismissRenameKeepsSheetOpen() throws {
         try assertKeyboardOpens(action: "item_action_rename", field: "sheet_rename_field")
         let raised = app.buttons["sheet_cancel"].frame.maxY

@@ -50,157 +50,59 @@ private struct ReviewTitleRepository: NoteTitleRepository {
     return model
 }
 
-private let onboardingReviewAccount = AccountDisplayModel(name: "Alex Morgan", email: "alex.morgan@example.com")
-
-#Preview("launch-restoring-session") {
-    SessionRestoringScreen().environment(\.reviewStaticProgress, true)
+@MainActor private func onboardingStatusReviewPreview(_ status: SignInStatus) -> some View {
+    OnboardingScreen(status: status, onAccountAction: {})
+        .environment(\.reviewStaticProgress, true)
 }
 
-#Preview("onboarding-ready") {
-    OnboardingScreen(status: .ready, onAccountAction: {}).environment(\.reviewStaticProgress, true)
-}
-
-#Preview("onboarding-authentication-pending") {
-    OnboardingScreen(status: .pending, onAccountAction: {}).environment(\.reviewStaticProgress, true)
-}
-
-#Preview("onboarding-authentication-error") {
-    OnboardingScreen(status: .failed, onAccountAction: {}).environment(\.reviewStaticProgress, true)
-}
-
-#Preview("onboarding-session-expired") {
-    OnboardingScreen(status: .expired, onAccountAction: {}).environment(\.reviewStaticProgress, true)
-}
-
-#Preview("home-signed-in") {
-    MainTabsScreen(
+@MainActor private func homeReviewPreview(
+    _ outcome: ReviewTitleRepository.Outcome,
+    loadsHomeOnAppear: Bool = true
+) -> some View {
+    reviewTabsContent(
         model: onboardingReviewTabsModel(.home),
-        homeModel: onboardingReviewHome(.pending),
-        loadsHomeOnAppear: false,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
+        homeModel: onboardingReviewHome(outcome),
+        loadsHomeOnAppear: loadsHomeOnAppear
     )
-    .environment(\.reviewStaticProgress, true)
 }
 
-#Preview("home-loading-titles") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.home),
-        homeModel: onboardingReviewHome(.pending),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("home-loaded-titles") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.home),
+@MainActor private func settingsReviewPreview(
+    account: AccountDisplayModel = reviewPreviewAccount,
+    signOutStatus: SignOutStatus = .idle
+) -> some View {
+    reviewTabsContent(
+        model: onboardingReviewTabsModel(.settings),
         homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
+        account: account,
+        signOutStatus: signOutStatus
     )
-    .environment(\.reviewStaticProgress, true)
 }
 
-#Preview("home-empty-titles") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.home),
-        homeModel: onboardingReviewHome(.empty),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+@MainActor private func signedInSettingsReviewPreview() -> some View {
+    settingsReviewPreview()
 }
 
-#Preview("home-title-load-error") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.home),
-        homeModel: onboardingReviewHome(.failure),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-
+#Preview("launch-restoring-session") { SessionRestoringScreen().environment(\.reviewStaticProgress, true) }
+#Preview("onboarding-ready") { onboardingStatusReviewPreview(.ready) }
+#Preview("onboarding-authentication-pending") { onboardingStatusReviewPreview(.pending) }
+#Preview("onboarding-authentication-error") { onboardingStatusReviewPreview(.failed) }
+#Preview("onboarding-session-expired") { onboardingStatusReviewPreview(.expired) }
+#Preview("home-signed-in") { homeReviewPreview(.pending, loadsHomeOnAppear: false) }
+#Preview("home-loading-titles") { homeReviewPreview(.pending) }
+#Preview("home-loaded-titles") { homeReviewPreview(.titles) }
+#Preview("home-empty-titles") { homeReviewPreview(.empty) }
+#Preview("home-title-load-error") { homeReviewPreview(.failure) }
 #Preview("folders-signed-in-preview") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.folders),
-        homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+    reviewTabsContent(model: onboardingReviewTabsModel(.folders), homeModel: onboardingReviewHome(.titles))
 }
-
-#Preview("settings-signed-in") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.settings),
-        homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-
+#Preview("settings-signed-in") { signedInSettingsReviewPreview() }
+#Preview("signed-in-account") { signedInSettingsReviewPreview() }
 #Preview("settings-signed-in-single-identity") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.settings),
-        homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: AccountDisplayModel(name: nil, email: "alex.morgan@example.com"),
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+    settingsReviewPreview(account: AccountDisplayModel(name: nil, email: "alex.morgan@example.com"))
 }
-
 #Preview("settings-signed-in-profile-unavailable") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.settings),
-        homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: AccountDisplayModel(name: nil, email: nil),
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
+    settingsReviewPreview(account: AccountDisplayModel(name: nil, email: nil))
 }
-
-#Preview("settings-signing-out") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.settings),
-        homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .pending,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("settings-sign-out-error") {
-    MainTabsScreen(
-        model: onboardingReviewTabsModel(.settings),
-        homeModel: onboardingReviewHome(.titles),
-        loadsHomeOnAppear: true,
-        account: onboardingReviewAccount,
-        signOutStatus: .failed,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
+#Preview("settings-signing-out") { settingsReviewPreview(signOutStatus: .pending) }
+#Preview("settings-sign-out-error") { settingsReviewPreview(signOutStatus: .failed) }
 #endif

@@ -28,9 +28,7 @@ private enum TreeFixture {
     /// Tiles show the counts of the design frames; the tree is the real mapping of `items`.
     static var ready: NoteCollections {
         var collections = DefaultCollectionsRepository.map(items)
-        collections.allNotes = (0..<12).map { CollectionItem(id: "n\($0)", kind: .note(preview: nil), name: "N") }
-        collections.favorites = (0..<3).map { CollectionItem(id: "f\($0)", kind: .folder, name: "F") }
-        collections.archive = (0..<2).map { CollectionItem(id: "a\($0)", kind: .folder, name: "A") }
+        applyReviewTileCounts(to: &collections)
         return collections
     }
 
@@ -41,182 +39,69 @@ private enum TreeFixture {
     }
 }
 
-private struct TreeReviewRepository: CollectionsRepository {
-    enum Outcome: Sendable {
-        case loading
-        case failure
-        case loaded(NoteCollections)
-    }
+private enum TreeReviewAction {
+    case expandPersonal
+    case addSheet
+    case nameFolder
+    case nameNote
+    case createFolder
 
-    let outcome: Outcome
-
-    func loadCollections(for identity: SessionIdentity) async throws -> NoteCollections {
-        switch outcome {
-        case .loading:
-            try await Task.sleep(for: .seconds(3_600))
-            return NoteCollections()
-        case .failure:
-            throw NoteTitleError.unavailable
-        case .loaded(let collections):
-            return collections
+    @MainActor
+    func apply(to folders: FoldersViewModel) {
+        folders.toggle("personal")
+        switch self {
+        case .expandPersonal:
+            break
+        case .addSheet:
+            folders.openAdd(parentId: "personal")
+        case .nameFolder:
+            folders.openAdd(parentId: "personal")
+            folders.chooseKind(isFolder: true)
+            folders.changeName("Projects")
+        case .nameNote:
+            folders.openAdd(parentId: "personal")
+            folders.chooseKind(isFolder: false)
+            folders.changeName("Packing list")
+        case .createFolder:
+            folders.openAdd(parentId: "personal")
+            folders.chooseKind(isFolder: true)
+            folders.changeName("Projects")
+            folders.create()
         }
     }
-
-    func createItem(
-        isFolder: Bool,
-        parentId: String?,
-        name: String,
-        sortKey: String,
-        for identity: SessionIdentity
-    ) async throws {
-        throw NoteTitleError.unavailable
-    }
 }
 
-private struct TreeReviewTitles: NoteTitleRepository {
-    func loadTitles(for identity: SessionIdentity) async throws -> [NoteTitle] { [] }
-}
-
-/// The production tab shell over a deterministic repository, driven to a state through the model's own methods.
 @MainActor
-private struct TreeReviewScene {
-    let tabs = TabSelectionViewModel()
-    let home: HomeViewModel
-    let folders: FoldersViewModel
-    let account = AccountDisplayModel(name: "Alex Morgan", email: "alex.morgan@example.com")
+private func treeReviewScene(
+    _ outcome: CollectionsReviewRepository.Outcome,
+    action: TreeReviewAction
+) -> FoldersReviewScene {
+    FoldersReviewScene(
+        outcome,
+        showFoldersOnAppear: true,
+        afterFoldersLoad: { action.apply(to: $0) }
+    )
+}
 
-    init(_ outcome: TreeReviewRepository.Outcome, drive: (@MainActor (FoldersViewModel) -> Void)? = nil) {
-        let identity = SessionIdentity(subject: "review", generation: UUID())
-        let folders = FoldersViewModel(
-            identity: identity,
-            repository: TreeReviewRepository(outcome: outcome),
-            onSessionEnded: { _ in }
-        )
-        folders.shown()
-        if let drive {
-            Task { @MainActor in
-                while folders.state == .loading { await Task.yield() }
-                folders.toggle("personal")
-                drive(folders)
-            }
-        }
-        tabs.selectTab(.folders)
-        home = HomeViewModel(
-            identity: identity,
-            repository: TreeReviewTitles(),
-            onSessionEnded: { _ in }
-        )
-        self.folders = folders
+@MainActor
+@ViewBuilder
+private func treeReviewPreview(
+    _ outcome: CollectionsReviewRepository.Outcome,
+    action: TreeReviewAction? = nil
+) -> some View {
+    if let action {
+        treeReviewScene(outcome, action: action).content
+    } else {
+        FoldersReviewScene(outcome, showFoldersOnAppear: true).content
     }
 }
 
-#Preview("folders-tree-ready") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: { _ in })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-tree-loading") {
-    let scene = TreeReviewScene(.loading)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-tree-failed") {
-    let scene = TreeReviewScene(.failure)
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-tree-empty") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.empty), drive: { _ in })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-add-sheet") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: { $0.openAdd(parentId: "personal") })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-add-name-folder") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: {
-        $0.openAdd(parentId: "personal")
-        $0.chooseKind(isFolder: true)
-        $0.changeName("Projects")
-    })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-add-name-note") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: {
-        $0.openAdd(parentId: "personal")
-        $0.chooseKind(isFolder: false)
-        $0.changeName("Packing list")
-    })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
-#Preview("folders-add-name-failed") {
-    let scene = TreeReviewScene(.loaded(TreeFixture.ready), drive: {
-        $0.openAdd(parentId: "personal")
-        $0.chooseKind(isFolder: true)
-        $0.changeName("Projects")
-        $0.create()
-    })
-    MainTabsScreen(
-        model: scene.tabs,
-        homeModel: scene.home,
-        foldersModel: scene.folders,
-        account: scene.account,
-        signOutStatus: .idle,
-        onSignOut: {}
-    )
-    .environment(\.reviewStaticProgress, true)
-}
+#Preview("folders-tree-ready") { treeReviewPreview(.loaded(TreeFixture.ready), action: .expandPersonal) }
+#Preview("folders-tree-loading") { treeReviewPreview(.loading) }
+#Preview("folders-tree-failed") { treeReviewPreview(.failure) }
+#Preview("folders-tree-empty") { treeReviewPreview(.loaded(TreeFixture.empty), action: .expandPersonal) }
+#Preview("folders-add-sheet") { treeReviewPreview(.loaded(TreeFixture.ready), action: .addSheet) }
+#Preview("folders-add-name-folder") { treeReviewPreview(.loaded(TreeFixture.ready), action: .nameFolder) }
+#Preview("folders-add-name-note") { treeReviewPreview(.loaded(TreeFixture.ready), action: .nameNote) }
+#Preview("folders-add-name-failed") { treeReviewPreview(.loaded(TreeFixture.ready), action: .createFolder) }
 #endif

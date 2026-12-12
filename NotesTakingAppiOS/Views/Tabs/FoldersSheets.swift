@@ -86,13 +86,7 @@ struct FoldersSheetContent: View {
                     .accessibilityIdentifier("folders_add_error")
             }
             HStack(spacing: 16) {
-                Button(action: onDismiss) {
-                    Text("folders_cancel_label").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
-                }
-                .buttonStyle(.plain)
-                .background(ThemeColors.sheetButton, in: RoundedRectangle(cornerRadius: 14))
-                .foregroundStyle(AppColors.text)
-                .accessibilityIdentifier("folders_add_cancel")
+                SheetCancelButton(identifier: "folders_add_cancel", action: onDismiss)
                 Button(action: onCreate) {
                     if sheet.creating {
                         ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 50)

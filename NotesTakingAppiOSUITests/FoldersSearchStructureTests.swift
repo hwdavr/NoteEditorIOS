@@ -135,6 +135,7 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     }
 
     // state:folders-search-idle
+    // intent#SC-004
     func testFoldersIdleShowsTheFieldAndTheTreeWithoutAClearButton() throws {
         try launch()
         openFolders()

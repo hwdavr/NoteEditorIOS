@@ -42,45 +42,34 @@ private let folderFilterReviewAccount = AccountDisplayModel(name: "Alex Morgan",
     model.selectFolder(folderID)
 }
 
-#Preview("folder-filter-populated") {
+@MainActor private func folderFilterReviewContent(_ folderID: String?) -> some View {
     let model = folderFilterReviewModel()
-    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
+    return MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
         .environment(\.reviewStaticProgress, true)
-        .task { await settleFolderSelection(model, nil) }
+        .task { await settleFolderSelection(model, folderID) }
+}
+
+#Preview("folder-filter-populated") {
+    folderFilterReviewContent(nil)
 }
 
 #Preview("folder-filter-plans-selected") {
-    let model = folderFilterReviewModel()
-    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
-        .environment(\.reviewStaticProgress, true)
-        .task { await settleFolderSelection(model, "nested") }
+    folderFilterReviewContent("nested")
 }
 
 #Preview("folder-filter-empty-selected") {
-    let model = folderFilterReviewModel()
-    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
-        .environment(\.reviewStaticProgress, true)
-        .task { await settleFolderSelection(model, "empty") }
+    folderFilterReviewContent("empty")
 }
 
 #Preview("folder-border-populated") {
-    let model = folderFilterReviewModel()
-    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
-        .environment(\.reviewStaticProgress, true)
-        .task { await settleFolderSelection(model, nil) }
+    folderFilterReviewContent(nil)
 }
 
 #Preview("folder-border-plans-selected") {
-    let model = folderFilterReviewModel()
-    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
-        .environment(\.reviewStaticProgress, true)
-        .task { await settleFolderSelection(model, "nested") }
+    folderFilterReviewContent("nested")
 }
 
 #Preview("folder-border-empty-selected") {
-    let model = folderFilterReviewModel()
-    MainTabsScreen(homeModel: model, account: folderFilterReviewAccount, signOutStatus: .idle, onSignOut: {})
-        .environment(\.reviewStaticProgress, true)
-        .task { await settleFolderSelection(model, "empty") }
+    folderFilterReviewContent("empty")
 }
 #endif

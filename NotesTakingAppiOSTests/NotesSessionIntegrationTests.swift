@@ -141,6 +141,7 @@ struct NotesSessionIntegrationTests {
         #expect(home.folders.first { $0.id == projects }?.noteCount == 2)
     }
 
+    // intent#SC-003
     @Test func testAuthenticationPreserveRenewalCredentials() async throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")
@@ -180,6 +181,7 @@ struct NotesSessionIntegrationTests {
         #expect(kept.credentials.idToken == original.credentials.idToken)
     }
 
+    // intent#SC-003
     @Test func testAuthenticationShareRenewalAcrossConcurrentRequests() async throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")
@@ -208,6 +210,7 @@ struct NotesSessionIntegrationTests {
         #expect(script.unmatchedCount == 0)
     }
 
+    // intent#SC-003
     @Test func testAuthenticationIgnoreStaleSessionResults() async throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")
@@ -244,6 +247,7 @@ struct NotesSessionIntegrationTests {
         #expect(try await repository.accessGrant(for: secondIdentity).accessToken == "fixture-access-account-six")
     }
 
+    // intent#SC-003
     @Test func testAuthenticationPreserveASessionDuringTemporaryFailure() async throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")

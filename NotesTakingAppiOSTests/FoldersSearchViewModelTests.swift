@@ -105,8 +105,9 @@ struct FoldersSearchViewModelTests {
         model.chooseKind(isFolder: true)
         model.changeName("Plans")
         model.create()
-        try await settle(model)
-        for _ in 0..<500 where repository.calls < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 where !model.treeRows.contains(where: { $0.id == "plans" }) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
 
         #expect(model.searchQuery == "")
         #expect(model.search == nil)

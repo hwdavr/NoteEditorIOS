@@ -12,7 +12,7 @@ struct DefaultItemActions: ItemChanging {
         version: Int64,
         for identity: SessionIdentity
     ) async throws -> Bool {
-        var grant = try await grant { try await credentials.accessGrant(for: identity) }
+        var grant = try await protectedGrant { try await credentials.accessGrant(for: identity) }
         var replayed = false
         while true {
             let response: MutationResponse
@@ -30,7 +30,7 @@ struct DefaultItemActions: ItemChanging {
             switch response {
             case .result(let result):
                 // A sign-out or newer sign-in during the request makes this answer stale.
-                _ = try await self.grant { try await credentials.accessGrant(for: identity) }
+                _ = try await protectedGrant { try await credentials.accessGrant(for: identity) }
                 return result.status == "merged"
             case .unauthorized:
                 if replayed {
@@ -38,20 +38,9 @@ struct DefaultItemActions: ItemChanging {
                     throw NoteTitleError.sessionEnded
                 }
                 replayed = true
-                grant = try await self.grant { try await credentials.renewAfterRejection(of: grant) }
+                grant = try await protectedGrant { try await credentials.renewAfterRejection(of: grant) }
             }
         }
     }
 
-    private func grant(_ operation: () async throws -> AccessGrant) async throws -> AccessGrant {
-        do {
-            return try await operation()
-        } catch CredentialError.sessionChanged {
-            throw NoteTitleError.sessionChanged
-        } catch CredentialError.sessionEnded {
-            throw NoteTitleError.sessionEnded
-        } catch {
-            throw NoteTitleError.unavailable
-        }
-    }
 }

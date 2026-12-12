@@ -41,7 +41,7 @@ struct DefaultCollectionsRepository: CollectionsRepository {
         for identity: SessionIdentity,
         _ call: (String) async throws -> Result?
     ) async throws -> Result {
-        var grant = try await grant { try await credentials.accessGrant(for: identity) }
+        var grant = try await protectedGrant { try await credentials.accessGrant(for: identity) }
         var replayed = false
         while true {
             let answer: Result?
@@ -51,7 +51,7 @@ struct DefaultCollectionsRepository: CollectionsRepository {
                 throw NoteTitleError.unavailable
             }
             if let answer {
-                _ = try await self.grant { try await credentials.accessGrant(for: identity) }
+                _ = try await protectedGrant { try await credentials.accessGrant(for: identity) }
                 return answer
             }
             if replayed {
@@ -59,19 +59,7 @@ struct DefaultCollectionsRepository: CollectionsRepository {
                 throw NoteTitleError.sessionEnded
             }
             replayed = true
-            grant = try await self.grant { try await credentials.renewAfterRejection(of: grant) }
-        }
-    }
-
-    private func grant(_ operation: () async throws -> AccessGrant) async throws -> AccessGrant {
-        do {
-            return try await operation()
-        } catch CredentialError.sessionChanged {
-            throw NoteTitleError.sessionChanged
-        } catch CredentialError.sessionEnded {
-            throw NoteTitleError.sessionEnded
-        } catch {
-            throw NoteTitleError.unavailable
+            grant = try await protectedGrant { try await credentials.renewAfterRejection(of: grant) }
         }
     }
 

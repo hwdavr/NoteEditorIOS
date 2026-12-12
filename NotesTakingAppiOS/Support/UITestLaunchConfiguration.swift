@@ -33,6 +33,10 @@ enum UITestLaunchConfiguration {
     static let uiTestingArgument = "-UITesting"
     static let apiBaseURLArgument = "-UITestAPIBaseURL"
 
+    static var isUITesting: Bool {
+        ProcessInfo.processInfo.arguments.contains(uiTestingArgument)
+    }
+
     /// `nil` when the app was not launched for UI testing.
     static func apiConfiguration(
         arguments: [String] = ProcessInfo.processInfo.arguments

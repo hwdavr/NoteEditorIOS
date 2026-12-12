@@ -112,25 +112,35 @@ final class HomeViewModel {
         requestID += 1
         let request = requestID
         loadTask = Task { [repository, identity] in
-            let outcome: Result<HomePreview, NoteTitleError>
-            do {
-                outcome = .success(try await repository.loadHome(for: identity))
-            } catch let error as NoteTitleError {
-                outcome = .failure(error)
-            } catch {
-                outcome = .failure(.unavailable)
-            }
+            let outcome = await Self.loadOutcome(repository: repository, identity: identity)
             self.finishRefresh(outcome, request: request)
         }
+    }
+
+    private static func loadOutcome(
+        repository: NoteTitleRepository,
+        identity: SessionIdentity
+    ) async -> Result<HomePreview, NoteTitleError> {
+        do {
+            return .success(try await repository.loadHome(for: identity))
+        } catch let error as NoteTitleError {
+            return .failure(error)
+        } catch {
+            return .failure(.unavailable)
+        }
+    }
+
+    private func applyPreview(_ preview: HomePreview) {
+        folders = preview.folders
+        titles = preview.titles
+        allNotesCount = preview.titles.count
     }
 
     private func finishRefresh(_ outcome: Result<HomePreview, NoteTitleError>, request: Int) {
         guard request == requestID, !Task.isCancelled else { return }
         switch outcome {
         case .success(let preview):
-            folders = preview.folders
-            titles = preview.titles
-            allNotesCount = preview.titles.count
+            applyPreview(preview)
             if !folders.contains(where: { $0.id == selectedFolderID }) { selectedFolderID = nil }
             state = .loaded(visibleItems())
         case .failure(.sessionEnded):
@@ -151,14 +161,7 @@ final class HomeViewModel {
         selectedFolderID = nil
         state = .loading
         loadTask = Task { [repository, identity] in
-            let outcome: Result<HomePreview, NoteTitleError>
-            do {
-                outcome = .success(try await repository.loadHome(for: identity))
-            } catch let error as NoteTitleError {
-                outcome = .failure(error)
-            } catch {
-                outcome = .failure(.unavailable)
-            }
+            let outcome = await Self.loadOutcome(repository: repository, identity: identity)
             self.finish(outcome, request: request)
         }
     }
@@ -167,9 +170,7 @@ final class HomeViewModel {
         guard request == requestID, !Task.isCancelled else { return }
         switch outcome {
         case .success(let preview):
-            folders = preview.folders
-            titles = preview.titles
-            allNotesCount = preview.titles.count
+            applyPreview(preview)
             state = .loaded(visibleItems())
         case .failure(.sessionChanged):
             // The session this model belongs to is gone; the owner replaces the model.

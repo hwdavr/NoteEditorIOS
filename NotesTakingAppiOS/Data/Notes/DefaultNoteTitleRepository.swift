@@ -14,7 +14,7 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
     }
 
     func loadHome(for identity: SessionIdentity) async throws -> HomePreview {
-        var grant = try await grant { try await credentials.accessGrant(for: identity) }
+        var grant = try await protectedGrant { try await credentials.accessGrant(for: identity) }
         var replayed = false
         while true {
             let response: NotesListResponse
@@ -26,7 +26,7 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
             switch response {
             case .items(let items):
                 // A sign-out or newer sign-in during the request makes this result stale.
-                _ = try await self.grant { try await credentials.accessGrant(for: identity) }
+                _ = try await protectedGrant { try await credentials.accessGrant(for: identity) }
                 return Self.mapHome(items)
             case .unauthorized:
                 if replayed {
@@ -34,20 +34,8 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
                     throw NoteTitleError.sessionEnded
                 }
                 replayed = true
-                grant = try await self.grant { try await credentials.renewAfterRejection(of: grant) }
+                grant = try await protectedGrant { try await credentials.renewAfterRejection(of: grant) }
             }
-        }
-    }
-
-    private func grant(_ operation: () async throws -> AccessGrant) async throws -> AccessGrant {
-        do {
-            return try await operation()
-        } catch CredentialError.sessionChanged {
-            throw NoteTitleError.sessionChanged
-        } catch CredentialError.sessionEnded {
-            throw NoteTitleError.sessionEnded
-        } catch {
-            throw NoteTitleError.unavailable
         }
     }
 
@@ -107,5 +95,17 @@ struct DefaultNoteTitleRepository: NoteTitleRepository {
             return left.updatedAt > right.updatedAt
         }
         return HomePreview(folders: previews, titles: titles)
+    }
+}
+
+func protectedGrant(_ operation: () async throws -> AccessGrant) async throws -> AccessGrant {
+    do {
+        return try await operation()
+    } catch CredentialError.sessionChanged {
+        throw NoteTitleError.sessionChanged
+    } catch CredentialError.sessionEnded {
+        throw NoteTitleError.sessionEnded
+    } catch {
+        throw NoteTitleError.unavailable
     }
 }

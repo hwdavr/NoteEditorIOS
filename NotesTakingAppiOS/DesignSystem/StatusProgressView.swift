@@ -5,8 +5,8 @@ private struct ReviewStaticProgressKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// True only inside the review previews: the indicator is drawn as a fixed ring so the capture reaches a
-    /// settled frame. Production never sets it, so runtime screens always show the system spinner.
+    /// True inside review previews and UI tests, where a fixed ring gives a settled frame. Runtime screens use the
+    /// system spinner.
     var reviewStaticProgress: Bool {
         get { self[ReviewStaticProgressKey.self] }
         set { self[ReviewStaticProgressKey.self] = newValue }

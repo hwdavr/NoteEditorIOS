@@ -208,15 +208,12 @@ struct NotesService: Sendable {
             method = "DELETE"
             body = DeleteItemRequestDTO(deviceId: deviceID, lastSyncedVersion: version)
         }
-        var request = try makeRequest(path: "/v1/items/\(itemID)\(suffix)", method: method, accessToken: accessToken)
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(body)
-        let data = try await perform(request)
-        guard let http = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
+        let request = try makeRequest(path: "/v1/items/\(itemID)\(suffix)", method: method, accessToken: accessToken)
+        let (responseBody, http) = try await performJSON(request, body: body)
         switch http.statusCode {
         case 200:
-            guard data.body.count <= Self.maxResponseBytes,
-                  let result = try? JSONDecoder().decode(MutationResultDTO.self, from: data.body) else {
+            guard responseBody.count <= Self.maxResponseBytes,
+                  let result = try? JSONDecoder().decode(MutationResultDTO.self, from: responseBody) else {
                 Logger.network.error("item change response rejected: malformed body")
                 throw NotesServiceError.malformedBody
             }
@@ -236,15 +233,12 @@ struct NotesService: Sendable {
         isFolder: Bool,
         request body: CreateItemRequestDTO
     ) async throws -> CreateItemResponse {
-        var request = try makeRequest(
+        let request = try makeRequest(
             path: isFolder ? "/v1/folders" : "/v1/notes",
             method: "POST",
             accessToken: accessToken
         )
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(body)
-        let data = try await perform(request)
-        guard let http = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
+        let (_, http) = try await performJSON(request, body: body)
         switch http.statusCode {
         case 200...299:
             return .created
@@ -255,6 +249,15 @@ struct NotesService: Sendable {
             Logger.network.notice("create request failed: status \(http.statusCode)")
             throw NotesServiceError.unexpectedStatus(http.statusCode)
         }
+    }
+
+    private func performJSON(_ request: URLRequest, body: any Encodable) async throws -> (Data, HTTPURLResponse) {
+        var request = request
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let data = try await perform(request)
+        guard let response = data.response as? HTTPURLResponse else { throw NotesServiceError.transport }
+        return (data.body, response)
     }
 
     private func makeRequest(

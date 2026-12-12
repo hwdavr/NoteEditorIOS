@@ -25,6 +25,7 @@ struct NotesTakingAppiOSApp: App {
                     services.makeItemActionsViewModel(identity: identity) { authViewModel.sessionEnded($0) }
                 }
             )
+            .environment(\.reviewStaticProgress, UITestLaunchConfiguration.isUITesting)
         }
     }
 }

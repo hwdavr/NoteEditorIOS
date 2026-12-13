@@ -87,6 +87,18 @@ struct SheetActionsTests {
         for _ in 0..<10_000 where !condition() { await Task.yield() }
     }
 
+    @Test func dismissingIdleNoteActionsClosesSheetWithoutChangingItem() {
+        let changer = ItemChangerDouble()
+        let items = model(changer)
+        items.open(note)
+        #expect(items.sheet == .actions(note, busy: nil))
+
+        items.dismiss()
+
+        #expect(items.sheet == nil)
+        #expect(changer.calls.isEmpty)
+    }
+
     @Test func favoriteSendsTheOppositeAndReportsTheChange() async {
         let changer = ItemChangerDouble()
         let items = model(changer)

@@ -439,6 +439,71 @@ class QUICK_CHANGE:
 
 
 # ---------------------------------------------------------------------------------------------
+# Rule triggers (.agents/project-rules.yml; read by the common lib/rule_triggers.py)
+# ---------------------------------------------------------------------------------------------
+# trigger -> [(path, content)]: content is a pattern, a function, or None for the whole file. Fires when the
+# matches differ before and after.
+# ReviewPreviews/ and Support/ are excluded: review captures and the UI-test composition, not shipped behavior.
+_SWIFT = re.compile(rf"^{APP_TARGET}/(?!ReviewPreviews/|Support/).*\.swift$")
+_PLIST = re.compile(rf"^{APP_TARGET}/Info\.plist$")
+_DTO = re.compile(r"(?ms)^\s*(?:struct|enum|class)\s+(\w*D(?:TO|to))\b.*?^\}")
+_DTO_WIRE = re.compile(r"(?m)^\s*(?:(?:let|var)\s+\w+\s*:\s*[^={\n]+|enum\s+CodingKeys\b[^}]*\}|.*\bcontainer\.(?:en|de)code.*$)")
+
+
+def _dto_wire_shape(text):
+    """Each DTO's stored properties, coding keys, and custom coding calls; defaults and static members are not wire shape."""
+    return [f"{dto.group(1)}.{part.group(0)}" for dto in _DTO.finditer(text) for part in _DTO_WIRE.finditer(dto.group(0))]
+
+
+RULE_TRIGGERS = {
+    "ui_view_change": [
+        (re.compile(rf"^{APP_TARGET}/(?:(?:Views|DesignSystem)/.*|ContentView)\.swift$|^{APP_TARGET}/.*\.xcassets/"), None),
+    ],
+    "string_resource_change": [
+        (re.compile(rf"^{APP_TARGET}/.*(?:\.xcstrings|\.lproj/.*\.strings)$"), None),
+        (_SWIFT, re.compile(r"\b(?:String\(localized:|LocalizedStringResource\(|LocalizedStringKey\()\s*\"[^\"]*\"|"
+                            r"\b(?:Text|Label|Button|TextField|accessibilityLabel|accessibilityHint)\(\s*\"[^\"]*\"")),
+    ],
+    # The app routes with the AppTab enum and by placing a ...Screen view, so a newly placed screen is a destination.
+    "route_change": [
+        (_SWIFT, re.compile(r"\benum\s+App(?:Screen|Tab)\b[^}]*\}|\b(?:NavigationStack|NavigationSplitView|NavigationLink|TabView)\b|"
+                            r"\.(?:navigationDestination|fullScreenCover|onOpenURL|handlesExternalEvents)\b|\b[A-Z]\w*Screen\(")),
+    ],
+    "network_layer_change": [
+        (_SWIFT, re.compile(r"\"/v\d+/[^\"]*\"|\bmethod(?::|\s*=)\s*\"[A-Z]+\"|\bURLQueryItem\([^)]*\)|\bURLRequest\(|"
+                            r"\bhttpMethod\b|\bURLSessionConfiguration\b|\.timeoutIntervalFor\w+\s*=\s*\S+")),
+    ],
+    "dto_change": [(_SWIFT, _dto_wire_shape)],
+    "persistence_change": [
+        (_SWIFT, re.compile(r"@Model\b|@Attribute\b(?:\([^)]*\))?|\b(?:VersionedSchema|SchemaMigrationPlan|MigrationStage|ModelContainer|"
+                            r"ModelConfiguration|FetchDescriptor|UserDefaults|FileManager)\b")),
+    ],
+    "logging_change": [(_SWIFT, re.compile(r"\b(?:Logger|logger)(?:\.\w+)?\.(?:log|trace|debug|info|notice|warning|error|critical|fault)\("
+                                           r"\s*(?:\"[^\"\n]*\")?|\bos_log\("))],
+    "analytics_change": [(_SWIFT, re.compile(r"\b\w*[aA]nalytics\w*\.\w+\(|\blogEvent\("))],
+    "authentication_change": [
+        (re.compile(rf"^{APP_TARGET}/(?:Data|Domain)/Auth/.*\.swift$"), None),
+        (_SWIFT, re.compile(r"\b(?:ASWebAuthenticationSession|LAContext|CredentialsManager)\b|\bAuth0\.webAuth\b")),
+    ],
+    "credential_storage_change": [
+        (re.compile(rf"^{APP_TARGET}/Data/Auth/Keychain\w*\.swift$|\.entitlements$"), None),
+        (_SWIFT, re.compile(r"\bSecItem(?:Add|Update|Delete|CopyMatching)\b|\bkSecAttrAccessible\w*")),
+    ],
+    "webview_change": [(_SWIFT, re.compile(r"\bWKWebView\w*|\bWKUserScript\b|\bevaluateJavaScript\b|\bloadHTMLString\b"))],
+    "permission_change": [(_PLIST, re.compile(r"<key>NS\w+UsageDescription</key>|<key>UIBackgroundModes</key>\s*<array>.*?</array>", re.S))],
+    "exported_component_change": [
+        (_PLIST, re.compile(r"<key>CFBundleURLSchemes</key>\s*<array>.*?</array>|<key>LSApplicationQueriesSchemes</key>", re.S)),
+        (_SWIFT, re.compile(r"\.onOpenURL\b|\bonContinueUserActivity\b")),
+    ],
+    "transport_security_change": [
+        (_PLIST, re.compile(r"<key>NS(?:AppTransportSecurity|Allows\w+|Exception\w+)</key>\s*(?:<(?:true|false)/>)?")),
+        (_SWIFT, re.compile(r"\bURLAuthenticationChallenge\b|\bSecTrust\w*|\"http://[^\"]*\"")),
+    ],
+    "ai_model_change": [(_SWIFT, re.compile(r"\bimport\s+FoundationModels\b|\bLanguageModelSession\b|\bSystemLanguageModel\b"))],
+}
+
+
+# ---------------------------------------------------------------------------------------------
 # UI contract (check-ui-contract.py)
 # ---------------------------------------------------------------------------------------------
 def _xcodebuild_selects(command, target):

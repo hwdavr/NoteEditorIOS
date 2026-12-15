@@ -13,6 +13,8 @@ struct MainTabsScreen: View {
     let account: AccountDisplayModel
     let signOutStatus: SignOutStatus
     let onSignOut: () -> Void
+    let onOpenNote: (String) -> Void
+    let onNewNote: () -> Void
 
     init(
         model: TabSelectionViewModel = TabSelectionViewModel(),
@@ -22,7 +24,9 @@ struct MainTabsScreen: View {
         loadsHomeOnAppear: Bool = true,
         account: AccountDisplayModel,
         signOutStatus: SignOutStatus,
-        onSignOut: @escaping () -> Void
+        onSignOut: @escaping () -> Void,
+        onOpenNote: @escaping (String) -> Void = { _ in },
+        onNewNote: @escaping () -> Void = {}
     ) {
         _model = State(initialValue: model)
         self.homeModel = homeModel
@@ -32,6 +36,8 @@ struct MainTabsScreen: View {
         self.account = account
         self.signOutStatus = signOutStatus
         self.onSignOut = onSignOut
+        self.onOpenNote = onOpenNote
+        self.onNewNote = onNewNote
     }
 
     var body: some View {
@@ -39,13 +45,13 @@ struct MainTabsScreen: View {
             Group {
                 switch model.selectedTab {
                 case .home:
-                    HomeScreen(model: homeModel, loadsOnAppear: loadsHomeOnAppear) { id in
-                        homeModel.targetFor(id).map { itemsModel?.open($0) }
-                    }
+                    HomeScreen(model: homeModel, loadsOnAppear: loadsHomeOnAppear,
+                               onOpenNoteOptions: { id in homeModel.targetFor(id).map { itemsModel?.open($0) } },
+                               onOpenNote: onOpenNote, onNewNote: onNewNote)
                 case .folders:
-                    FoldersScreen(model: foldersModel) { id in
+                    FoldersScreen(model: foldersModel, onOptions: { id in
                         foldersModel?.targetFor(id).map { itemsModel?.open($0) }
-                    }
+                    }, onOpenNote: onOpenNote)
                 case .settings: SettingsScreen(account: account, signOutStatus: signOutStatus, onSignOut: onSignOut)
                 }
             }

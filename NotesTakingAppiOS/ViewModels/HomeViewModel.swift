@@ -41,6 +41,11 @@ final class HomeViewModel {
 
     @ObservationIgnored private let identity: SessionIdentity
     @ObservationIgnored private let repository: NoteTitleRepository
+    @ObservationIgnored private let drafts: EditorDraftUseCase?
+    private(set) var localDraftIDs: Set<String> = []
+    private(set) var hasLoadError = false
+    @ObservationIgnored private var remotePreview = HomePreview(folders: [], titles: [])
+    @ObservationIgnored private var draftEntries: [EditorDraftEntry] = []
     @ObservationIgnored private let onSessionEnded: (SessionIdentity) -> Void
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var requestID = 0
@@ -54,10 +59,12 @@ final class HomeViewModel {
     init(
         identity: SessionIdentity,
         repository: NoteTitleRepository,
+        drafts: EditorDraftUseCase? = nil,
         onSessionEnded: @escaping (SessionIdentity) -> Void
     ) {
         self.identity = identity
         self.repository = repository
+        self.drafts = drafts
         self.onSessionEnded = onSessionEnded
     }
 
@@ -69,8 +76,8 @@ final class HomeViewModel {
 
     /// Retry after a failed load: shows loading again and requests a fresh result.
     func retry() {
-        guard state == .failed else { return }
-        startLoad()
+        guard state == .failed || hasLoadError else { return }
+        if case .loaded = state { refresh() } else { startLoad() }
     }
 
     /// Shows the notes of `folderID` and its subfolders; `nil` shows every note. Tapping the selected folder keeps it
@@ -92,7 +99,8 @@ final class HomeViewModel {
 
     /// The note behind a card's more button, for the shared item actions sheet.
     func targetFor(_ noteID: String) -> ItemTarget? {
-        titles.first { $0.id == noteID }.map {
+        guard !localDraftIDs.contains(noteID) else { return nil }
+        return titles.first { $0.id == noteID }.map {
             ItemTarget(
                 id: $0.id,
                 isFolder: false,
@@ -107,20 +115,24 @@ final class HomeViewModel {
 
     /// Reloads after a merged change without the loading state; a failed reload keeps what is shown.
     func refresh() {
+        if state == .failed || state == .idle { startLoad(); return }
         guard case .loaded = state else { return }
         loadTask?.cancel()
         requestID += 1
         let request = requestID
-        loadTask = Task { [repository, identity] in
-            let outcome = await Self.loadOutcome(repository: repository, identity: identity)
+        loadTask = Task { [repository, identity, drafts] in
+            let outcome = await Self.loadOutcome(repository: repository, identity: identity, drafts: drafts)
             self.finishRefresh(outcome, request: request)
         }
     }
 
-    private static func loadOutcome(
-        repository: NoteTitleRepository,
-        identity: SessionIdentity
-    ) async -> Result<HomePreview, NoteTitleError> {
+    private struct LoadOutcome {
+        let remote: Result<HomePreview, NoteTitleError>
+        let local: Result<[EditorDraftEntry], EditorDraftError>
+    }
+
+    private static func loadRemote(repository: NoteTitleRepository, identity: SessionIdentity)
+        async -> Result<HomePreview, NoteTitleError> {
         do {
             return .success(try await repository.loadHome(for: identity))
         } catch let error as NoteTitleError {
@@ -130,25 +142,28 @@ final class HomeViewModel {
         }
     }
 
-    private func applyPreview(_ preview: HomePreview) {
-        folders = preview.folders
-        titles = preview.titles
-        allNotesCount = preview.titles.count
+    private static func loadDrafts(
+        _ drafts: EditorDraftUseCase?
+    ) async -> Result<[EditorDraftEntry], EditorDraftError> {
+        do {
+            return .success(try await drafts?.list() ?? [])
+        } catch let error as EditorDraftError {
+            return .failure(error)
+        } catch {
+            return .failure(.storageFailure)
+        }
     }
 
-    private func finishRefresh(_ outcome: Result<HomePreview, NoteTitleError>, request: Int) {
-        guard request == requestID, !Task.isCancelled else { return }
-        switch outcome {
-        case .success(let preview):
-            applyPreview(preview)
-            if !folders.contains(where: { $0.id == selectedFolderID }) { selectedFolderID = nil }
-            state = .loaded(visibleItems())
-        case .failure(.sessionEnded):
-            updateSearchQuery("")
-            onSessionEnded(identity)
-        case .failure:
-            break
-        }
+    private static func loadOutcome(
+        repository: NoteTitleRepository, identity: SessionIdentity, drafts: EditorDraftUseCase?
+    ) async -> LoadOutcome {
+        async let remote = loadRemote(repository: repository, identity: identity)
+        async let local = loadDrafts(drafts)
+        return await LoadOutcome(remote: remote, local: local)
+    }
+
+    private func finishRefresh(_ outcome: LoadOutcome, request: Int) {
+        finish(outcome, request: request)
     }
 
     private func startLoad() {
@@ -159,30 +174,50 @@ final class HomeViewModel {
         titles = []
         allNotesCount = 0
         selectedFolderID = nil
+        hasLoadError = false
         state = .loading
-        loadTask = Task { [repository, identity] in
-            let outcome = await Self.loadOutcome(repository: repository, identity: identity)
+        loadTask = Task { [repository, identity, drafts] in
+            let outcome = await Self.loadOutcome(repository: repository, identity: identity, drafts: drafts)
             self.finish(outcome, request: request)
         }
     }
 
-    private func finish(_ outcome: Result<HomePreview, NoteTitleError>, request: Int) {
+    private func finish(_ outcome: LoadOutcome, request: Int) {
         guard request == requestID, !Task.isCancelled else { return }
-        switch outcome {
-        case .success(let preview):
-            applyPreview(preview)
-            state = .loaded(visibleItems())
-        case .failure(.sessionChanged):
-            // The session this model belongs to is gone; the owner replaces the model.
-            state = .idle
-            updateSearchQuery("")
+        switch outcome.remote {
         case .failure(.sessionEnded):
             state = .idle
             updateSearchQuery("")
             onSessionEnded(identity)
-        case .failure(.unavailable):
-            state = .failed
+            return
+        case .failure(.sessionChanged):
+            state = .idle
+            updateSearchQuery("")
+            return
+        case .success(let preview): remotePreview = preview
+        case .failure(.unavailable): break
         }
+        if case .failure(.sessionChanged) = outcome.local {
+            state = .idle
+            updateSearchQuery("")
+            return
+        }
+        if case .success(let entries) = outcome.local { draftEntries = entries }
+        let remoteFailed: Bool
+        if case .failure = outcome.remote { remoteFailed = true } else { remoteFailed = false }
+        let localFailed: Bool
+        if case .failure = outcome.local { localFailed = true } else { localFailed = false }
+        hasLoadError = remoteFailed || localFailed
+        let remoteIDs = Set(remotePreview.titles.map(\.id))
+        let local = draftEntries.filter { !remoteIDs.contains($0.id) }.compactMap { entry in
+            NoteTitle(id: entry.id, title: entry.draft.title, body: entry.draft.body, editable: true)
+        }
+        localDraftIDs = Set(local.map(\.id))
+        folders = remotePreview.folders
+        titles = remotePreview.titles + local
+        allNotesCount = titles.count
+        if !folders.contains(where: { $0.id == selectedFolderID }) { selectedFolderID = nil }
+        state = hasLoadError && titles.isEmpty ? .failed : .loaded(visibleItems())
     }
 
     private func visibleItems() -> [NoteTitleItem] {

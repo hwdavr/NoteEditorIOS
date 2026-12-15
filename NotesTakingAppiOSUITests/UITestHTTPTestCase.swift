@@ -268,6 +268,8 @@ final class LoopbackFixtureServer: @unchecked Sendable {
 /// app launches, passes only the loopback endpoint through launch arguments, and stops the server at teardown.
 class UITestHTTPTestCase: XCTestCase {
     let fixture = LoopbackFixtureServer()
+    /// Every XCTest invocation gets an isolated local-draft account, stable across relaunches in that test.
+    let accountScope = UUID().uuidString
     private(set) var app = XCUIApplication()
 
     /// Extra launch arguments that select server state (for example `-UITestScenario empty`).
@@ -284,6 +286,7 @@ class UITestHTTPTestCase: XCTestCase {
     override func tearDown() {
         fixture.stop()
     }
+
 }
 
 // MARK: Helpers shared by the journey test classes
@@ -302,16 +305,16 @@ extension UITestHTTPTestCase {
     ) throws {
         let entry = try scenario.caseNamed(caseName)
         let session = try XCTUnwrap(entry["session"] as? String)
-        let subject = try NotesFixture.subject(ofSession: session)
+        let subject = try sessionSubject(session)
         _ = try grants.caseNamed(session)
         fixture.registerNotesSteps(try NotesFixture.steps(caseName, holdFirst: holdFirst), scenario: caseName)
         let scenarioArguments = [LoopbackFixtureServer.scenarioArgument, caseName]
         fixture.configure(for: scenarioArguments)
         let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
         if expectTabs {
-            try UITestPreconditions.requireSignedInTabs(app, grant: session, extra: scenarioArguments + renewal + extra)
+            try requireSignedInTabs(grant: session, extra: scenarioArguments + renewal + extra)
         } else {
-            app.launchArguments += try UITestAuth.seededSession(session) + scenarioArguments + renewal + extra
+            app.launchArguments += try seededSession(session) + scenarioArguments + renewal + extra
             app.launch()
         }
     }

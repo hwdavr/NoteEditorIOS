@@ -11,6 +11,8 @@ final class AppServices {
     let noteTitleRepository: NoteTitleRepository
     let itemChanger: ItemChanging
     let collectionsRepository: CollectionsRepository
+    private var editorNotes: (any EditorNoteRepository)?
+    private var editorDrafts: (any EditorDraftRepository)?
 
     init(
         sessionRepository: SessionRepository,
@@ -64,13 +66,21 @@ final class AppServices {
             credentials: repository,
             deviceIDs: DeviceIdentifierStore()
         )
-        return AppServices(
+        let services = AppServices(
             sessionRepository: restoring ?? repository,
             notesAPI: notesAPI,
             noteTitleRepository: noteTitles,
             itemChanger: itemChanger,
             collectionsRepository: DefaultCollectionsRepository(service: notesService, credentials: repository)
         )
+        services.editorNotes = DefaultEditorNoteRepository(service: notesService, credentials: repository)
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("EditorDrafts", isDirectory: true)
+        let draftStore = EditorDraftStore(
+            credentials: repository, root: root, keychainService: "\(bundleIdentifier).editor-drafts"
+        )
+        services.editorDrafts = UITestLaunchConfiguration.draftStore(base: draftStore, arguments: arguments)
+        return services
     }
 
     func makeHomeViewModel(
@@ -80,6 +90,7 @@ final class AppServices {
         HomeViewModel(
             identity: identity,
             repository: noteTitleRepository,
+            drafts: editorDrafts.map { EditorDraftUseCase(repository: $0, identity: identity) },
             onSessionEnded: onSessionEnded
         )
     }
@@ -101,6 +112,12 @@ final class AppServices {
             collections: collectionsRepository,
             onSessionEnded: onSessionEnded
         )
+    }
+
+    func editorDependencies(identity: SessionIdentity) -> (LoadEditorNote, EditorDraftUseCase)? {
+        guard let editorNotes, let editorDrafts else { return nil }
+        return (LoadEditorNote(repository: editorNotes, identity: identity),
+                EditorDraftUseCase(repository: editorDrafts, identity: identity))
     }
 
     func makeAuthViewModel() -> AuthViewModel {

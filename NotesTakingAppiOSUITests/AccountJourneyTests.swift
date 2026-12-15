@@ -20,7 +20,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
 
     func launchSignedIn(grant: String = "authorizationCodeGrant", extra: [String] = []) throws {
         app.launchArguments = baseArguments
-        try UITestPreconditions.requireSignedInTabs(app, grant: grant, extra: extra)
+        try requireSignedInTabs(grant: grant, extra: extra)
     }
 
     func waitUntilDisabled(_ element: XCUIElement) {

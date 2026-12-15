@@ -15,6 +15,8 @@ struct NotesTakingAppiOSApp: App {
         WindowGroup {
             ContentView(
                 viewModel: authViewModel,
+                makeEditorDependencies: { services.editorDependencies(identity: $0) },
+                onEditorSessionEnded: { authViewModel.sessionEnded($0) },
                 makeHomeViewModel: { identity in
                     services.makeHomeViewModel(identity: identity) { authViewModel.sessionEnded($0) }
                 },

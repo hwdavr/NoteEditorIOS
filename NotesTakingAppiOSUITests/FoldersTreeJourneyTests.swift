@@ -31,20 +31,64 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         first + [item("new", "folder", "Projects", parent: "work", key: "a00")]
     }
 
-    /// AC-023 / AC-024: folders start collapsed, expand and collapse; a note row does nothing.
-    func testExpandCollapseAndNoteDoesNothing() throws {
+    /// Folders start collapsed and can be expanded and collapsed again.
+    func testFolderRowExpandsAndCollapses() throws {
         try openFolders()
         XCTAssertFalse(row("Roadmap").exists)
 
         row("Work").tap()
         XCTAssertTrue(row("Roadmap").waitForExistence(timeout: 5))
-        let requests = fixture.receipts.count
-        row("Roadmap").tap()
-        XCTAssertTrue(row("Roadmap").exists)
-        XCTAssertEqual(fixture.receipts.count, requests)
-
         row("Work").tap()
         XCTAssertFalse(row("Roadmap").exists)
+    }
+
+    // folders-tab#AC-002
+    /// A production tree folder expands, its note opens with content, and Back restores the expanded origin.
+    func testFolderTreeNoteOpensAndReturnsToExpandedTree() throws {
+        // Fixture: sharedContracts/test-scenarios/home-preview-items.json.
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        guard let mock = (scenario.json["apiMocks"] as? [[String: Any]])?.first,
+              let items = mock["response"] as? [[String: Any]] else {
+            throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0].response")
+        }
+        try openFolders(treeStep: try Self.step(items: items), later: items, waitForRows: false)
+        XCTAssertTrue(row("Projects").waitForExistence(timeout: 15), "The fixture folder did not appear")
+
+        row("Projects").tap()
+        let note = row("Direct")
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "The folder did not reveal its note")
+        note.tap()
+
+        XCTAssertTrue(app.textFields["editor_title"].waitForExistence(timeout: 15), "The folder note did not open")
+        XCTAssertEqual(app.textFields["editor_title"].value as? String, "Direct")
+        XCTAssertEqual(app.textViews["editor_body"].value as? String, "Direct body")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(row("Projects").waitForExistence(timeout: 15), "Back did not return to the Folders tree")
+        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening a tree note sent a mutation")
+    }
+
+    // folders-tab#AC-003
+    /// Shared notes from the loaded fixture are visible in a Shared section when search is inactive.
+    func testSharedFixtureNotesAppearInSharedSectionWithoutSearch() throws {
+        // Fixture: sharedContracts/test-scenarios/search-items.json, apiMocks[1] (includeDeleted=true).
+        let scenario = try SharedScenario.load("search-items.json")
+        guard let mocks = scenario.json["apiMocks"] as? [[String: Any]],
+              let items = mocks.first(where: { ($0["query"] as? [String: Any])?["includeDeleted"] as? String == "true" })?["response"] as? [[String: Any]] else {
+            throw SharedScenarioError.malformed("search-items.json#apiMocks[includeDeleted=true].response")
+        }
+        try openFolders(treeStep: try Self.step(items: items), later: items, waitForRows: false)
+        let allNotes = app.buttons["folders_collection_all_notes"]
+        XCTAssertTrue(allNotes.waitForExistence(timeout: 15), "Folders collections did not appear")
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: allNotes)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed, "Shared fixture did not load")
+        let search = app.textFields["folders_search_field"]
+        XCTAssertEqual(search.value as? String, search.placeholderValue, "Search must be inactive")
+
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<8 where !app.staticTexts["Team plan"].isHittable { scroll.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Shared"].exists, "The Shared section heading is missing")
+        XCTAssertTrue(app.staticTexts["Release plan"].exists, "The shared fixture note is missing")
+        XCTAssertTrue(app.staticTexts["Team plan"].exists, "The shared top-level fixture note is missing")
     }
 
     /// The scrim above the sheet dismisses it.
@@ -278,7 +322,7 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         ], scenario: Self.scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
         app.buttons["sample_tab_folders"].tap()

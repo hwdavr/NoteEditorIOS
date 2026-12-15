@@ -56,3 +56,52 @@ enum UITestLaunchConfiguration {
         return NotesAPIConfiguration(baseURL: url)
     }
 }
+
+/// UI-test-only decorator: reads and discards use the real store; selected writes fail at the repository boundary.
+actor UITestWriteRejectingDraftStore: EditorDraftRepository {
+    private let base: any EditorDraftRepository
+    private var failuresRemaining: Int?
+
+    init(base: any EditorDraftRepository, failuresRemaining: Int?) {
+        self.base = base
+        self.failuresRemaining = failuresRemaining
+    }
+
+    func list(for identity: SessionIdentity) async throws -> [EditorDraftEntry] {
+        try await base.list(for: identity)
+    }
+
+    func load(id: String, for identity: SessionIdentity) async throws -> EditorDraft? {
+        try await base.load(id: id, for: identity)
+    }
+
+    func persist(_ draft: EditorDraft, id: String, for identity: SessionIdentity) async throws {
+        if let remaining = failuresRemaining {
+            if remaining > 0 {
+                failuresRemaining = remaining - 1
+                throw EditorDraftError.storageFailure
+            }
+        } else {
+            throw EditorDraftError.storageFailure
+        }
+        try await base.persist(draft, id: id, for: identity)
+    }
+
+    func discard(id: String, generation: UInt64, for identity: SessionIdentity) async throws -> Bool {
+        try await base.discard(id: id, generation: generation, for: identity)
+    }
+}
+
+extension UITestLaunchConfiguration {
+    /// `-UITestDraftWriteFailure always|once` injects storage failure only in UI-test launches.
+    static func draftStore(base: any EditorDraftRepository, arguments: [String]) -> any EditorDraftRepository {
+        guard arguments.contains(uiTestingArgument),
+              let index = arguments.firstIndex(of: "-UITestDraftWriteFailure"),
+              arguments.indices.contains(index + 1) else { return base }
+        switch arguments[index + 1] {
+        case "always": return UITestWriteRejectingDraftStore(base: base, failuresRemaining: nil)
+        case "once": return UITestWriteRejectingDraftStore(base: base, failuresRemaining: 1)
+        default: return base
+        }
+    }
+}

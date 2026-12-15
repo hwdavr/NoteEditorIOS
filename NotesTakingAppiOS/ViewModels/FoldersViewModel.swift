@@ -93,6 +93,8 @@ final class FoldersViewModel {
     private(set) var openCollection: CollectionKind?
     /// Visible My Notes rows; empty until the items are loaded.
     private(set) var treeRows: [TreeRowUi] = []
+    /// Shared notes appear independently of their parent folders in the overview.
+    private(set) var sharedRows: [TreeRowUi] = []
     private(set) var sheet: FoldersSheetUi?
     /// Held in memory only: the query is never saved, logged or sent.
     private(set) var searchQuery = ""
@@ -261,6 +263,13 @@ final class FoldersViewModel {
 
     private func publishRows() {
         treeRows = visibleRows(tree: tree, expanded: expanded)
+        if case .loaded(let collections) = state {
+            sharedRows = collections.shared.filter { !$0.isFolder }.map {
+                TreeRowUi(id: $0.id, name: $0.name, isFolder: false, depth: 0, expanded: false, canAdd: false)
+            }
+        } else {
+            sharedRows = []
+        }
         guard case .loaded = state, !query.isBlank else {
             search = nil
             return
@@ -322,6 +331,7 @@ final class FoldersViewModel {
         requestID += 1
         openCollection = nil
         treeRows = []
+        sharedRows = []
         search = nil
         sheet = nil
         if !keepExpanded { expanded = [] }

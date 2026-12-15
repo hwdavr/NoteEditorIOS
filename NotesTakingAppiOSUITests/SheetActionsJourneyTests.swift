@@ -206,7 +206,7 @@ class SheetActionsUITestCase: UITestHTTPTestCase {
         fixture.register(routes, scenario: Self.scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
         app.buttons["sample_tab_folders"].tap()

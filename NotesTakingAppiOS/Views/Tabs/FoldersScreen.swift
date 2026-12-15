@@ -5,12 +5,15 @@ struct FoldersScreen: View {
     var model: FoldersViewModel?
     /// Opens the item actions sheet for a tree row.
     var onOptions: (String) -> Void = { _ in }
+    var onOpenNote: (String) -> Void = { _ in }
     @FocusState private var searchFocused: Bool
 
     var body: some View {
         ZStack {
             if let model, let kind = model.openCollection, case .loaded(let collections) = model.state {
-                CollectionListScreen(kind: kind, items: collections.items(kind), onBack: model.close)
+                CollectionListScreen(
+                    kind: kind, items: collections.items(kind), onBack: model.close, onOpenNote: onOpenNote
+                )
             } else {
                 overview
             }
@@ -21,8 +24,7 @@ struct FoldersScreen: View {
         .accessibilityIdentifier("sample_folders_content")
     }
 
-    /// The Collections tiles, the tree and the search are the account's own; the Shared section outside a search is
-    /// still sample content.
+    /// Collections, owned tree, shared notes and search for the current account.
     private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -46,12 +48,13 @@ struct FoldersScreen: View {
                 } else {
                     MyNotesTree(state: model?.state ?? .loading, rows: model?.treeRows ?? [], actions: treeActions)
                         .padding(.top, -2)
-                    // The design stacks the heading and its rows edge to edge, 37 pt per row.
-                    VStack(alignment: .leading, spacing: 0) {
-                        sectionTitle("folders_shared_heading")
-                        row("folders_alex_notes_label", symbol: "doc.text")
-                        row("folders_client_feedback_label", symbol: "doc.text")
-                        row("folders_roadmap_label", symbol: "doc.text")
+                    if let model, !model.sharedRows.isEmpty {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("folders_shared_heading").font(.headline)
+                            ForEach(model.sharedRows) { row in
+                                FoldersTreeRow(row: row, actions: treeActions)
+                            }
+                        }
                     }
                 }
             }
@@ -74,7 +77,10 @@ struct FoldersScreen: View {
     /// Opening a sheet closes the search keyboard first.
     private var treeActions: FoldersTreeActions {
         FoldersTreeActions(
-            onToggle: { model?.toggle($0) },
+            onToggle: { id in
+                guard let target = model?.targetFor(id) else { return }
+                if target.isFolder { model?.toggle(id) } else { searchFocused = false; onOpenNote(id) }
+            },
             onAdd: {
                 searchFocused = false
                 model?.openAdd(parentId: $0)
@@ -86,49 +92,4 @@ struct FoldersScreen: View {
         )
     }
 
-    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
-        HStack {
-            Text(title).font(.headline)
-            Spacer()
-            Image(systemName: "plus")
-                .foregroundStyle(AppColors.primary)
-                .frame(width: 30, height: 30)
-                .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)
-        }
-    }
-
-    // The identifier sits on a 37 pt hit area: SwiftUI reports a container's frame from its children, which
-    // would shrink the element to the label height.
-    private func row(
-        _ title: LocalizedStringKey,
-        symbol: String,
-        nested: Bool = false,
-        identifier: String? = nil
-    ) -> some View {
-        HStack(spacing: 0) {
-            TreeRowTitle(
-                expandable: symbol == "folder",
-                expanded: false,
-                isFolder: symbol == "folder",
-                name: nil,
-                titleKey: title
-            )
-            Image(systemName: "ellipsis")
-                .font(.system(size: 14))
-                .foregroundStyle(AppColors.secondary)
-                .frame(width: TreeRowMetrics.moreWidth)
-            Image(systemName: "plus")
-                .font(.system(size: 14))
-                .foregroundStyle(AppColors.primary)
-                .frame(width: TreeRowMetrics.addWidth)
-        }
-        .frame(height: TreeRowMetrics.height)   // every design row is 37 pt tall, label centred
-        .background {
-            if let identifier {
-                Color.clear.frame(height: 37).accessibilityElement().accessibilityIdentifier(identifier)
-            }
-        }
-        .padding(.leading, nested ? 24 : 0)
-    }
 }

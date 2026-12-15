@@ -25,7 +25,7 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
     /// UI-01: the `-UITestHoldRestore` launch argument keeps the restore phase open.
     /// Design: 24 pt indicator at 183, 424 (centred on the screen, so compared with absolute values).
     func testLaunchRestoringSession() throws {
-        launch(try UITestAuth.seededSession("authorizationCodeGrant") + ["-UITestHoldRestore"])
+        launch(try seededSession("authorizationCodeGrant") + ["-UITestHoldRestore"])
         expectViewport()
         let progress = try element("session_restore_progress", "restoring state")
         frame("restore progress", progress, CGRect(x: 183, y: 424, width: 24, height: 24))
@@ -75,7 +75,7 @@ final class OnboardingStructureTests: UITestHTTPTestCase {
         let scenario = "renewalDefinitivelyRejected"
         fixture.registerNotesSteps(try NotesFixture.steps(scenario), scenario: scenario)
         fixture.configure(for: [LoopbackFixtureServer.scenarioArgument, scenario])
-        app.launchArguments = baseArguments + (try UITestAuth.seededSession("authorizationCodeGrant")) + [
+        app.launchArguments = baseArguments + (try seededSession("authorizationCodeGrant")) + [
             LoopbackFixtureServer.scenarioArgument, scenario, "-UITestRenewal", "rejected"
         ]
         app.launch()
@@ -283,7 +283,7 @@ private extension OnboardingStructureTests {
 
     func launchSignedIn(grant: String = "authorizationCodeGrant", extra: [String] = []) throws {
         app.launchArguments = baseArguments
-        try UITestPreconditions.requireSignedInTabs(app, grant: grant, extra: extra)
+        try requireSignedInTabs(grant: grant, extra: extra)
     }
 
     /// Launches a signed-in session whose Notes responses come from the shared `notes-authenticated-titles.json` case.

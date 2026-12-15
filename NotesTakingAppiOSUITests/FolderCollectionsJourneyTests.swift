@@ -5,9 +5,11 @@ import XCTest
 final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
     private static let scenarioName = "folder-collections"
 
-    /// AC-013 / AC-018: the tiles count the account's items and each opens the same items.
+    // folders-tab#AC-001 folders-tab#AC-018
+    /// Every collection tile opens its corresponding contents with the contracted title and previews.
     func testOpenEachCollection() throws {
-        try openFolders()
+        let scenario = try SharedScenario.load("folder-collections-items.json")
+        try openFolders(scenario: scenario)
 
         XCTAssertTrue(tile("all_notes").label.contains("2 notes"), tile("all_notes").label)
         XCTAssertTrue(tile("favorites").label.contains("2 items"), tile("favorites").label)
@@ -19,12 +21,18 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         XCTAssertEqual(folderRows.count, 0)
         XCTAssertTrue(card(containing: "Day 1: arrive and check in.").exists)
         XCTAssertTrue(card(containing: "Untitled note").exists)
+        let allNoteLabels = noteCards.allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(allNoteLabels[0].contains("Hong Kong Itinerary"), "Newest note was not listed first")
+        XCTAssertTrue(allNoteLabels[0].contains("Day 1: arrive and check in."), "The note preview is not readable")
+        XCTAssertTrue(allNoteLabels[1].contains("Untitled note"), "An empty note did not show its untitled label")
         app.buttons["collection_back"].tap()
 
         tile("favorites").tap()
         XCTAssertEqual(noteCards.count, 1)
         XCTAssertEqual(folderRows.count, 1)
         XCTAssertEqual(folderRows.firstMatch.label, "Travel Plans")
+        XCTAssertEqual(noteCards.firstMatch.frame.height, 84, accuracy: 4.2)
+        XCTAssertEqual(folderRows.firstMatch.frame.height, 48, accuracy: 4)
         app.buttons["collection_back"].tap()
 
         tile("archive").tap()
@@ -35,9 +43,11 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         XCTAssertEqual(includeDeleted.count, 1, "one request feeds the counts and every list")
     }
 
-    /// AC-019: a collection with nothing in it says so.
+    // folders-tab#AC-019
+    /// A collection with nothing in it says so.
     func testEmptyCollection() throws {
-        try openFolders(withoutFavorites: true)
+        let scenario = try SharedScenario.load("folder-collections-items.json")
+        try openFolders(scenario: scenario, withoutFavorites: true)
 
         XCTAssertTrue(tile("favorites").label.contains("0 items"), tile("favorites").label)
         tile("favorites").tap()
@@ -46,9 +56,11 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         XCTAssertEqual(app.staticTexts["collection_empty"].label, "No items yet")
     }
 
-    /// AC-020 / AC-016: back returns to the tiles by button and edge swipe; leaving the tab reloads on the tiles.
+    // folders-tab#AC-020
+    /// Back returns to the tiles by button and edge swipe; leaving the tab reloads on the tiles.
     func testBackReturnsToTiles() throws {
-        try openFolders()
+        let scenario = try SharedScenario.load("folder-collections-items.json")
+        try openFolders(scenario: scenario)
 
         tile("archive").tap()
         app.buttons["collection_back"].tap()
@@ -67,19 +79,43 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         XCTAssertEqual(fixture.receipts.filter { $0.query == "includeDeleted=true" }.count, 2)
     }
 
-    /// AC-021: tapping a row does nothing.
-    func testRowsAreReadOnly() throws {
-        try openFolders()
+    // folders-tab#AC-021
+    /// Collection notes open in the editor; folder and archived rows stay inert.
+    func testCollectionNotesOpenAndFoldersAndArchiveStayReadOnly() throws {
+        let scenario = try SharedScenario.load("folder-collections-items.json")
+        try openFolders(scenario: scenario)
+
+        tile("all_notes").tap()
+        let allNotesCard = card(containing: "Day 1: arrive and check in.")
+        XCTAssertTrue(allNotesCard.waitForExistence(timeout: 10))
+        allNotesCard.tap()
+        assertCollectionNoteOpened(title: "Hong Kong Itinerary", body: "Day 1: arrive and check in.")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["sample_tab_folders"].exists, "Back did not return to Folders")
+
         tile("favorites").tap()
-        let requests = fixture.receipts.count
+        let favoriteNote = card(containing: "Day 1: arrive and check in.")
+        XCTAssertTrue(favoriteNote.waitForExistence(timeout: 10))
+        favoriteNote.tap()
+        assertCollectionNoteOpened(title: "Hong Kong Itinerary", body: "Day 1: arrive and check in.")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["sample_tab_folders"].exists, "Back did not return to Folders")
+        tile("favorites").tap()
 
-        noteCards.firstMatch.tap()
-        folderRows.firstMatch.tap()
-
+        let requestsBeforeInertRows = fixture.receipts.count
+        folderRows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertEqual(app.staticTexts["collection_title"].label, "Favorites")
-        XCTAssertEqual(noteCards.count, 1)
-        XCTAssertEqual(folderRows.count, 1)
-        XCTAssertEqual(fixture.receipts.count, requests)
+        XCTAssertEqual(fixture.receipts.count, requestsBeforeInertRows, "Selecting a folder triggered a request")
+        app.buttons["collection_back"].tap()
+
+        tile("archive").tap()
+        let archivedNote = card(containing: "Draft ideas")
+        XCTAssertTrue(archivedNote.waitForExistence(timeout: 10))
+        XCTAssertFalse(archivedNote.isEnabled, "An archived note is enabled")
+        archivedNote.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertEqual(app.staticTexts["collection_title"].label, "Archive")
+        XCTAssertFalse(app.textFields["editor_title"].exists, "An archived note opened in the editor")
+        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening or selecting a collection row mutated data")
     }
 
     // MARK: Structure — expected values come from design/*.layout.json (UI-1 to UI-7)
@@ -190,6 +226,12 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         noteCards.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    private func assertCollectionNoteOpened(title: String, body: String) {
+        XCTAssertTrue(app.textFields["editor_title"].waitForExistence(timeout: 15), "The collection note did not open")
+        XCTAssertEqual(app.textFields["editor_title"].value as? String, title)
+        XCTAssertEqual(app.textViews["editor_body"].value as? String, body)
+    }
+
     private func tile(_ name: String) -> XCUIElement {
         app.buttons["folders_collection_\(name)"]
     }
@@ -204,10 +246,11 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
     }
 
     private func openFolders(
+        scenario suppliedScenario: SharedScenario? = nil,
         withoutFavorites: Bool = false,
         collections answer: CollectionsAnswer = .loaded
     ) throws {
-        let scenario = try SharedScenario.load("folder-collections-items.json")
+        let scenario = try suppliedScenario ?? SharedScenario.load("folder-collections-items.json")
         guard let mocks = scenario.json["apiMocks"] as? [[String: Any]], mocks.count == 2,
               var all = mocks[0]["response"] as? [[String: Any]],
               let active = mocks[1]["response"] as? [[String: Any]] else {
@@ -219,11 +262,11 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         let home = try NotesFixture.homePreviewSteps(items: active)
         let loaded = try NotesFixture.homePreviewSteps(items: all, holdFirst: answer == .held)
         // With no step left the fixture answers 404, which is the failed load.
-        let collections = answer == .failing ? [] : loaded + loaded + loaded
+        let collections = answer == .failing ? [] : Array(repeating: loaded, count: 10).flatMap { $0 }
         fixture.registerNotesSteps(home + collections, scenario: Self.scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(
             app.staticTexts["Hong Kong Itinerary"].waitForExistence(timeout: 20),

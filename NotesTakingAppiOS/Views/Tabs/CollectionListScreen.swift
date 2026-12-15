@@ -5,6 +5,7 @@ struct CollectionListScreen: View {
     let kind: CollectionKind
     let items: [CollectionItem]
     let onBack: () -> Void
+    var onOpenNote: (String) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -65,6 +66,7 @@ struct CollectionListScreen: View {
     @ViewBuilder private func row(_ item: CollectionItem) -> some View {
         switch item.kind {
         case .note(let preview):
+            Button { onOpenNote(item.id) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 heading(item.name ?? String(localized: "home_untitled_note_label"), symbol: "doc.text")
                 if let preview {
@@ -80,6 +82,9 @@ struct CollectionListScreen: View {
             .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppColors.border, lineWidth: 1))
             .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.plain)
+            .disabled(kind == .archive)
             .accessibilityIdentifier("collection_note_card")
         case .folder:
             heading(item.name ?? String(localized: "folders_untitled_folder_label"), symbol: "folder")

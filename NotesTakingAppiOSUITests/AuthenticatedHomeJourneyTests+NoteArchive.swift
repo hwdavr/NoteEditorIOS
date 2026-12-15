@@ -106,7 +106,7 @@ extension AuthenticatedHomeJourneyTests {
         fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(items: items), scenario: name)
         let arguments = [LoopbackFixtureServer.scenarioArgument, name]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(app.staticTexts["Direct body"].waitForExistence(timeout: 20), "Home did not load the notes")
 

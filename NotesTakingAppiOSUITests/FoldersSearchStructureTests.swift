@@ -26,7 +26,7 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
         fixture.registerNotesSteps(home + folders + folders, scenario: Self.scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["home_search_field"].waitForExistence(timeout: 20)
             || app.buttons["sample_tab_folders"].waitForExistence(timeout: 20), "the app did not reach its first tab")

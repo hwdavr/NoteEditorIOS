@@ -4,6 +4,8 @@ import SwiftUI
 /// replaces the root, so back navigation cannot cross the sign-in boundary.
 struct ContentView: View {
     @State private var viewModel: AuthViewModel
+    private let makeEditorDependencies: (SessionIdentity) -> (LoadEditorNote, EditorDraftUseCase)?
+    private let onEditorSessionEnded: (SessionIdentity) -> Void
     private let makeHomeViewModel: (SessionIdentity) -> HomeViewModel
 
     private let makeFoldersViewModel: (SessionIdentity) -> FoldersViewModel
@@ -12,11 +14,15 @@ struct ContentView: View {
 
     init(
         viewModel: AuthViewModel,
+        makeEditorDependencies: @escaping (SessionIdentity) -> (LoadEditorNote, EditorDraftUseCase)?,
+        onEditorSessionEnded: @escaping (SessionIdentity) -> Void,
         makeHomeViewModel: @escaping (SessionIdentity) -> HomeViewModel,
         makeFoldersViewModel: @escaping (SessionIdentity) -> FoldersViewModel,
         makeItemsViewModel: @escaping (SessionIdentity) -> ItemActionsViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
+        self.makeEditorDependencies = makeEditorDependencies
+        self.onEditorSessionEnded = onEditorSessionEnded
         self.makeHomeViewModel = makeHomeViewModel
         self.makeFoldersViewModel = makeFoldersViewModel
         self.makeItemsViewModel = makeItemsViewModel
@@ -39,13 +45,14 @@ struct ContentView: View {
                     ) { homeModel, foldersModel, itemsModel in
                         MainTabView(
                             homeModel: homeModel,
+                            editorDependencies: makeEditorDependencies(identity),
+                            onEditorSessionEnded: { onEditorSessionEnded(identity) },
                             foldersModel: foldersModel,
                             itemsModel: itemsModel,
                             account: account,
-                            signOutStatus: viewModel.signOutStatus
-                        ) {
-                            Task { await viewModel.signOut() }
-                        }
+                            signOutStatus: viewModel.signOutStatus,
+                            onSignOut: { Task { await viewModel.signOut() } }
+                        )
                     }
                     .id(identity)
                 }

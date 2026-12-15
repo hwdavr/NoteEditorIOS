@@ -41,7 +41,7 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
         ], scenario: Self.scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
         app.buttons["sample_tab_folders"].tap()
@@ -96,16 +96,31 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
         XCTAssertTrue(row("Day 1 plan").waitForExistence(timeout: 5))
 
-        // A folder collapses and opens in the results; a note row does nothing.
+        // A folder collapses and opens in the results; selecting a note opens the production editor.
         row("Travel Plans").tap()
         XCTAssertFalse(row("Day 1 plan").exists)
         row("Travel Plans").tap()
         XCTAssertTrue(row("Day 1 plan").waitForExistence(timeout: 5))
-        let requests = fixture.receipts.count
         row("Hong Kong Itinerary").tap()
-        XCTAssertEqual(fixture.receipts.count, requests)
+        let title = app.textFields["editor_title"]
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "A searched note did not open the editor")
+        XCTAssertTrue(body.waitForExistence(timeout: 10), "The searched note body did not open")
+        XCTAssertEqual(title.value as? String, "Hong Kong Itinerary")
+        XCTAssertEqual(body.value as? String, "Hotel and ferry plan")
+        XCTAssertTrue(
+            fixture.receipts.contains { $0.method == "GET" && $0.query == "includeDeleted=true" && $0.step == 2 },
+            "Opening the searched note did not load its detail"
+        )
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["sample_tab_folders"].isSelected, "Back did not return to the Folders tab")
+        XCTAssertTrue(searchField().waitForExistence(timeout: 10), "Back did not return to the Folders screen")
 
         // A shared result's more button opens its actions sheet; the sheet closes without a request.
+        searchField().tap()
+        searchField().typeText("plan")
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
+        let requests = fixture.receipts.count
         dismissKeyboardIfShown()
         revealMore("Release plan").tap()
         XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))

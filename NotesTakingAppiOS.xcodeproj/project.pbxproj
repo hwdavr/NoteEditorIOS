@@ -16,6 +16,14 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXBuildFile section */
+		AB1000000000000000000001 /* DefaultEditorNoteRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000001 /* DefaultEditorNoteRepository.swift */; };
+		AB1000000000000000000002 /* EditorDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000002 /* EditorDraftStore.swift */; };
+		AB1000000000000000000003 /* EditorDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000003 /* EditorDraft.swift */; };
+		AB1000000000000000000004 /* EditorDraftUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000004 /* EditorDraftUseCase.swift */; };
+		AB1000000000000000000005 /* EditorNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000005 /* EditorNote.swift */; };
+		AB1000000000000000000006 /* LoadEditorNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000006 /* LoadEditorNote.swift */; };
+		AB1000000000000000000007 /* EditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000007 /* EditorViewModel.swift */; };
+		AB1000000000000000000008 /* EditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000008 /* EditorScreen.swift */; };
 		5EA0C4000000000000000007 /* SearchReviewPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA0C4000000000000000008 /* SearchReviewPreviews.swift */; };
 		5EA0C4000000000000000005 /* FoldersSearchResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA0C4000000000000000006 /* FoldersSearchResults.swift */; };
 		5EA0C4000000000000000003 /* TreeSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA0C4000000000000000004 /* TreeSearch.swift */; };
@@ -86,6 +94,7 @@
 		F1000000000000000000A006 /* AccountJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000A006 /* AccountJourneyTests.swift */; };
 		F1000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift */; };
 		F1000000000000000000B001 /* NotesSessionIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000B001 /* NotesSessionIntegrationTests.swift */; };
+		E244653A1CF483A613BD8C65 /* EditorDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E244653A1CF483A613BD8C66 /* EditorDraftTests.swift */; };
 		9BD8A464B8DD6D175D0293CF /* ItemActionsIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78CF3A95AD2E14ADBD1C8BD4 /* ItemActionsIntegrationTests.swift */; };
 		52B28BA3A1932EABBC54FBE3 /* SheetActionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CDA02713F70246D71248888 /* SheetActionsTests.swift */; };
 		F1000000000000000000C005 /* NotesSessionTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2000000000000000000C005 /* NotesSessionTestSupport.swift */; };
@@ -110,9 +119,18 @@
 		663DC22880EC99114BD451A7 /* SheetActionsJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4120DF9506DD1F67E9866048 /* SheetActionsJourneyTests.swift */; };
 		663DC22880EC99114BD451A8 /* SheetActionsJourneyStructureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4120DF9506DD1F67E9866049 /* SheetActionsJourneyStructureTests.swift */; };
 		E244653A1CF483A613BD8C63 /* FolderCollectionsJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653693AC3F16F6E0EBDF346D /* FolderCollectionsJourneyTests.swift */; };
+		E244653A1CF483A613BD8C64 /* EditorDraftJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653693AC3F16F6E0EBDF346E /* EditorDraftJourneyTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AB2000000000000000000001 /* DefaultEditorNoteRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/Notes/DefaultEditorNoteRepository.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000002 /* EditorDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/Notes/Local/EditorDraftStore.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000003 /* EditorDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Domain/Notes/EditorDraft.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000004 /* EditorDraftUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Domain/Notes/EditorDraftUseCase.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000005 /* EditorNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Domain/Notes/EditorNote.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000006 /* LoadEditorNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Domain/Notes/LoadEditorNote.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000007 /* EditorViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewModels/EditorViewModel.swift"; sourceTree = "<group>"; };
+		AB2000000000000000000008 /* EditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Editor/EditorScreen.swift"; sourceTree = "<group>"; };
 		5EA0C4000000000000000008 /* SearchReviewPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReviewPreviews/SearchReviewPreviews.swift"; sourceTree = "<group>"; };
 		5EA0C4000000000000000006 /* FoldersSearchResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Tabs/FoldersSearchResults.swift"; sourceTree = "<group>"; };
 		5EA0C4000000000000000004 /* TreeSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Domain/Notes/TreeSearch.swift"; sourceTree = "<group>"; };
@@ -187,6 +205,7 @@
 		F2000000000000000000A006 /* AccountJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/AccountJourneyTests.swift; sourceTree = "<group>"; };
 		F2000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/AccountJourneyTests+TabsAndSettings.swift"; sourceTree = "<group>"; };
 		F2000000000000000000B001 /* NotesSessionIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/NotesSessionIntegrationTests.swift; sourceTree = "<group>"; };
+		E244653A1CF483A613BD8C66 /* EditorDraftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/EditorDraftTests.swift; sourceTree = "<group>"; };
 		78CF3A95AD2E14ADBD1C8BD4 /* ItemActionsIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSTests/ItemActionsIntegrationTests.swift"; sourceTree = "<group>"; };
 		0CDA02713F70246D71248888 /* SheetActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSTests/SheetActionsTests.swift"; sourceTree = "<group>"; };
 		F2000000000000000000C005 /* NotesSessionTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSTests/NotesSessionTestSupport.swift"; sourceTree = "<group>"; };
@@ -211,6 +230,7 @@
 		4120DF9506DD1F67E9866048 /* SheetActionsJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/SheetActionsJourneyTests.swift"; sourceTree = "<group>"; };
 		4120DF9506DD1F67E9866049 /* SheetActionsJourneyStructureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSUITests/SheetActionsJourneyStructureTests.swift; sourceTree = "<group>"; };
 		653693AC3F16F6E0EBDF346D /* FolderCollectionsJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/FolderCollectionsJourneyTests.swift"; sourceTree = "<group>"; };
+		653693AC3F16F6E0EBDF346E /* EditorDraftJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/EditorDraftJourneyTests.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -234,6 +254,7 @@
 				D20000000000000000000002,
 				4F0A1B2C3D4E5F6071828304 /* OnboardingStructureTests.swift */,
 				F2000000000000000000B001 /* NotesSessionIntegrationTests.swift */,
+				E244653A1CF483A613BD8C66 /* EditorDraftTests.swift */,
 				78CF3A95AD2E14ADBD1C8BD4 /* ItemActionsIntegrationTests.swift */,
 				0CDA02713F70246D71248888 /* SheetActionsTests.swift */,
 				F2000000000000000000B002 /* HomeViewModelTests.swift */,
@@ -258,6 +279,7 @@
 				4120DF9506DD1F67E9866048 /* SheetActionsJourneyTests.swift */,
 				4120DF9506DD1F67E9866049 /* SheetActionsJourneyStructureTests.swift */,
 				653693AC3F16F6E0EBDF346D /* FolderCollectionsJourneyTests.swift */,
+				653693AC3F16F6E0EBDF346E /* EditorDraftJourneyTests.swift */,
 				F2000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift */,
 				E20000000000000000000064,
 				E20000000000000000000065 /* App.xcconfig */,
@@ -297,6 +319,14 @@
 				E20000000000000000000002 /* SessionRepository.swift */,
 				E20000000000000000000003 /* Auth0Gateway.swift */,
 				E20000000000000000000004 /* KeychainSessionStore.swift */,
+				AB2000000000000000000001 /* DefaultEditorNoteRepository.swift */,
+				AB2000000000000000000002 /* EditorDraftStore.swift */,
+				AB2000000000000000000003 /* EditorDraft.swift */,
+				AB2000000000000000000004 /* EditorDraftUseCase.swift */,
+				AB2000000000000000000005 /* EditorNote.swift */,
+				AB2000000000000000000006 /* LoadEditorNote.swift */,
+				AB2000000000000000000007 /* EditorViewModel.swift */,
+				AB2000000000000000000008 /* EditorScreen.swift */,
 				E2000000000000000000D006 /* HomeViewModel.swift */,
 				78E2FD5BE18C2A530BE7BC4C /* FoldersViewModel.swift */,
 				598502C864AA16651402B43E /* ItemActionsViewModel.swift */,
@@ -438,6 +468,14 @@
 				E10000000000000000000002 /* SessionRepository.swift in Sources */,
 				E10000000000000000000003 /* Auth0Gateway.swift in Sources */,
 				E10000000000000000000004 /* KeychainSessionStore.swift in Sources */,
+				AB1000000000000000000001 /* DefaultEditorNoteRepository.swift in Sources */,
+				AB1000000000000000000002 /* EditorDraftStore.swift in Sources */,
+				AB1000000000000000000003 /* EditorDraft.swift in Sources */,
+				AB1000000000000000000004 /* EditorDraftUseCase.swift in Sources */,
+				AB1000000000000000000005 /* EditorNote.swift in Sources */,
+				AB1000000000000000000006 /* LoadEditorNote.swift in Sources */,
+				AB1000000000000000000007 /* EditorViewModel.swift in Sources */,
+				AB1000000000000000000008 /* EditorScreen.swift in Sources */,
 				E1000000000000000000D006 /* HomeViewModel.swift in Sources */,
 				476657135215AA47D7C5F45F /* FoldersViewModel.swift in Sources */,
 				85B63707F7E37B78DF2779D7 /* ItemActionsViewModel.swift in Sources */,
@@ -470,8 +508,8 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C40000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C10000000000000000000001, F1000000000000000000A001 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A002 /* AuthSessionIntegrationTests.swift in Sources */, F1000000000000000000A003 /* AuthViewModelTests.swift in Sources */, F1000000000000000000B001 /* NotesSessionIntegrationTests.swift in Sources */, 9BD8A464B8DD6D175D0293CF /* ItemActionsIntegrationTests.swift in Sources */, 52B28BA3A1932EABBC54FBE3 /* SheetActionsTests.swift in Sources */, F1000000000000000000C005 /* NotesSessionTestSupport.swift in Sources */, F1000000000000000000B002 /* HomeViewModelTests.swift in Sources */, E1000000000000000000E001 /* SearchQueryTests.swift in Sources */, E1000000000000000000E002 /* HomeSearchViewModelTests.swift in Sources */, E1F000000000000000000000 /* TreeSearchTests.swift in Sources */, E1F000100000000000000000 /* FoldersSearchViewModelTests.swift in Sources */, E1F000200000000000000000 /* FoldersSearchIntegrationTests.swift in Sources */, E1000000000000000000E003 /* HomeSearchIntegrationTests.swift in Sources */, 58FDD6C6634D2F6FAA1BAF17 /* FoldersViewModelTests.swift in Sources */, 7FE5B3530367D8CE747D2E20 /* FoldersTreeTests.swift in Sources */, F1000000000000000000C004 /* HomeViewModelTests+HomeState.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
-		C40000000000000000000002 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (663DC22880EC99114BD451A7 /* SheetActionsJourneyTests.swift in Sources */, 663DC22880EC99114BD451A8 /* SheetActionsJourneyStructureTests.swift in Sources */, C10000000000000000000002, D10000000000000000000002, 4F0A1B2C3D4E5F6071828303 /* OnboardingStructureTests.swift in Sources */, E10000000000000000000064, F1000000000000000000A004 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A005 /* UITestPreconditions.swift in Sources */, F1000000000000000000A006 /* AccountJourneyTests.swift in Sources */, F1000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift in Sources */, F1000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift in Sources */, F1000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift in Sources */, E1000000000000000000E004 /* HomeSearchJourneyTests.swift in Sources */, E1F0000000000000000000A1 /* FoldersSearchJourneyTests.swift in Sources */, E1F0000000000000000000A2 /* FoldersSearchStructureTests.swift in Sources */, F1000000000000000000C0A0 /* AuthenticatedHomeJourneyTests+NoteArchive.swift in Sources */, F1000000000000000000C002 /* NotesFixture.swift in Sources */, E244653A1CF483A613BD8C63 /* FolderCollectionsJourneyTests.swift in Sources */, 6A75EE59D6200FAC61AC06D3 /* FoldersTreeJourneyTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		C40000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C10000000000000000000001, F1000000000000000000A001 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A002 /* AuthSessionIntegrationTests.swift in Sources */, F1000000000000000000A003 /* AuthViewModelTests.swift in Sources */, F1000000000000000000B001 /* NotesSessionIntegrationTests.swift in Sources */, E244653A1CF483A613BD8C65 /* EditorDraftTests.swift in Sources */, 9BD8A464B8DD6D175D0293CF /* ItemActionsIntegrationTests.swift in Sources */, 52B28BA3A1932EABBC54FBE3 /* SheetActionsTests.swift in Sources */, F1000000000000000000C005 /* NotesSessionTestSupport.swift in Sources */, F1000000000000000000B002 /* HomeViewModelTests.swift in Sources */, E1000000000000000000E001 /* SearchQueryTests.swift in Sources */, E1000000000000000000E002 /* HomeSearchViewModelTests.swift in Sources */, E1F000000000000000000000 /* TreeSearchTests.swift in Sources */, E1F000100000000000000000 /* FoldersSearchViewModelTests.swift in Sources */, E1F000200000000000000000 /* FoldersSearchIntegrationTests.swift in Sources */, E1000000000000000000E003 /* HomeSearchIntegrationTests.swift in Sources */, 58FDD6C6634D2F6FAA1BAF17 /* FoldersViewModelTests.swift in Sources */, 7FE5B3530367D8CE747D2E20 /* FoldersTreeTests.swift in Sources */, F1000000000000000000C004 /* HomeViewModelTests+HomeState.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		C40000000000000000000002 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (663DC22880EC99114BD451A7 /* SheetActionsJourneyTests.swift in Sources */, 663DC22880EC99114BD451A8 /* SheetActionsJourneyStructureTests.swift in Sources */, C10000000000000000000002, D10000000000000000000002, 4F0A1B2C3D4E5F6071828303 /* OnboardingStructureTests.swift in Sources */, E10000000000000000000064, F1000000000000000000A004 /* SharedScenarioLoader.swift in Sources */, F1000000000000000000A005 /* UITestPreconditions.swift in Sources */, F1000000000000000000A006 /* AccountJourneyTests.swift in Sources */, F1000000000000000000C001 /* AccountJourneyTests+TabsAndSettings.swift in Sources */, F1000000000000000000B003 /* AuthenticatedHomeJourneyTests.swift in Sources */, F1000000000000000000C003 /* AuthenticatedHomeJourneyTests+FolderFilter.swift in Sources */, E1000000000000000000E004 /* HomeSearchJourneyTests.swift in Sources */, E1F0000000000000000000A1 /* FoldersSearchJourneyTests.swift in Sources */, E1F0000000000000000000A2 /* FoldersSearchStructureTests.swift in Sources */, F1000000000000000000C0A0 /* AuthenticatedHomeJourneyTests+NoteArchive.swift in Sources */, F1000000000000000000C002 /* NotesFixture.swift in Sources */, E244653A1CF483A613BD8C63 /* FolderCollectionsJourneyTests.swift in Sources */, E244653A1CF483A613BD8C64 /* EditorDraftJourneyTests.swift in Sources */, 6A75EE59D6200FAC61AC06D3 /* FoldersTreeJourneyTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCRemoteSwiftPackageReference section */

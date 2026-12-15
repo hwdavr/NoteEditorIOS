@@ -191,7 +191,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         fixture.register(routes, scenario: Self.scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         let options = app.buttons.matching(identifier: "home_note_options_button").firstMatch
         XCTAssertTrue(options.waitForExistence(timeout: 20), "Home did not load the note")

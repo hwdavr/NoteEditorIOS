@@ -1,10 +1,9 @@
 import Foundation
+import CryptoKit
+import Security
 import Testing
 @testable import NotesTakingAppiOS
 
-/// Integration rows TC-US-2-04 to TC-US-2-07. They run the production `NotesService`, `DefaultNoteTitleRepository` and
-/// `DefaultSessionRepository` together; only the HTTP answers (`notes-authenticated-titles.json`), the renewal provider
-/// (fixture renewal responses) and the hosted browser (fixture grants) are doubles.
 struct NotesSessionIntegrationTests {
     @Test func testHomePreviewExtractsReadableBody() async throws {
         let scenario = try SharedScenario.load("home-preview-rich-content.json")

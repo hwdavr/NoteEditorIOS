@@ -122,13 +122,13 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
         let grants = try SharedScenario.load("auth0-token-grants.json")
         let entry = try scenario.caseNamed("titlesLoaded")
         let session = try XCTUnwrap(entry["session"] as? String)
-        let subject = try NotesFixture.subject(ofSession: session)
+        let subject = try sessionSubject(session)
         _ = try grants.caseNamed(session)
         fixture.registerNotesSteps(try NotesFixture.steps("titlesLoaded", holdFirst: false), scenario: "titlesLoaded")
         let arguments = [LoopbackFixtureServer.scenarioArgument, "titlesLoaded"]
         fixture.configure(for: arguments)
         let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
-        app.launchArguments += try UITestAuth.seededSession(session) + arguments + renewal
+        app.launchArguments += try seededSession(session) + arguments + renewal
         app.launch()
         XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 15), "the signed-in tabs did not open")
     }

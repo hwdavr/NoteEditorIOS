@@ -12,11 +12,17 @@ struct UITestBlocked: Error, CustomStringConvertible {
 /// read from `sharedContracts/test-scenarios`; the app target holds no fixture data.
 enum UITestAuth {
     /// Fixture account JSON (subject, tokens, profile) for the named `auth0-token-grants.json` case.
-    static func grantJSON(_ grantCase: String, file: StaticString = #filePath) throws -> String {
+    static func grantJSON(
+        _ grantCase: String,
+        subjectSuffix: String? = nil,
+        file: StaticString = #filePath
+    ) throws -> String {
         let grant = try SharedScenario.load("auth0-token-grants.json", file: file).caseNamed(grantCase)
         let tokens = grant["tokens"] as? [String: Any] ?? [:]
         let profile = grant["profile"] as? [String: Any] ?? [:]
-        var stub: [String: Any] = ["subject": grant["subject"] as? String ?? ""]
+        let fixtureSubject = grant["subject"] as? String ?? ""
+        let subject = subjectSuffix.map { "\(fixtureSubject):ui-test:\($0)" } ?? fixtureSubject
+        var stub: [String: Any] = ["subject": subject]
         stub["accessToken"] = tokens["accessToken"]
         stub["refreshToken"] = tokens["refreshToken"]
         stub["idToken"] = tokens["idToken"]
@@ -27,8 +33,13 @@ enum UITestAuth {
     }
 
     /// Arguments that reset the stored session and seed the account of `grantCase` before the app resolves it.
-    static func seededSession(_ grantCase: String, file: StaticString = #filePath) throws -> [String] {
-        ["-UITestResetSession", "-UITestInitialSession", try grantJSON(grantCase, file: file)]
+    static func seededSession(
+        _ grantCase: String,
+        subjectSuffix: String? = nil,
+        file: StaticString = #filePath
+    ) throws -> [String] {
+        let json = try grantJSON(grantCase, subjectSuffix: subjectSuffix, file: file)
+        return ["-UITestResetSession", "-UITestInitialSession", json]
     }
 
     static let freshSession = ["-UITestResetSession"]
@@ -65,13 +76,37 @@ enum UITestPreconditions {
     static func requireSignedInTabs(
         _ app: XCUIApplication,
         grant: String = "authorizationCodeGrant",
+        subjectSuffix: String? = nil,
         extra: [String] = [],
         file: StaticString = #filePath
     ) throws {
-        app.launchArguments += try UITestAuth.seededSession(grant, file: file) + extra
+        app.launchArguments += try UITestAuth.seededSession(grant, subjectSuffix: subjectSuffix, file: file) + extra
         app.launch()
         guard app.buttons["sample_tab_home"].waitForExistence(timeout: 15) else {
             throw UITestBlocked(reason: "the seeded session did not open the signed-in tabs")
         }
+    }
+}
+
+extension UITestHTTPTestCase {
+    func seededSession(_ grant: String = "authorizationCodeGrant") throws -> [String] {
+        try UITestAuth.seededSession(grant, subjectSuffix: accountScope)
+    }
+
+    func grantJSON(_ grant: String) throws -> String {
+        try UITestAuth.grantJSON(grant, subjectSuffix: accountScope)
+    }
+
+    func sessionSubject(_ grant: String) throws -> String {
+        "\(try NotesFixture.subject(ofSession: grant)):ui-test:\(accountScope)"
+    }
+
+    func requireSignedInTabs(grant: String = "authorizationCodeGrant", extra: [String] = []) throws {
+        try UITestPreconditions.requireSignedInTabs(
+            app,
+            grant: grant,
+            subjectSuffix: accountScope,
+            extra: extra
+        )
     }
 }

@@ -24,7 +24,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
     }
 
     private func check(tab: String, item: String, expected: CGRect, expectedContent: CGRect) throws {
-        try UITestPreconditions.requireSignedInTabs(app)
+        try requireSignedInTabs()
         let screen = app.frame
         XCTAssertEqual(screen.width, 390, accuracy: 0.1, "Review requires the exact 390×844 viewport")
         XCTAssertEqual(screen.height, 844, accuracy: 0.1, "Review requires the exact 390×844 viewport")
@@ -76,7 +76,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         )
         let scenarioArguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
         fixture.configure(for: scenarioArguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + scenarioArguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + scenarioArguments
         app.launch()
         XCTAssertTrue(
             app.buttons["sample_tab_home"].waitForExistence(timeout: 20),
@@ -221,7 +221,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         fixture.registerNotesSteps(try NotesFixture.steps(scenarioName), scenario: scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         _ = visible("notes_load_error")
         XCTAssertTrue(app.buttons["home_retry"].isHittable)
@@ -232,7 +232,9 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         try launchHome(items: contractItems(emptyBody: true))
         _ = visible("notes_title_list")
         assertNoteCardFrames()
-        XCTAssertTrue(app.staticTexts["Empty body"].waitForExistence(timeout: 15))
+        let emptyBodyTitle = app.buttons.matching(identifier: "home_note_open")
+            .matching(NSPredicate(format: "label == %@", "Empty body")).firstMatch
+        XCTAssertTrue(emptyBodyTitle.waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Notes"].exists, "the approved section label must be exactly Notes")
         XCTAssertTrue(app.textFields["home_search_field"].exists, "the approved Home search field is missing")
         XCTAssertTrue(

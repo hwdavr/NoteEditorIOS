@@ -130,7 +130,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
     func testNoteManagementDiscardTitlesOnSessionChange() throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")
-        let secondAccount = try UITestAuth.grantJSON("secondAccountGrant")
+        let secondAccount = try grantJSON("secondAccountGrant")
         try launchCase(
             "staleAccountChangeDiscardsPendingLoad",
             scenario: scenario,
@@ -172,7 +172,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
     func testNoteManagementClearVisibleTitlesOnSessionChange() throws {
         let scenario = try SharedScenario.load("notes-authenticated-titles.json")
         let grants = try SharedScenario.load("auth0-token-grants.json")
-        let secondAccount = try UITestAuth.grantJSON("secondAccountGrant")
+        let secondAccount = try grantJSON("secondAccountGrant")
         try launchCase(
             "loadedAccountChangeClearsHome",
             scenario: scenario,
@@ -231,7 +231,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
         fixture.configure(for: arguments)
-        app.launchArguments += try UITestAuth.seededSession("authorizationCodeGrant") + arguments
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
         let directBody = app.staticTexts["Direct body"]

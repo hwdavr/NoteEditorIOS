@@ -1,5 +1,4 @@
 import SwiftUI
-
 /// Stateful Home wrapper: starts the session's first title load and forwards Retry and folder selection. The model
 /// outlives tab switches, so returning to Home shows the titles, folder and search already chosen.
 struct HomeScreen: View {
@@ -8,7 +7,8 @@ struct HomeScreen: View {
     var loadsOnAppear = true
     /// Opens the item actions sheet for a note card.
     var onOpenNoteOptions: (String) -> Void = { _ in }
-
+    var onOpenNote: (String) -> Void = { _ in }
+    var onNewNote: () -> Void = {}
     var body: some View {
         HomeContent(
             state: model.state,
@@ -19,6 +19,10 @@ struct HomeScreen: View {
             onRetry: { model.retry() },
             onSelectFolder: { model.selectFolder($0) },
             onOpenNoteOptions: onOpenNoteOptions,
+            onOpenNote: onOpenNote,
+            onNewNote: onNewNote,
+            localDraftIDs: model.localDraftIDs,
+            hasLoadError: model.hasLoadError,
             searchQuery: model.searchQuery,
             isSearching: model.isSearching,
             onSearchQueryChange: { model.updateSearchQuery($0) }
@@ -26,7 +30,6 @@ struct HomeScreen: View {
         .task { if loadsOnAppear { model.loadIfNeeded() } }
     }
 }
-
 /// Stateless Home layout for every title state.
 struct HomeContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -44,11 +47,14 @@ struct HomeContent: View {
     let onRetry: () -> Void
     var onSelectFolder: (String?) -> Void = { _ in }
     var onOpenNoteOptions: (String) -> Void = { _ in }
+    var onOpenNote: (String) -> Void = { _ in }
+    var onNewNote: () -> Void = {}
+    var localDraftIDs: Set<String> = []
+    var hasLoadError = false
     var searchQuery = ""
     /// True while the query narrows the notes.
     var isSearching = false
     var onSearchQueryChange: (String) -> Void = { _ in }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -59,6 +65,7 @@ struct HomeContent: View {
                 if state == .failed {
                     errorStatus.frame(maxWidth: .infinity, minHeight: 522)
                 } else {
+                    if hasLoadError { errorStatus.frame(maxWidth: .infinity) }
                     Text("home_recent_folders_heading")
                         .font(.system(size: 18, weight: .semibold))
                         .frame(height: 22, alignment: .leading)
@@ -93,7 +100,6 @@ struct HomeContent: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sample_home_content")
     }
-
     @ViewBuilder private var noteContent: some View {
         if case .loaded(let items) = state, !items.isEmpty {
             noteGrid(items).frame(maxWidth: .infinity, minHeight: 328, alignment: .topLeading)
@@ -109,7 +115,6 @@ struct HomeContent: View {
                 .frame(maxWidth: .infinity, minHeight: 328, alignment: .topLeading)
         }
     }
-
     private var folderSkeletons: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -137,7 +142,6 @@ struct HomeContent: View {
             }
         }
     }
-
     private var folderStrip: some View {
         Group {
             if folders.isEmpty {
@@ -173,10 +177,8 @@ struct HomeContent: View {
             }
         }
     }
-
     private static let cardColors = [AppColors.purple, Color.white, AppColors.mint, AppColors.yellow]
     private static let noteCardMinHeights: [CGFloat] = [187, 129, 131, 165]
-
     private func noteGrid(_ items: [NoteTitleItem]) -> some View {
         let indexed = Array(items.enumerated())
         return HStack(alignment: .top, spacing: 10) {
@@ -188,11 +190,11 @@ struct HomeContent: View {
         // The grid marker exposes the grid bounds separately from its accessible cards.
         .background { Color.clear.accessibilityElement().accessibilityIdentifier("notes_title_grid") }
     }
-
     private func noteColumn(_ entries: [(offset: Int, element: NoteTitleItem)]) -> some View {
         VStack(spacing: 10) {
             ForEach(entries, id: \.element.id) { entry in
                 HStack(alignment: .top, spacing: 4) {
+                    Button { searchFocused = false; onOpenNote(entry.element.id) } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(entry.element.title)
                             .font(.system(size: 15))
@@ -208,19 +210,21 @@ struct HomeContent: View {
                                 .accessibilityIdentifier("notes_body_excerpt")
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home_note_open")
                     Button {
                         // Opening the item sheet closes the search keyboard first.
                         searchFocused = false
                         onOpenNoteOptions(entry.element.id)
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 16))
-                            .foregroundStyle(ThemeColors.textSecondary)
                             .frame(width: 48, height: 48)
-                            .contentShape(Rectangle())
+                            .foregroundStyle(ThemeColors.textSecondary)
                     }
                     .buttonStyle(.plain)
+                    .disabled(localDraftIDs.contains(entry.element.id))
                     .accessibilityLabel(String(localized: "home_note_options_button_label"))
                     .accessibilityIdentifier("home_note_options_button")
                 }
@@ -291,13 +295,14 @@ private extension HomeContent {
     }
 
     var floatingAdd: some View {
+        Button(action: onNewNote) {
         Image(systemName: "plus")
             .font(.system(size: 26))
             .foregroundStyle(.white)
             .frame(width: 56, height: 56)
             .background(ThemeColors.primary, in: RoundedRectangle(cornerRadius: 18))
-            .allowsHitTesting(false)
-            .accessibilityElement()
+        }
+            .accessibilityLabel(Text("folders_new_note_option_label"))
             .accessibilityIdentifier("home_floating_add")
             .padding(.trailing, 16)
             .padding(.bottom, 19)

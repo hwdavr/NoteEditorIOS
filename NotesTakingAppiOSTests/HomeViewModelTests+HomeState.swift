@@ -2,6 +2,31 @@ import Foundation
 import Testing
 @testable import NotesTakingAppiOS
 
+private actor SavedDraftRepository: EditorDraftRepository {
+    private var entries: [EditorDraftEntry]
+
+    init(entries: [EditorDraftEntry]) { self.entries = entries }
+
+    func list(for identity: SessionIdentity) async throws -> [EditorDraftEntry] { entries }
+
+    func load(id: String, for identity: SessionIdentity) async throws -> EditorDraft? {
+        entries.first { $0.id == id }?.draft
+    }
+
+    func persist(_ draft: EditorDraft, id: String, for identity: SessionIdentity) async throws {
+        entries.removeAll { $0.id == id }
+        entries.append(EditorDraftEntry(id: id, draft: draft))
+    }
+
+    func discard(id: String, generation: UInt64, for identity: SessionIdentity) async throws -> Bool {
+        guard let index = entries.firstIndex(where: { $0.id == id && $0.draft.generation == generation }) else {
+            return false
+        }
+        entries.remove(at: index)
+        return true
+    }
+}
+
 @MainActor
 extension HomeViewModelTests {
     @Test func testHomeShowsLoadedTitlesAndLabelsBlankTitles() async throws {
@@ -72,6 +97,31 @@ extension HomeViewModelTests {
 
         #expect(model.state == .loaded([NoteTitleItem(id: "note-1", title: "Groceries")]))
         #expect(repository.calls == 2)
+    }
+
+    // intent#SC-006
+    @Test func testHomeRemoteFailureStillShowsRecoveredLocalDraft() async {
+        let draftRepository = SavedDraftRepository(entries: [
+            EditorDraftEntry(id: "draft-1", draft: EditorDraft(title: "Private notes", body: "Outline", generation: 1))
+        ])
+        let drafts = EditorDraftUseCase(repository: draftRepository, identity: identity)
+        let repository = NoteTitleRepositoryDouble([.failure(.unavailable)])
+        let model = HomeViewModel(
+            identity: identity,
+            repository: repository,
+            drafts: drafts,
+            onSessionEnded: { _ in }
+        )
+
+        model.loadIfNeeded()
+        await settle(model)
+
+        #expect(model.hasLoadError)
+        #expect(model.state == .loaded([
+            NoteTitleItem(id: "draft-1", title: "Private notes", body: "Outline", editable: true)
+        ]))
+        #expect(model.localDraftIDs == ["draft-1"])
+        #expect(repository.calls == 1)
     }
 
     @Test func testHomeEndedSessionReturnsToIdleAndNotifiesTheOwner() async throws {

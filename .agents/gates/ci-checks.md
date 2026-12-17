@@ -17,12 +17,14 @@ shared product docs find them through `harness/scripts/harness-common.sh`.
 ```bash
 python3 harness/scripts/check-test-simulator.py 'platform=iOS Simulator,name=iPhone 16e'   # fails unless the simulator is 390 x 844 pt
 xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' build
-xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build test -enableCodeCoverage YES
+xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build test
 ```
 **Must pass.** A failing build or test is a hard blocker; a skipped required test is not a pass.
 
 ### 2. Coverage
+Measured from the unit-test target only; views, design system, previews and UI-test support are excluded by the checker.
 ```bash
+xcodebuild -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build test -only-testing:NotesTakingAppiOSTests -enableCodeCoverage YES
 bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -name '*.xcresult' -print -quit)"
 bash harness/scripts/tests/coverage-contract-test.sh
 ```

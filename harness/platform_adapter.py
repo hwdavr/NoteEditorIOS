@@ -291,9 +291,20 @@ def journey_destinations(content):
     return sorted(set(re.findall(r"case\s+([A-Za-z0-9_]+)", content)))
 
 
+def parallel_testing_args():
+    """Opt-in parallel simulator clones for UI-test runs: HARNESS_IOS_PARALLEL_WORKERS=<n>, n >= 2."""
+    workers = os.environ.get("HARNESS_IOS_PARALLEL_WORKERS", "").strip()
+    if not workers:
+        return []
+    if not workers.isdigit() or int(workers) < 2:
+        raise ValueError(f"HARNESS_IOS_PARALLEL_WORKERS must be an integer >= 2 (got '{workers}')")
+    return ["-parallel-testing-enabled", "YES", "-parallel-testing-worker-count", workers]
+
+
 def journey_commands(entries):
     """One xcodebuild test run selecting every journey with -only-testing."""
     cmd = ["xcodebuild", "test", *XCODEBUILD_DESTINATION]
+    cmd += parallel_testing_args()
     cmd += [f"-only-testing:{entry[JOURNEY_SELECTOR_KEY]}" for entry in entries]
     return [(cmd, [entry["test_method"] for entry in entries])]
 

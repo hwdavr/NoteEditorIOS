@@ -29,25 +29,53 @@ struct NoteItemDTO: Decodable, Sendable {
     var isShared: Bool?
 }
 
-/// Body of `POST /v1/folders` and `POST /v1/notes`. `parentId` is sent as an explicit `null` at the top level;
-/// `content` is sent for notes only.
-struct CreateItemRequestDTO: Encodable, Sendable {
-    let parentId: String?
-    let name: String
-    let content: String?
-    let sortKey: String
-    let deviceId: String
+/// Encodes a `nil` value as an explicit `null` instead of leaving the key out.
+@propertyWrapper
+struct ExplicitNull: Encodable, Sendable {
+    var wrappedValue: String?
 
-    enum CodingKeys: String, CodingKey { case parentId, name, content, sortKey, deviceId }
+    init(wrappedValue: String?) {
+        self.wrappedValue = wrappedValue
+    }
 
     func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(parentId, forKey: .parentId)
-        try container.encode(name, forKey: .name)
-        try container.encodeIfPresent(content, forKey: .content)
-        try container.encode(sortKey, forKey: .sortKey)
-        try container.encode(deviceId, forKey: .deviceId)
+        var container = encoder.singleValueContainer()
+        try container.encode(wrappedValue)
     }
+}
+
+/// Body of `PATCH /v1/notes/{itemID}`: title and content are written together.
+struct SaveNoteRequestDTO: Encodable, Sendable {
+    let name: String
+    let content: String
+    let deviceId: String
+    let expectedVersion: Int64
+}
+
+/// Body of `POST /v1/notes`; the client's `id` makes a repeated create safe.
+struct CreateNoteRequestDTO: Encodable, Sendable {
+    let id: String
+    @ExplicitNull var parentId: String?
+    let name: String
+    let content: String
+    let sortKey: String
+    let deviceId: String
+}
+
+enum NoteWriteResponse: Sendable {
+    case item(NoteItemDTO)
+    /// HTTP 409: the stored note differs; nothing was written.
+    case conflict
+    /// HTTP 401: the access token was refused.
+    case unauthorized
+}
+
+/// Body of `POST /v1/folders`. `parentId` is sent as an explicit `null` at the top level.
+struct CreateFolderRequestDTO: Encodable, Sendable {
+    @ExplicitNull var parentId: String?
+    let name: String
+    let sortKey: String
+    let deviceId: String
 }
 
 enum CreateItemResponse: Sendable {
@@ -82,18 +110,9 @@ struct UpdateItemContentRequestDTO: Encodable, Sendable {
 
 /// Body of `PATCH /v1/items/{itemID}/move`; a move to the top level sends an explicit `null` parent.
 struct MoveItemRequestDTO: Encodable, Sendable {
-    let parentId: String?
+    @ExplicitNull var parentId: String?
     let deviceId: String
     let lastSyncedVersion: Int64
-
-    enum CodingKeys: String, CodingKey { case parentId, deviceId, lastSyncedVersion }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(parentId, forKey: .parentId)
-        try container.encode(deviceId, forKey: .deviceId)
-        try container.encode(lastSyncedVersion, forKey: .lastSyncedVersion)
-    }
 }
 
 /// Answer to an item change. It is applied only when `status` is `merged`.
@@ -212,10 +231,9 @@ struct NotesService: Sendable {
         let (responseBody, http) = try await performJSON(request, body: body)
         switch http.statusCode {
         case 200:
-            guard responseBody.count <= Self.maxResponseBytes,
-                  let result = try? JSONDecoder().decode(MutationResultDTO.self, from: responseBody) else {
-                Logger.network.error("item change response rejected: malformed body")
-                throw NotesServiceError.malformedBody
+            guard let result = bounded(responseBody)
+                .flatMap({ try? JSONDecoder().decode(MutationResultDTO.self, from: $0) }) else {
+                throw rejectedBody()
             }
             return .result(result)
         case 401:
@@ -227,27 +245,63 @@ struct NotesService: Sendable {
         }
     }
 
-    /// `POST /v1/folders` or `POST /v1/notes`; any 2xx answer is a created item.
-    func createItem(
-        accessToken: String,
-        isFolder: Bool,
-        request body: CreateItemRequestDTO
-    ) async throws -> CreateItemResponse {
-        let request = try makeRequest(
-            path: isFolder ? "/v1/folders" : "/v1/notes",
-            method: "POST",
-            accessToken: accessToken
-        )
+    /// `POST /v1/folders`; any 2xx answer is a created folder.
+    func createFolder(accessToken: String, request body: CreateFolderRequestDTO) async throws -> CreateItemResponse {
+        let request = try makeRequest(path: "/v1/folders", method: "POST", accessToken: accessToken)
         let (_, http) = try await performJSON(request, body: body)
-        switch http.statusCode {
-        case 200...299:
-            return .created
-        case 401:
-            Logger.network.notice("create request unauthorized")
-            return .unauthorized
-        default:
-            Logger.network.notice("create request failed: status \(http.statusCode)")
+        if (200...299).contains(http.statusCode) { return .created }
+        guard case .unauthorized = try refusedWrite(http.statusCode) else {
             throw NotesServiceError.unexpectedStatus(http.statusCode)
+        }
+        return .unauthorized
+    }
+
+    /// `POST /v1/notes`: `201` created, `200` already created by the same request.
+    func createNote(accessToken: String, request body: CreateNoteRequestDTO) async throws -> NoteWriteResponse {
+        let request = try makeRequest(path: "/v1/notes", method: "POST", accessToken: accessToken)
+        let (responseBody, http) = try await performJSON(request, body: body)
+        switch http.statusCode {
+        case 200, 201:
+            let created = bounded(responseBody).flatMap { try? JSONDecoder().decode(NoteItemDTO.self, from: $0) }
+            guard let created else { throw rejectedBody() }
+            return .item(created)
+        default:
+            return try refusedWrite(http.statusCode)
+        }
+    }
+
+    /// `PATCH /v1/notes/{itemID}`; counts only when the server answers `merged`.
+    func saveNote(accessToken: String, itemID: String, request body: SaveNoteRequestDTO) async throws
+        -> NoteWriteResponse {
+        let request = try makeRequest(path: "/v1/notes/\(itemID)", method: "PATCH", accessToken: accessToken)
+        let (responseBody, http) = try await performJSON(request, body: body)
+        switch http.statusCode {
+        case 200:
+            let saved = bounded(responseBody)
+                .flatMap { try? JSONDecoder().decode(MutationResultDTO.self, from: $0) }
+            guard saved?.status == "merged", let item = saved?.item else { throw rejectedBody() }
+            return .item(item)
+        default:
+            return try refusedWrite(http.statusCode)
+        }
+    }
+
+    private func bounded(_ body: Data) -> Data? {
+        body.count <= Self.maxResponseBytes ? body : nil
+    }
+
+    private func rejectedBody() -> NotesServiceError {
+        Logger.network.error("item write response rejected: malformed body")
+        return .malformedBody
+    }
+
+    private func refusedWrite(_ status: Int) throws -> NoteWriteResponse {
+        switch status {
+        case 401: return .unauthorized
+        case 409: return .conflict
+        default:
+            Logger.network.notice("note write failed: status \(status)")
+            throw NotesServiceError.unexpectedStatus(status)
         }
     }
 

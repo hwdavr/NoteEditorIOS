@@ -72,6 +72,69 @@ enum NotesFixture {
         return ["-UITestRenewal", "succeed", "-UITestRenewalGrant", grantJSON]
     }
 
+    /// The `POST /v1/notes` outcome named `outcome` in `note-editor-create-replay.json`. `hold` keeps the request in
+    /// flight so the draft stays pending sync while the test inspects the screen.
+    static func createRoute(from scenario: SharedScenario, outcome: String = "created", hold: Bool = false) throws
+        -> FixtureRoute {
+        let file = "note-editor-create-replay.json"
+        let mocks = scenario.json["apiMocks"] as? [[String: Any]] ?? []
+        guard let mock = mocks.first(where: { $0["name"] as? String == outcome }),
+              let status = mock["status"] as? Int,
+              let response = mock["response"] else {
+            throw SharedScenarioError.malformed("\(file)#apiMocks.\(outcome)")
+        }
+        let body: Data
+        if let text = response as? String {
+            body = Data(text.utf8)
+        } else {
+            body = try JSONSerialization.data(withJSONObject: response, options: [.fragmentsAllowed])
+        }
+        return FixtureRoute(method: "POST", path: "/v1/notes", status: status, body: body, hold: hold)
+    }
+
+    static let syncFile = "note-editor-sync-save.json"
+
+    /// The `saved` outcome of `note-editor-sync-save.json`: the server copy a merged save returns.
+    static func syncSavedItem() throws -> [String: Any] {
+        guard let response = try syncMock(SharedScenario.load(syncFile), "saved")["response"] as? [String: Any],
+              let item = response["item"] as? [String: Any] else {
+            throw SharedScenarioError.malformed("note-editor-sync-save.json#apiMocks.saved.response.item")
+        }
+        return item
+    }
+
+    /// The `conflict` outcome of `note-editor-sync-save.json`: the newer server copy a 409 carries.
+    static func syncConflictItem() throws -> [String: Any] {
+        guard let response = try syncMock(SharedScenario.load(syncFile), "conflict")["response"] as? [String: Any],
+              let item = response["item"] as? [String: Any] else {
+            throw SharedScenarioError.malformed("note-editor-sync-save.json#apiMocks.conflict.response.item")
+        }
+        return item
+    }
+
+    /// The `PATCH /v1/notes/{id}` outcome named `outcome` in `scenario` (`note-editor-sync-save.json`), for the note `id`.
+    static func syncRoute(from scenario: SharedScenario, outcome: String, id: String) throws -> FixtureRoute {
+        let mock = try syncMock(scenario, outcome)
+        guard let status = mock["status"] as? Int, let response = mock["response"] else {
+            throw SharedScenarioError.malformed("note-editor-sync-save.json#apiMocks.\(outcome)")
+        }
+        let body: Data
+        if let text = response as? String {
+            body = Data(text.utf8)
+        } else {
+            body = try JSONSerialization.data(withJSONObject: response, options: [.fragmentsAllowed])
+        }
+        return FixtureRoute(method: mock["method"] as? String ?? "PATCH", path: "/v1/notes/\(id)", status: status, body: body)
+    }
+
+    private static func syncMock(_ scenario: SharedScenario, _ outcome: String) throws -> [String: Any] {
+        let mocks = scenario.json["apiMocks"] as? [[String: Any]] ?? []
+        guard let mock = mocks.first(where: { $0["name"] as? String == outcome }) else {
+            throw SharedScenarioError.malformed("\(syncFile)#apiMocks.\(outcome)")
+        }
+        return mock
+    }
+
     /// Subject of the session seed `session` from `auth0-token-grants.json`.
     static func subject(ofSession session: String) throws -> String {
         guard let subject = try SharedScenario.load(grantsFile).caseNamed(session)["subject"] as? String else {

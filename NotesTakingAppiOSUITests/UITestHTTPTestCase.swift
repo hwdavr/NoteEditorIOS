@@ -72,6 +72,7 @@ final class LoopbackFixtureServer: @unchecked Sendable {
     private var routesByScenario: [String: [FixtureRoute]] = [:]
     private var notesStepsByScenario: [String: [NotesStep]] = [:]
     private var usedSteps: [String: Set<Int>] = [:]
+    private var usedRoutes: [String: Set<Int>] = [:]
     private var heldResponses: [HeldResponse] = []
     private var activeScenario = "default"
     private var recorded: [FixtureReceipt] = []
@@ -105,6 +106,7 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         recorded = []
         usedSteps = [:]
+        usedRoutes = [:]
         if let index = launchArguments.firstIndex(of: Self.scenarioArgument),
            launchArguments.indices.contains(index + 1) {
             activeScenario = launchArguments[index + 1]
@@ -188,11 +190,8 @@ final class LoopbackFixtureServer: @unchecked Sendable {
                 self.receive(connection, collected: all)
                 return
             }
-            let answer = self.respond(to: request)
+            let answer = self.respond(to: request, connection: connection)
             if answer.hold {
-                self.lock.lock()
-                self.heldResponses.append(HeldResponse(connection: connection, data: answer.data))
-                self.lock.unlock()
                 return
             }
             connection.send(content: answer.data, completion: .contentProcessed { _ in connection.cancel() })
@@ -208,7 +207,26 @@ final class LoopbackFixtureServer: @unchecked Sendable {
         return parts.dropFirst().joined(separator: "\r\n\r\n").utf8.count >= length
     }
 
-    private func respond(to request: String) -> (data: Data, hold: Bool) {
+    /// Routes registered for the same method and path answer in registration order, one each; the last one repeats.
+    /// Called with `lock` held.
+    private func takeRoute(method: String, path: String) -> FixtureRoute? {
+        let routes = routesByScenario[activeScenario] ?? []
+        let matching = routes.indices.filter { routes[$0].method == method && routes[$0].path == path }
+        guard let last = matching.last else { return nil }
+        let used = usedRoutes[activeScenario, default: []]
+        let index = matching.first(where: { !used.contains($0) }) ?? last
+        usedRoutes[activeScenario, default: []].insert(index)
+        return routes[index]
+    }
+
+    private static func httpResponse(status: Int, body: Data, headers: [String: String]) -> Data {
+        var head = "HTTP/1.1 \(status) \(HTTPURLResponse.localizedString(forStatusCode: status))\r\n"
+        head += "Content-Length: \(body.count)\r\nConnection: close\r\n"
+        for (name, value) in headers { head += "\(name): \(value)\r\n" }
+        return Data(head.utf8) + Data("\r\n".utf8) + body
+    }
+
+    private func respond(to request: String, connection: NWConnection) -> (data: Data, hold: Bool) {
         let lines = request.components(separatedBy: "\r\n")
         let requestLine = (lines.first ?? "").split(separator: " ")
         let method = requestLine.first.map(String.init) ?? ""
@@ -240,8 +258,7 @@ final class LoopbackFixtureServer: @unchecked Sendable {
                 headers = ["Content-Type": "application/json"]
                 hold = scripted[index].hold
             }
-        } else if let route = routesByScenario[activeScenario]?
-            .first(where: { $0.method == method && $0.path == path }) {
+        } else if let route = takeRoute(method: method, path: path) {
             status = route.status
             body = route.body
             headers = route.headers
@@ -255,12 +272,13 @@ final class LoopbackFixtureServer: @unchecked Sendable {
             query: query,
             body: request.components(separatedBy: "\r\n\r\n").dropFirst().first.flatMap { $0.isEmpty ? nil : $0 }
         ))
+        let data = Self.httpResponse(status: status, body: body, headers: headers)
+        // Queued in the receipt's critical section, so a releaseHeldResponses() after the receipt never misses it.
+        if hold {
+            heldResponses.append(HeldResponse(connection: connection, data: data))
+        }
         lock.unlock()
-
-        var head = "HTTP/1.1 \(status) \(HTTPURLResponse.localizedString(forStatusCode: status))\r\n"
-        head += "Content-Length: \(body.count)\r\nConnection: close\r\n"
-        for (name, value) in headers { head += "\(name): \(value)\r\n" }
-        return (Data(head.utf8) + Data("\r\n".utf8) + body, hold)
+        return (data, hold)
     }
 }
 

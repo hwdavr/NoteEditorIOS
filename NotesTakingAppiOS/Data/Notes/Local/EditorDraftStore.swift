@@ -8,6 +8,7 @@ actor EditorDraftStore: EditorDraftRepository {
         let title: String
         let body: String
         let generation: UInt64
+        var sync: DraftSync?
     }
 
     private struct Record: Codable {
@@ -18,6 +19,8 @@ actor EditorDraftStore: EditorDraftRepository {
     private struct Container: Codable {
         let version: Int
         var records: [Record]
+        /// Conflict drafts replaced by a saved latest version; retained and not shown.
+        var history: [Record]?
     }
 
     private static let transactionLock = NSLock()
@@ -63,19 +66,31 @@ actor EditorDraftStore: EditorDraftRepository {
                 throw EditorDraftError.staleGeneration
             }
             let key = try secret ?? createKeyAfterPreparingDirectory(subject: subject)
-            let payload = Payload(title: draft.title, body: draft.body, generation: draft.generation)
-            do {
-                let sealed = try AES.GCM.seal(JSONEncoder().encode(payload), using: key,
-                                              authenticating: associatedData(subject, id))
-                guard let combined = sealed.combined else { throw EditorDraftError.storageFailure }
-                container.records.removeAll { $0.id == id }
-                container.records.append(Record(id: id, sealed: combined))
-                try write(container, subject: subject, key: key)
-            } catch let error as EditorDraftError {
-                throw error
-            } catch {
-                throw EditorDraftError.storageFailure
-            }
+            let payload = Payload(
+                title: draft.title, body: draft.body, generation: draft.generation, sync: draft.sync
+            )
+            let record = try seal(payload, id: id, subject: subject, key: key)
+            container.records.removeAll { $0.id == id }
+            container.records.append(record)
+            try write(container, subject: subject, key: key)
+        }
+    }
+
+    func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws {
+        try await verify(identity, id: id)
+        try Self.transactionLock.withLock {
+            let subject = identity.subject
+            var (container, secret) = try readContainer(subject: subject)
+            guard let record = container.records.first(where: { $0.id == id }), let secret else { return }
+            let draft = try open(record, subject: subject, key: secret)
+            guard var sync = draft.sync, let kept = sync.kept else { return }
+            sync.kept = nil
+            let payload = Payload(title: draft.title, body: draft.body, generation: draft.generation, sync: sync)
+            container.history = try (container.history ?? []) + [seal(kept, id: id, subject: subject, key: secret)]
+            let updated = try seal(payload, id: id, subject: subject, key: secret)
+            container.records.removeAll { $0.id == id }
+            container.records.append(updated)
+            try write(container, subject: subject, key: secret)
         }
     }
 
@@ -124,7 +139,7 @@ actor EditorDraftStore: EditorDraftRepository {
             )
             let container = try JSONDecoder().decode(Container.self, from: plaintext)
             guard container.version == 1, container.records.count <= 10_000,
-                  container.records.allSatisfy({ validID($0.id) }),
+                  (container.records + (container.history ?? [])).allSatisfy({ validID($0.id) }),
                   Set(container.records.map(\.id)).count == container.records.count else {
                 throw EditorDraftError.corrupted
             }
@@ -137,8 +152,19 @@ actor EditorDraftStore: EditorDraftRepository {
             let box = try AES.GCM.SealedBox(combined: record.sealed)
             let plaintext = try AES.GCM.open(box, using: key, authenticating: associatedData(subject, record.id))
             let payload = try JSONDecoder().decode(Payload.self, from: plaintext)
-            return EditorDraft(title: payload.title, body: payload.body, generation: payload.generation)
+            return EditorDraft(
+                title: payload.title, body: payload.body, generation: payload.generation, sync: payload.sync
+            )
         } catch { throw EditorDraftError.corrupted }
+    }
+
+    private func seal(_ value: some Encodable, id: String, subject: String, key: SymmetricKey) throws -> Record {
+        do {
+            let sealed = try AES.GCM.seal(JSONEncoder().encode(value), using: key,
+                                          authenticating: associatedData(subject, id))
+            guard let combined = sealed.combined else { throw EditorDraftError.storageFailure }
+            return Record(id: id, sealed: combined)
+        } catch { throw EditorDraftError.storageFailure }
     }
 
     private func write(_ container: Container, subject: String, key: SymmetricKey) throws {

@@ -5,6 +5,8 @@ import SwiftUI
 struct MoveScreen: View {
     let move: MoveUi
     let model: ItemActionsViewModel
+    /// The editor's frames: their row geometry, a named running move, and Current left undimmed.
+    var editorStyle = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,7 +21,8 @@ struct MoveScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, 27)
+            // The editor frames centre their 17 pt row text 5 pt higher than Home's picker.
+            .padding(.top, editorStyle ? 22 : 27)
             footer
         }
         .padding(.top, DesignChrome.statusBarHeight)
@@ -62,6 +65,8 @@ struct MoveScreen: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("move_loading")
+        .padding(.top, editorStyle ? 193 : 0)
+        .frame(maxHeight: .infinity, alignment: editorStyle ? .top : .center)
     }
 
     private var loadFailed: some View {
@@ -86,37 +91,54 @@ struct MoveScreen: View {
         }
     }
 
-    private func row(_ destination: DestinationUi) -> some View {
+    @ViewBuilder private func row(_ destination: DestinationUi) -> some View {
         let selected = move.hasSelection && move.selectedParentId == destination.parentId
-        return Button { model.select(destination.parentId) } label: {
-            HStack(spacing: 12) {
-                // The approved frame marks every folder row with a chevron; the tree is always fully shown.
-                if !destination.root {
-                    Image(systemName: "chevron.right").font(.system(size: 12))
-                        .foregroundStyle(ThemeColors.textSecondary).frame(width: 17)
-                        .accessibilityHidden(true)
-                }
-                Image(systemName: "folder").foregroundStyle(AppColors.primary).frame(width: 20)
-                rowName(destination).font(.system(size: 15)).lineLimit(1)
-                Spacer(minLength: 0)
-                if destination.current {
-                    Text("item_move_current_label").font(.system(size: 12))
-                        .foregroundStyle(ThemeColors.textSecondary)
-                } else if selected {
-                    Image(systemName: "checkmark").foregroundStyle(AppColors.primary)
-                }
-            }
-            .padding(.leading, 4 + 26 * CGFloat(destination.depth))
-            .padding(.trailing, 12)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(selected ? ThemeColors.selectedRow : .clear, in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(Rectangle())
+        let button = Button { model.select(destination.parentId) } label: {
+            rowLabel(destination, selected: selected)
         }
-        .buttonStyle(.plain)
-        .opacity(destination.current ? 0.45 : 1)
+        Group {
+            if editorStyle {
+                button.buttonStyle(UndimmedButtonStyle())
+            } else {
+                button.buttonStyle(.plain).opacity(destination.current ? 0.45 : 1)
+            }
+        }
         .disabled(destination.current || move.moving)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("move_destination")
+    }
+
+    private func rowLabel(_ destination: DestinationUi, selected: Bool) -> some View {
+        let dimmed = editorStyle && (destination.current || move.moving) ? 0.45 : 1
+        return HStack(spacing: 0) {
+            HStack(spacing: 0) {
+                // The approved frame marks every folder row with a chevron; the tree is always fully shown.
+                if !destination.root {
+                    Image(systemName: "chevron.right").font(.system(size: 12))
+                        .foregroundStyle(ThemeColors.textSecondary).frame(width: editorStyle ? 15 : 17)
+                        .padding(.trailing, editorStyle ? 17 : 12)
+                        .accessibilityHidden(true)
+                }
+                Image(systemName: "folder").foregroundStyle(AppColors.primary).frame(width: editorStyle ? 18 : 20)
+                    .padding(.trailing, editorStyle ? 10 : 12)
+                rowName(destination).font(.system(size: 15)).lineLimit(1)
+            }
+            .opacity(dimmed)
+            Spacer(minLength: editorStyle ? 12 : 24)
+            if destination.current {
+                Text("item_move_current_label").font(.system(size: 12))
+                    .foregroundStyle(ThemeColors.textSecondary)
+                    .padding(.trailing, editorStyle ? 19 : 0)
+            } else if selected {
+                Image(systemName: "checkmark").foregroundStyle(AppColors.primary)
+                    .padding(.trailing, editorStyle ? 12 : 0)
+            }
+        }
+        .padding(.leading, (editorStyle && !destination.root ? 0 : 4) + 26 * CGFloat(destination.depth))
+        .padding(.trailing, editorStyle ? 0 : 12)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .background(selected ? ThemeColors.selectedRow : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
     }
 
     private func rowName(_ destination: DestinationUi) -> Text {
@@ -133,7 +155,9 @@ struct MoveScreen: View {
             }
             Button(action: model.confirmMove) {
                 Group {
-                    if move.moving {
+                    if move.moving && editorStyle {
+                        Text("editor_moving_label").fontWeight(.semibold)
+                    } else if move.moving {
                         ProgressView().tint(.white).accessibilityLabel(Text("item_in_progress_label"))
                     } else {
                         Text(move.failed ? "folders_add_retry_label" : "item_move_label").fontWeight(.semibold)
@@ -141,7 +165,7 @@ struct MoveScreen: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 50)
             }
-            .buttonStyle(PrimaryFillButtonStyle(faded: !(move.canMove || move.moving)))
+            .buttonStyle(PrimaryFillButtonStyle(faded: !move.canMove && !(move.moving && !editorStyle)))
             .disabled(!move.canMove)
             .accessibilityIdentifier("move_confirm_button")
         }

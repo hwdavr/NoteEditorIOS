@@ -12,4 +12,6 @@ enum ThemeColors {
     static let sheetGrabber = Color(red: 199 / 255, green: 204 / 255, blue: 217 / 255)
     static let sheetButton = Color(red: 230 / 255, green: 232 / 255, blue: 245 / 255)
     static let selectedRow = Color(red: 237 / 255, green: 239 / 255, blue: 1)
+    /// The scrim of the editor's frames.
+    static let scrim = textPrimary.opacity(0.3)
 }

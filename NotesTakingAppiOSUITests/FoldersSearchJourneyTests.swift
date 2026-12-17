@@ -4,93 +4,12 @@ import XCTest
 /// (apiMocks[1], includeDeleted=true) through the shipped app and the loopback fixture. The Folders tab takes one
 /// `includeDeleted=true` request on opening and one on each reload after a change; the answers are the shared items,
 /// with the roadmap moved to Travel Plans for the reload after a move.
-final class FoldersSearchJourneyTests: UITestHTTPTestCase {
-    private static let scenarioName = "folders-search"
-
-    private static func items(moved: Bool = false) throws -> [[String: Any]] {
-        let scenario = try SharedScenario.load("search-items.json")
-        let mocks = try XCTUnwrap(scenario.json["apiMocks"] as? [[String: Any]])
-        let items = try XCTUnwrap(mocks[1]["response"] as? [[String: Any]])
-        guard moved else { return items }
-        return items.map { item in
-            guard item["id"] as? String == "roadmap" else { return item }
-            var copy = item
-            copy["parentId"] = "travel"
-            return copy
-        }
-    }
-
-    /// Launches the shipped app signed in, opens the Folders tab and waits for the search field.
-    private func openFoldersSearch(reloadMoved: Bool = false) throws {
-        let home = try NotesFixture.homePreviewSteps(items: [])
-        let opened = try NotesFixture.homePreviewSteps(items: Self.items())
-        let reloaded = try NotesFixture.homePreviewSteps(items: Self.items(moved: reloadMoved))
-        // Home, the opening, one more unmoved load the tab takes, then the loads after the move (the merge reloads the
-        // results, and the tab may load once more).
-        fixture.registerNotesSteps(home + opened + opened + reloaded + reloaded + reloaded, scenario: Self.scenarioName)
-        // A merged answer carries the moved item; the app reloads the results only after a merge.
-        let movedRoadmap = try XCTUnwrap(Self.items(moved: true).first { $0["id"] as? String == "roadmap" })
-        let merged: [String: Any] = ["status": "merged", "item": movedRoadmap]
-        fixture.register([
-            FixtureRoute(
-                method: "PATCH",
-                path: "/v1/items/roadmap/move",
-                status: 200,
-                body: try JSONSerialization.data(withJSONObject: merged)
-            )
-        ], scenario: Self.scenarioName)
-        let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
-        fixture.configure(for: arguments)
-        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
-        app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
-        app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(searchField().waitForExistence(timeout: 20), "the Folders search field did not appear")
-    }
-
-    private func searchField() -> XCUIElement {
-        app.descendants(matching: .any)["folders_search_field"]
-    }
-
-    private func row(_ name: String) -> XCUIElement {
-        app.buttons.matching(identifier: "folders_tree_row").matching(NSPredicate(format: "label == %@", name))
-            .firstMatch
-    }
-
-    /// The more button drawn on the same line as the row: rows sit 37 pt apart, so the nearest button by centre line
-    /// is the row's own button.
-    private func moreButton(for name: String) -> XCUIElement {
-        let target = row(name).frame
-        let buttons = app.buttons.matching(identifier: "folders_tree_more").allElementsBoundByIndex
-        return buttons.min { abs($0.frame.midY - target.midY) < abs($1.frame.midY - target.midY) }
-            ?? app.buttons.element
-    }
-
-    /// Scrolls the results until the row's more button is hittable above the tab bar, then returns it.
-    private func revealMore(_ name: String) -> XCUIElement {
-        let list = app.descendants(matching: .any)["folders_search_results"]
-        let limit = app.windows.firstMatch.frame.height * 0.8
-        for _ in 0..<10 where !(moreButton(for: name).isHittable && moreButton(for: name).frame.maxY < limit) {
-            list.swipeUp()
-        }
-        return moreButton(for: name)
-    }
-
-    /// The scrim above the sheet dismisses it (as the tree journeys do); swipe-down does not.
-    private func dismissSheet() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForNonExistence(timeout: 10))
-    }
-
-    /// Dismisses the search keyboard with its search key when it still has focus; the query stays.
-    private func dismissKeyboardIfShown() {
-        if app.keyboards.firstMatch.exists { searchField().typeText("\n") }
-    }
-
+final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
     // folders-tab#AC-049
     func testResultRowsOpenAndCloseOpenSheetsAndKeepTheSharedLimits() throws {
         // Fixture: sharedContracts/test-scenarios/search-items.json, apiMocks[1] (includeDeleted=true).
-        try openFoldersSearch()
+        let search = try SharedScenario.load("search-items.json")
+        try openFoldersSearch(scenario: search)
         searchField().tap()
         searchField().typeText("plan")
         XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
@@ -117,8 +36,8 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(searchField().waitForExistence(timeout: 10), "Back did not return to the Folders screen")
 
         // A shared result's more button opens its actions sheet; the sheet closes without a request.
-        searchField().tap()
-        searchField().typeText("plan")
+        // The query stays across the editor (search context is kept), so it is not typed again.
+        XCTAssertEqual(searchField().value as? String, "plan", "the query did not stay across the editor")
         XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
         let requests = fixture.receipts.count
         dismissKeyboardIfShown()
@@ -132,7 +51,12 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
     // folders-tab#AC-059
     func testMoveFromTheResultsReturnsWithTheQueryAndTheUpdatedMatches() throws {
         // Fixture: sharedContracts/test-scenarios/search-items.json, apiMocks[1] (includeDeleted=true).
-        try openFoldersSearch(reloadMoved: true)
+        let search = try SharedScenario.load("search-items.json")
+        try openFoldersSearch(
+            scenario: search,
+            reloaded: try Self.items(from: search, moved: true),
+            routes: [try Self.mergedRoute("PATCH", "/v1/items/roadmap/move", item: try Self.movedRoadmap(from: search))]
+        )
         searchField().tap()
         searchField().typeText("plan")
         XCTAssertTrue(row("Quarterly roadmap").waitForExistence(timeout: 10))
@@ -168,7 +92,7 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
 
     // keyboard-open:folders_search_field
     func testFocusingTheFieldOpensTheKeyboardAboveTheFieldAndHidesTheTabBar() throws {
-        try openFoldersSearch()
+        try openFoldersSearch(scenario: try SharedScenario.load("search-items.json"))
 
         searchField().tap()
 
@@ -184,7 +108,7 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
 
     // keyboard-dismiss:folders_search_field
     func testTheSearchKeyDismissesTheKeyboardRestoresTheTabBarAndKeepsTheQuery() throws {
-        try openFoldersSearch()
+        try openFoldersSearch(scenario: try SharedScenario.load("search-items.json"))
         searchField().tap()
         searchField().typeText("plan")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
@@ -206,7 +130,7 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
     // folders-tab (plan risk 4): the 48 pt more targets overlap the next 37 pt row, so a touch near the shared edge of
     // two adjacent rows must open the row that was touched, for every adjacent pair on screen.
     func testTappingNearTheEdgeOfAdjacentRowsOpensTheTouchedRow() throws {
-        try openFoldersSearch()
+        try openFoldersSearch(scenario: try SharedScenario.load("search-items.json"))
         searchField().tap()
         searchField().typeText("plan")
         XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 20))
@@ -243,5 +167,88 @@ final class FoldersSearchJourneyTests: UITestHTTPTestCase {
             heading == expecting || heading.hasPrefix("\(expecting), "),
             "a touch at the edge of \(name) opened the sheet of \(heading)"
         )
+    }
+}
+
+// MARK: Add during search (group 4): TC-US-2-21
+
+extension FoldersSearchJourneyTests {
+    private static let addScenario = "folders-search-add"
+
+    private func bodyObject(_ text: String?) throws -> [String: Any] {
+        try XCTUnwrap(text.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any])
+    }
+
+    private func waitForPOST(_ path: String, timeout: TimeInterval = 15) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if fixture.receipts.contains(where: { $0.method == "POST" && $0.path == path }) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return false
+    }
+
+    // folders-tab#AC-060
+    /// A note added from a search result clears the query; on return the note is listed under its folder in the tree.
+    func testAddingANoteFromAResultClearsTheQueryAndListsTheNoteInTheTree() throws {
+        let search = try SharedScenario.load("search-items.json")
+        let createReplay = try SharedScenario.load("note-editor-create-replay.json")
+        let base = try Self.items(from: search)
+        var steps = try NotesFixture.homePreviewSteps(items: [])
+        for _ in 0..<4 { steps += try NotesFixture.homePreviewSteps(items: base) }
+        fixture.registerNotesSteps(steps, scenario: Self.addScenario)
+        fixture.register([try NotesFixture.createRoute(from: createReplay, outcome: "created", hold: true)],
+                         scenario: Self.addScenario)
+        let arguments = [LoopbackFixtureServer.scenarioArgument, Self.addScenario]
+        fixture.configure(for: arguments)
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
+        app.buttons["sample_tab_folders"].tap()
+        XCTAssertTrue(searchField().waitForExistence(timeout: 20), "the Folders search field did not appear")
+
+        searchField().tap()
+        searchField().typeText("plan")
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
+        dismissKeyboardIfShown()
+        let add = app.buttons["Add to Travel Plans"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "the Travel Plans result has no add button")
+        add.tap()
+        app.buttons["folders_add_new_note"].tap()
+        let field = app.textFields["folders_add_name_field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the name field did not open")
+        field.tap()
+        field.typeText("Trip plan")
+        app.buttons["folders_add_create"].tap()
+
+        XCTAssertTrue(waitForPOST("/v1/notes"), "the note was never created")
+        let post = try XCTUnwrap(fixture.receipts.first { $0.method == "POST" && $0.path == "/v1/notes" })
+        let body = try bodyObject(post.body)
+        XCTAssertEqual(body["parentId"] as? String, "travel", "the note was not created in the result's folder")
+        XCTAssertEqual(body["name"] as? String, "Trip plan")
+        let clientID = body["id"] as? String ?? ""
+        XCTAssertFalse(clientID.isEmpty, "the create request carries no client ID")
+
+        // The created note joins the list; every list step after Home carries it, so each load gets the same answer.
+        let note: [String: Any] = [
+            "id": clientID, "userId": "fixture-account", "type": "note", "parentId": "travel", "name": "Trip plan",
+            "content": "", "sortKey": "a0", "version": 1, "deviceId": "fixture-device", "lastSyncedVersion": 1,
+            "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-05-01T00:00:00Z", "deletedAt": NSNull(),
+            "isFavorite": false, "isShared": false, "accessRole": "full_access"
+        ]
+        var later = try NotesFixture.homePreviewSteps(items: [])
+        for _ in 0..<10 { later += try NotesFixture.homePreviewSteps(items: base + [note]) }
+        fixture.registerNotesSteps(later, scenario: Self.addScenario)
+        fixture.releaseHeldResponses()
+
+        let title = app.textFields["editor_title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "the created note did not open in the editor")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(searchField().waitForExistence(timeout: 10), "Back did not return to the Folders screen")
+        XCTAssertFalse(
+            app.descendants(matching: .any)["folders_search_results"].exists, "the query was not cleared after the add"
+        )
+        XCTAssertNotEqual(searchField().value as? String, "plan", "the query was not cleared after the add")
+        XCTAssertTrue(row("Trip plan").waitForExistence(timeout: 15), "the new note is not listed in the tree")
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 /// replaces the root, so back navigation cannot cross the sign-in boundary.
 struct ContentView: View {
     @State private var viewModel: AuthViewModel
-    private let makeEditorDependencies: (SessionIdentity) -> (LoadEditorNote, EditorDraftUseCase)?
+    private let makeEditorDependencies: (SessionIdentity) -> EditorDependencies?
     private let onEditorSessionEnded: (SessionIdentity) -> Void
     private let makeHomeViewModel: (SessionIdentity) -> HomeViewModel
 
@@ -14,7 +14,7 @@ struct ContentView: View {
 
     init(
         viewModel: AuthViewModel,
-        makeEditorDependencies: @escaping (SessionIdentity) -> (LoadEditorNote, EditorDraftUseCase)?,
+        makeEditorDependencies: @escaping (SessionIdentity) -> EditorDependencies?,
         onEditorSessionEnded: @escaping (SessionIdentity) -> Void,
         makeHomeViewModel: @escaping (SessionIdentity) -> HomeViewModel,
         makeFoldersViewModel: @escaping (SessionIdentity) -> FoldersViewModel,
@@ -46,6 +46,7 @@ struct ContentView: View {
                         MainTabView(
                             homeModel: homeModel,
                             editorDependencies: makeEditorDependencies(identity),
+                            makeEditorItems: { makeItemsViewModel(identity) },
                             onEditorSessionEnded: { onEditorSessionEnded(identity) },
                             foldersModel: foldersModel,
                             itemsModel: itemsModel,

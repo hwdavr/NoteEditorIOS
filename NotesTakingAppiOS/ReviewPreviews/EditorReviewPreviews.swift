@@ -1,0 +1,254 @@
+#if DEBUG
+import SwiftUI
+
+// Review captures for the note editor conformance review (UI_contract.md states UI-01 to UI-30). Each preview renders
+// the production EditorScreen over deterministic doubles, pushed as in the shipped app, and reaches its state through
+// the view model's own methods.
+
+private enum ReviewText {
+    static let title = "Meeting notes"
+    static let shortBody = "Discuss roadmap for the next release."
+    static let body = "\(shortBody) Confirm priorities and share the updated timeline."
+    /// The body drawn behind the sheets and dialogs.
+    static let sheetBody = "Discuss roadmap"
+    static let draftBody = """
+        Discuss launch timeline for the next release. Confirm priorities and share the updated plan.
+        """
+}
+
+/// The one local draft of a preview, or a store that cannot read or write.
+private struct EditorReviewDrafts: EditorDraftRepository {
+    enum Mode: Sendable { case ready, loadFails, writeFails }
+
+    var mode = Mode.ready
+    var draft: EditorDraft?
+
+    func list(for identity: SessionIdentity) async throws -> [EditorDraftEntry] { [] }
+
+    func load(id: String, for identity: SessionIdentity) async throws -> EditorDraft? {
+        if mode == .loadFails { throw EditorDraftError.storageFailure }
+        return draft
+    }
+
+    func persist(_ draft: EditorDraft, id: String, for identity: SessionIdentity) async throws {
+        if mode == .writeFails { throw EditorDraftError.storageFailure }
+    }
+
+    func discard(id: String, generation: UInt64, for identity: SessionIdentity) async throws -> Bool { true }
+
+    func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws {}
+}
+
+/// The latest saved version of a conflicted note; `nil` fails to load.
+private struct EditorReviewNotes: EditorNoteRepository {
+    let latest: EditorNote?
+
+    func load(id: String, for identity: SessionIdentity) async throws -> EditorNote {
+        guard let latest else { throw EditorNoteError.unavailable }
+        return latest
+    }
+}
+
+/// Every save fails.
+private struct EditorReviewSync: NoteSyncRepository {
+    func create(id: String, _ snapshot: NoteSnapshot, for identity: SessionIdentity) async throws -> NoteSaveOutcome {
+        throw EditorNoteError.unavailable
+    }
+
+    func save(
+        id: String, _ snapshot: NoteSnapshot, expectedVersion: Int64, for identity: SessionIdentity
+    ) async throws -> NoteSaveOutcome {
+        throw EditorNoteError.unavailable
+    }
+}
+
+private struct EditorReviewFixture {
+    var title = ReviewText.title
+    var body = ReviewText.body
+    var access = EditorInitialNote.Access.editable
+    var isNew = false
+    var isFavorite = false
+    var parentId: String? = "personal"
+    var drafts = EditorReviewDrafts()
+    var latest: EditorNote?
+    var savesFail = false
+    var changes = ReviewMode.ready
+    var folders = ReviewMode.ready
+
+    var note: EditorInitialNote {
+        EditorInitialNote(
+            id: "review-note", title: title, body: body, access: access, isNew: isNew, isFavorite: isFavorite,
+            version: isNew ? nil : 1, content: body, parentId: parentId
+        )
+    }
+
+    /// An unsaved edit of the stored note; `conflict` marks it as refused by a newer saved version.
+    static func draft(body: String, conflict: Bool = false) -> EditorReviewDrafts {
+        let sync = DraftSync(version: 1, title: ReviewText.title, content: ReviewText.shortBody, conflict: conflict)
+        return EditorReviewDrafts(draft: EditorDraft(title: ReviewText.title, body: body, generation: 1, sync: sync))
+    }
+
+    static func conflicted(latestLoads: Bool = true) -> EditorReviewFixture {
+        var fixture = EditorReviewFixture(drafts: draft(body: ReviewText.draftBody, conflict: true))
+        if latestLoads {
+            fixture.latest = EditorNote(
+                id: "review-note", title: ReviewText.title, rawContent: ReviewText.body, access: .full, version: 2
+            )
+        }
+        return fixture
+    }
+
+    static func behindSheet(changes: ReviewMode = .ready) -> EditorReviewFixture {
+        EditorReviewFixture(body: ReviewText.sheetBody, changes: changes)
+    }
+
+    @MainActor func model() -> EditorViewModel {
+        let identity = SessionIdentity(subject: "review", generation: UUID())
+        let loader = LoadEditorNote(repository: EditorReviewNotes(latest: latest), identity: identity)
+        return EditorViewModel(
+            note: note,
+            drafts: EditorDraftUseCase(repository: drafts, identity: identity),
+            send: savesFail
+                ? SyncEditorNote(repository: EditorReviewSync(), load: loader, identity: identity) : nil,
+            loader: loader,
+            items: ItemActionsViewModel(
+                identity: identity,
+                changer: SheetReviewChanger(mode: changes),
+                collections: SheetReviewCollections(mode: folders),
+                onSessionEnded: { _ in }
+            ),
+            onBack: {}
+        )
+    }
+}
+
+/// The screen as the shipped app presents it: pushed on a stack whose root hides its navigation bar.
+private struct EditorReviewStack: View {
+    let model: EditorViewModel
+
+    var body: some View {
+        NavigationStack {
+            Color.clear
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: .constant(true)) { EditorScreen(model: model) }
+        }
+    }
+}
+
+/// `drive` runs once the screen has loaded the note.
+@MainActor private func editorReview(
+    _ fixture: EditorReviewFixture = EditorReviewFixture(),
+    drive: (@MainActor (EditorViewModel) async -> Void)? = nil
+) -> some View {
+    let model = fixture.model()
+    if let drive {
+        Task { @MainActor in
+            while model.state.phase == .loading { await Task.yield() }
+            await drive(model)
+        }
+    }
+    return EditorReviewStack(model: model)
+}
+
+@MainActor private func editorPendingMoreReview(_ action: EditorViewModel.ManageAction) -> some View {
+    editorReview(.behindSheet(changes: .pending)) {
+        $0.showMore(true)
+        $0.perform(action)
+    }
+}
+
+@MainActor private func editorMoveReview(
+    title: String = "Hong Kong Itinerary",
+    parentId: String? = "personal",
+    changes: ReviewMode = .ready,
+    folders: ReviewMode = .ready,
+    confirms: Bool = false
+) -> some View {
+    editorReview(EditorReviewFixture(title: title, parentId: parentId, changes: changes, folders: folders)) {
+        $0.perform(.move)
+        guard folders == .ready, let items = $0.items else { return }
+        while items.move?.loading == true { await Task.yield() }
+        items.select("work")
+        if confirms { items.confirmMove() }
+    }
+}
+
+@MainActor private func editorRenameReview(
+    title: String = ReviewText.title,
+    value: String? = nil,
+    changes: ReviewMode = .ready,
+    saves: Bool = false
+) -> some View {
+    editorReview(EditorReviewFixture(title: title, body: ReviewText.sheetBody, changes: changes)) {
+        $0.perform(.rename)
+        if let value { $0.items?.changeValue(value) }
+        if saves { $0.items?.save() }
+    }
+}
+
+// Set after the load: a draft store that never answers keeps Swiftshot from settling.
+#Preview("editor-loading") { editorReview(EditorReviewFixture()) { $0.state.phase = .loading } }
+#Preview("editor-ready") { editorReview() }
+#Preview("editor-new") { editorReview(EditorReviewFixture(title: "", body: "", isNew: true, parentId: nil)) }
+#Preview("editor-load-error") {
+    editorReview(EditorReviewFixture(drafts: EditorReviewDrafts(mode: .loadFails)))
+}
+#Preview("editor-save-error") {
+    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body), savesFail: true))
+}
+#Preview("editor-readonly") { editorReview(EditorReviewFixture(access: .readOnly)) }
+#Preview("editor-unsupported") {
+    editorReview(EditorReviewFixture(access: .unsupported))
+}
+#Preview("editor-conflict") { editorReview(.conflicted()) }
+#Preview("editor-conflict-draft") { editorReview(.conflicted()) { $0.viewDraft() } }
+#Preview("editor-conflict-latest") { editorReview(.conflicted()) { $0.viewLatest() } }
+#Preview("editor-conflict-error") { editorReview(.conflicted(latestLoads: false)) { $0.viewLatest() } }
+#Preview("editor-more-sheet") { editorReview(.behindSheet()) { $0.showMore(true) } }
+#Preview("editor-more-favorite") {
+    editorReview(EditorReviewFixture(body: ReviewText.sheetBody, isFavorite: true)) { $0.showMore(true) }
+}
+#Preview("editor-more-guarded") {
+    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.sheetBody))) {
+        $0.showMore(true)
+    }
+}
+#Preview("editor-more-favorite-pending") { editorPendingMoreReview(.favorite) }
+#Preview("editor-more-archive-pending") { editorPendingMoreReview(.archive) }
+#Preview("editor-more-favorite-error") {
+    editorReview(.behindSheet(changes: .failing)) { $0.perform(.favorite) }
+}
+#Preview("editor-more-archive-error") {
+    editorReview(.behindSheet(changes: .failing)) { $0.perform(.archive) }
+}
+#Preview("editor-rename") { editorRenameReview(title: "Nested") }
+#Preview("editor-rename-changed") { editorRenameReview(value: "Project notes") }
+#Preview("editor-rename-pending") {
+    editorRenameReview(value: "Project notes", changes: .pending, saves: true)
+}
+#Preview("editor-rename-error") {
+    editorRenameReview(title: "Personal", value: "Personal Trips", changes: .failing, saves: true)
+}
+#Preview("editor-move-ready") { editorMoveReview() }
+#Preview("editor-move-loading") { editorMoveReview(folders: .loading) }
+#Preview("editor-move-empty") { editorMoveReview(parentId: nil, folders: .empty) }
+#Preview("editor-move-pending") {
+    editorMoveReview(title: ReviewText.title, changes: .pending, confirms: true)
+}
+#Preview("editor-move-error") { editorMoveReview(changes: .failing, confirms: true) }
+#Preview("editor-draft-write-error") {
+    editorReview(EditorReviewFixture(body: ReviewText.shortBody, drafts: EditorReviewDrafts(mode: .writeFails))) {
+        $0.setBody(ReviewText.body)
+        $0.leave()
+    }
+}
+#Preview("editor-pending-sync") {
+    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
+}
+#Preview("editor-new-pending-sync") {
+    editorReview(EditorReviewFixture(
+        title: "", body: "", isNew: true, parentId: nil,
+        drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: ReviewText.shortBody, generation: 1))
+    ))
+}
+#endif

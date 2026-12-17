@@ -152,13 +152,14 @@ private struct NameField: View {
 /// on iOS 26. Dismisses on a tap outside, on a downward drag, and when its content goes away.
 struct BottomSheetOverlay<Content: View>: View {
     let height: CGFloat
+    var scrim = Color.black.opacity(0.4)
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
     @State private var drag: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.4)
+            scrim
                 .ignoresSafeArea()
                 .onTapGesture(perform: onDismiss)
                 .accessibilityHidden(true)

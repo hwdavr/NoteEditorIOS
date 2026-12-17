@@ -90,6 +90,10 @@ actor UITestWriteRejectingDraftStore: EditorDraftRepository {
     func discard(id: String, generation: UInt64, for identity: SessionIdentity) async throws -> Bool {
         try await base.discard(id: id, generation: generation, for: identity)
     }
+
+    func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws {
+        try await base.archiveConflictDraft(id: id, for: identity)
+    }
 }
 
 extension UITestLaunchConfiguration {

@@ -103,6 +103,12 @@ final class FoldersViewModel {
     /// A query of spaces only is no search.
     var isSearching: Bool { !SearchQuery(searchQuery).isBlank }
 
+    /// Called with the id of a note this tab just created, to open it in the editor.
+    @ObservationIgnored var onNoteCreated: (String) -> Void = { _ in }
+    /// The editor covers the tab; what was open and typed is kept for the return.
+    @ObservationIgnored private var returning = false
+    /// Kept for Retry of the same note, so a create with an unknown outcome is not repeated as a second note.
+    @ObservationIgnored private var pendingNoteID: String?
     @ObservationIgnored private let identity: SessionIdentity
     @ObservationIgnored private let repository: CollectionsRepository
     @ObservationIgnored private let onSessionEnded: (SessionIdentity) -> Void
@@ -130,11 +136,20 @@ final class FoldersViewModel {
     func shown() {
         guard !visible else { return }
         visible = true
-        startLoad()
+        guard returning else { return startLoad() }
+        returning = false
+        let collection = openCollection
+        startLoad(keepExpanded: true)
+        openCollection = collection
+    }
+
+    func openingNote() {
+        if visible { returning = true }
     }
 
     func hidden() {
         visible = false
+        guard !returning else { return }
         clearSearch()
         reset()
     }
@@ -188,11 +203,14 @@ final class FoldersViewModel {
 
     func chooseKind(isFolder: Bool) {
         guard case .add(let parentId, let parentName) = sheet else { return }
+        pendingNoteID = nil
         sheet = .name(.init(isFolder: isFolder, parentId: parentId, parentName: parentName))
     }
 
     func changeName(_ name: String) {
         guard case .name(var current) = sheet, !current.creating else { return }
+        // A different name is a different request, so it gets its own id.
+        if name != current.name { pendingNoteID = nil }
         current.name = name
         current.failed = false
         sheet = .name(current)
@@ -208,23 +226,27 @@ final class FoldersViewModel {
         let sortKey = SortKeys.after(tree.filter { $0.parentId == current.parentId }.map(\.sortKey))
         let request = requestID
         let target = current
+        let noteID = target.isFolder ? nil : pendingNoteID ?? UUID().uuidString
+        pendingNoteID = noteID
         createTask = Task { [repository, identity] in
             let outcome: Result<Void, NoteTitleError>
             do {
-                try await repository.createItem(
-                    isFolder: target.isFolder,
-                    parentId: target.parentId,
-                    name: name,
-                    sortKey: sortKey,
-                    for: identity
-                )
+                if let noteID {
+                    try await repository.createNote(
+                        id: noteID, parentId: target.parentId, name: name, sortKey: sortKey, for: identity
+                    )
+                } else {
+                    try await repository.createItem(
+                        isFolder: true, parentId: target.parentId, name: name, sortKey: sortKey, for: identity
+                    )
+                }
                 outcome = .success(())
             } catch let error as NoteTitleError {
                 outcome = .failure(error)
             } catch {
                 outcome = .failure(.unavailable)
             }
-            self.finishCreate(outcome, parentId: target.parentId, request: request)
+            self.finishCreate(outcome, parentId: target.parentId, noteID: noteID, request: request)
         }
     }
 
@@ -302,7 +324,9 @@ final class FoldersViewModel {
         search = nil
     }
 
-    private func finishCreate(_ outcome: Result<Void, NoteTitleError>, parentId: String?, request: Int) {
+    private func finishCreate(
+        _ outcome: Result<Void, NoteTitleError>, parentId: String?, noteID: String?, request: Int
+    ) {
         guard request == requestID, !Task.isCancelled else { return }
         switch outcome {
         case .success:
@@ -311,6 +335,8 @@ final class FoldersViewModel {
             clearSearch()
             if let parentId { expanded.formUnion(withAncestors(parents, parentId)) }
             startLoad(keepExpanded: true)
+            pendingNoteID = nil
+            if let noteID { onNoteCreated(noteID) }
         case .failure(.unavailable):
             if case .name(var current) = sheet, current.creating {
                 current.creating = false
@@ -318,9 +344,12 @@ final class FoldersViewModel {
                 sheet = .name(current)
             }
         case .failure(.sessionChanged):
+            // AC-030: close the sheet and discard the previous session's tree; the owner replaces this model.
             clearSearch()
+            reset()
         case .failure(.sessionEnded):
             clearSearch()
+            reset()
             onSessionEnded(identity)
         }
     }

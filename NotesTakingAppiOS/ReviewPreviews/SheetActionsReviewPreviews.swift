@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The values of the approved sheet-actions design frames (UI_contract.md states UI-1 to UI-15).
-private enum ReviewTargets {
+enum ReviewTargets {
     static let personal = ItemTarget(
         id: "personal", isFolder: true, name: "Personal", version: 1, isFavorite: false, parentId: nil,
         description: "Family and personal notes."
@@ -38,7 +38,7 @@ private enum ReviewTargets {
     }
 }
 
-private enum ReviewMode: Sendable {
+enum ReviewMode: Sendable {
     case ready
     case loading
     case empty
@@ -46,7 +46,7 @@ private enum ReviewMode: Sendable {
     case pending
 }
 
-private struct SheetReviewCollections: CollectionsRepository {
+struct SheetReviewCollections: CollectionsRepository {
     /// The picker alone loads slowly or without folders; the tab behind it keeps the ready tree.
     let mode: ReviewMode
 
@@ -65,7 +65,7 @@ private struct SheetReviewCollections: CollectionsRepository {
     ) async throws {}
 }
 
-private struct SheetReviewChanger: ItemChanging {
+struct SheetReviewChanger: ItemChanging {
     let mode: ReviewMode
 
     func apply(

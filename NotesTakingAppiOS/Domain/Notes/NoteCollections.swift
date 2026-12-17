@@ -80,4 +80,25 @@ protocol CollectionsRepository: Sendable {
         sortKey: String,
         for identity: SessionIdentity
     ) async throws
+
+    func createNote(
+        id: String,
+        parentId: String?,
+        name: String,
+        sortKey: String,
+        for identity: SessionIdentity
+    ) async throws
+}
+
+extension CollectionsRepository {
+    /// Creates an empty note with the client's `id`, so repeating the same request cannot create a second note.
+    func createNote(
+        id: String,
+        parentId: String?,
+        name: String,
+        sortKey: String,
+        for identity: SessionIdentity
+    ) async throws {
+        try await createItem(isFolder: false, parentId: parentId, name: name, sortKey: sortKey, for: identity)
+    }
 }

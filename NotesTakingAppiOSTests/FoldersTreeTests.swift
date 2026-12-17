@@ -158,7 +158,7 @@ struct FoldersTreeTests {
         #expect(freshRepository.creates.first?.sortKey == "a0")
     }
 
-    /// AC-030: a failed create keeps the sheet with the name and an error; Retry sends it again.
+    /// folders-tab#AC-029: a failed create keeps the sheet with the name and an error; Retry sends it again.
     @Test func createFailureKeepsSheetAndRetries() async {
         let (model, repository) = await loadedModel()
         repository.scriptCreates([.failure(.unavailable), .success(())])
@@ -202,6 +202,32 @@ struct FoldersTreeTests {
         repository.releaseCreate()
         await settle { ended.count == 1 }
         #expect(ended.count == 1)
+    }
+
+    // folders-tab#AC-030
+    /// folders-tab AC-030 (approved unit coverage exception, TC-US-2-19): a session change while a create is in flight
+    /// closes the sheet and discards the tree; the late create answer opens no note.
+    @Test func sessionChangeDuringCreateDiscardsTreeAndLateResult() async {
+        let (model, repository) = await loadedModel()
+        let opened = CreatedNoteBox()
+        model.onNoteCreated = { opened.record($0) }
+        repository.scriptCreates([.failure(.sessionChanged)], hold: true)
+        model.openAdd(parentId: nil)
+        model.chooseKind(isFolder: false)
+        model.changeName("Packing")
+        model.create()
+        guard case .name(let step)? = model.sheet, step.creating else {
+            Issue.record("the create is not in flight")
+            return
+        }
+
+        repository.releaseCreate()
+        await settle { model.sheet == nil && model.state == .loading }
+
+        #expect(model.sheet == nil)
+        #expect(model.treeRows.isEmpty)
+        #expect(model.state == .loading)
+        #expect(opened.count == 0)
     }
 
     /// The tree rows give the shared actions sheet its target; an unknown id has none.
@@ -258,4 +284,14 @@ struct FoldersTreeTests {
         #expect(SortKeys.after([]) == "a0")
         #expect(SortKeys.after(["a0", "a1", "a00"]) == "a10")
     }
+}
+
+/// Keeps the note ids the model hands to the editor.
+final class CreatedNoteBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ids: [String] = []
+
+    var count: Int { lock.withLock { ids.count } }
+
+    func record(_ id: String) { lock.withLock { ids.append(id) } }
 }

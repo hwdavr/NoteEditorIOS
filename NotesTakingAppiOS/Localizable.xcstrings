@@ -1478,72 +1478,12 @@
         }
       }
     },
-    "editor_bold_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bold"
-          }
-        }
-      }
-    },
-    "editor_italic_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Italic"
-          }
-        }
-      }
-    },
-    "editor_underline_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Underline"
-          }
-        }
-      }
-    },
-    "editor_strikethrough_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strikethrough"
-          }
-        }
-      }
-    },
-    "editor_list_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "List"
-          }
-        }
-      }
-    },
     "editor_checklist_label": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Checklist"
-          }
-        }
-      }
-    },
-    "editor_image_label": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Image"
           }
         }
       }
@@ -1654,6 +1594,226 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archive"
+          }
+        }
+      }
+    },
+    "editor_save_error_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save changes"
+          }
+        }
+      }
+    },
+    "editor_draft_kept": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft is kept."
+          }
+        }
+      }
+    },
+    "editor_conflict_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes conflict"
+          }
+        }
+      }
+    },
+    "editor_conflict_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft and the latest saved version are both kept."
+          }
+        }
+      }
+    },
+    "editor_view_draft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View draft"
+          }
+        }
+      }
+    },
+    "editor_view_latest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View latest"
+          }
+        }
+      }
+    },
+    "editor_your_draft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft"
+          }
+        }
+      }
+    },
+    "editor_latest_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest saved version"
+          }
+        }
+      }
+    },
+    "editor_copy_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "editor_latest_error_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load latest version"
+          }
+        }
+      }
+    },
+    "editor_note_options": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note options"
+          }
+        }
+      }
+    },
+    "editor_favorite_error_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t update favorite"
+          }
+        }
+      }
+    },
+    "editor_archive_error_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t archive note"
+          }
+        }
+      }
+    },
+    "editor_tool_add_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add block"
+          }
+        }
+      }
+    },
+    "editor_tool_format_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        }
+      }
+    },
+    "editor_tool_format_glyph": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aa"
+          }
+        }
+      }
+    },
+    "editor_tool_link_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to note"
+          }
+        }
+      }
+    },
+    "editor_tool_mention_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mention"
+          }
+        }
+      }
+    },
+    "editor_tool_smile_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert emoticon"
+          }
+        }
+      }
+    },
+    "editor_document_outline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Document outline"
+          }
+        }
+      }
+    },
+    "editor_saving_change_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        }
+      }
+    },
+    "editor_moving_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving…"
           }
         }
       }

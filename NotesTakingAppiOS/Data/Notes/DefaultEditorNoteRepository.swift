@@ -30,7 +30,9 @@ struct DefaultEditorNoteRepository: EditorNoteRepository {
                     title: item.name,
                     rawContent: item.content,
                     access: item.accessRole == NoteItemDTO.fullAccessRole ? .full : .readOnly,
-                    isReadOnly: true
+                    version: item.version,
+                    isFavorite: item.isFavorite == true,
+                    parentId: item.parentId
                 )
             case .unauthorized:
                 if replayed {

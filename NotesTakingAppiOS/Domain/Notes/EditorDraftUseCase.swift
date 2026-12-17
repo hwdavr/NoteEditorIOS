@@ -22,4 +22,8 @@ struct EditorDraftUseCase: Sendable {
     func discard(id: String, generation: UInt64) async throws -> Bool {
         try await repository.discard(id: id, generation: generation, for: identity)
     }
+
+    func archiveConflictDraft(id: String) async throws {
+        try await repository.archiveConflictDraft(id: id, for: identity)
+    }
 }

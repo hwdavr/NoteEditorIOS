@@ -34,6 +34,7 @@ private actor DraftTestRepository: EditorDraftRepository {
         entries[id] = nil
         return true
     }
+    func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws {}
 }
 
 @MainActor

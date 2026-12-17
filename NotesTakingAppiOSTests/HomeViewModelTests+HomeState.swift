@@ -25,6 +25,7 @@ private actor SavedDraftRepository: EditorDraftRepository {
         entries.remove(at: index)
         return true
     }
+    func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws {}
 }
 
 @MainActor

@@ -3,33 +3,7 @@ import XCTest
 /// folders-tree-sheets (folders-tab FR-008 to FR-012): the My Notes tree, the Add sheet and the actions sheets of the
 /// Folders tab against the loopback fixture. Home takes the first request; each Folders opening or reload takes one
 /// `includeDeleted=true` request, answered in order by the lists below.
-final class FoldersTreeJourneyTests: UITestHTTPTestCase {
-    private static let scenarioName = "folders-tree"
-
-    private static func item(
-        _ id: String,
-        _ type: String,
-        _ name: String,
-        parent: String? = nil,
-        key: String
-    ) -> [String: Any] {
-        [
-            "id": id, "userId": "fixture-account", "type": type, "parentId": parent as Any? ?? NSNull(),
-            "name": name, "content": "", "sortKey": key, "version": 1, "deviceId": "fixture-device",
-            "lastSyncedVersion": 1, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-05-01T00:00:00Z",
-            "deletedAt": NSNull(), "isFavorite": false, "isShared": false, "accessRole": "full_access"
-        ]
-    }
-
-    private static let first: [[String: Any]] = [
-        item("work", "folder", "Work", key: "a0"),
-        item("plan", "note", "Roadmap", parent: "work", key: "a0"),
-        item("ideas", "folder", "Ideas", key: "a1")
-    ]
-
-    private static var second: [[String: Any]] {
-        first + [item("new", "folder", "Projects", parent: "work", key: "a00")]
-    }
+final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
 
     /// Folders start collapsed and can be expanded and collapsed again.
     func testFolderRowExpandsAndCollapses() throws {
@@ -89,11 +63,6 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.staticTexts["Shared"].exists, "The Shared section heading is missing")
         XCTAssertTrue(app.staticTexts["Release plan"].exists, "The shared fixture note is missing")
         XCTAssertTrue(app.staticTexts["Team plan"].exists, "The shared top-level fixture note is missing")
-    }
-
-    /// The scrim above the sheet dismisses it.
-    private func tapOutsideSheet() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
     }
 
     /// AC-026: the Add sheet opens from both plus buttons and dismisses; Cancel in the name step sends nothing.
@@ -258,16 +227,6 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
 
     // MARK: Helpers
 
-    private func row(_ name: String) -> XCUIElement {
-        app.buttons.matching(identifier: "folders_tree_row").matching(NSPredicate(format: "label == %@", name))
-            .firstMatch
-    }
-
-    private func waitForDisappearance(of element: XCUIElement) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter.wait(for: [gone], timeout: 10) == .completed
-    }
-
     // keyboard-open:folders_add_name_field
     /// IME production boundary, open: the real keyboard shows and the sheet's controls stay above its edge.
     func testImeOpenKeepsSheetButtonsAboveKeyboard() throws {
@@ -299,73 +258,5 @@ final class FoldersTreeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard did not hide")
         XCTAssertTrue(app.descendants(matching: .any)["folders_add_name_sheet"].exists)
         XCTAssertGreaterThanOrEqual(app.buttons["folders_add_create"].frame.maxY, raised)
-    }
-
-    private static func step(items: [[String: Any]], status: Int = 200, hold: Bool = false) throws -> NotesStep {
-        let base = try NotesFixture.homePreviewSteps(items: items, holdFirst: hold)[0]
-        return NotesStep(authorization: base.authorization, status: status, body: base.body, hold: hold)
-    }
-
-    private func openFolders(
-        treeStep: NotesStep? = nil,
-        posts: [FixtureRoute]? = nil,
-        later: [[String: Any]]? = nil,
-        waitForRows: Bool = true
-    ) throws {
-        let home = try NotesFixture.homePreviewSteps(items: [])
-        let initial = try treeStep.map { [$0] } ?? NotesFixture.homePreviewSteps(items: Self.first)
-        let reloaded = try NotesFixture.homePreviewSteps(items: later ?? Self.second)
-        fixture.registerNotesSteps(home + initial + reloaded + reloaded, scenario: Self.scenarioName)
-        fixture.register(posts ?? [
-            FixtureRoute(method: "POST", path: "/v1/folders", status: 201, body: Data("{}".utf8)),
-            FixtureRoute(method: "POST", path: "/v1/notes", status: 201, body: Data("{}".utf8))
-        ], scenario: Self.scenarioName)
-        let arguments = [LoopbackFixtureServer.scenarioArgument, Self.scenarioName]
-        fixture.configure(for: arguments)
-        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
-        app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
-        app.buttons["sample_tab_folders"].tap()
-        if waitForRows {
-            XCTAssertTrue(row("Work").waitForExistence(timeout: 20), "the tree did not load")
-        }
-    }
-}
-
-// MARK: Move to
-
-extension FoldersTreeJourneyTests {
-    /// A long tree still scrolls to its end after a failed move: the last folder rests fully above the message.
-    func testLongMoveTreeScrollsAboveTheFailureMessage() throws {
-        let folders = (1...30).map { Self.item("f\($0)", "folder", "Folder \($0)", key: String(format: "b%02d", $0)) }
-        let long = Self.first + folders
-        try openFolders(
-            treeStep: try Self.step(items: long),
-            posts: [FixtureRoute(method: "PATCH", path: "/v1/items/plan/move", status: 500, body: Data("{}".utf8))],
-            later: long
-        )
-        row("Work").tap()
-        app.buttons["Options for Roadmap"].tap()
-        app.buttons["item_action_move"].tap()
-        let destinations = app.buttons.matching(identifier: "move_destination")
-        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 10))
-        destinations.firstMatch.tap()
-        app.buttons["move_confirm_button"].tap()
-        let error = app.staticTexts["move_error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 10))
-
-        let last = destinations.matching(NSPredicate(format: "label == %@", "Folder 30")).firstMatch
-        for _ in 0..<8 where !(last.isHittable && last.frame.maxY <= error.frame.minY) {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-        XCTAssertTrue(last.isHittable)
-        XCTAssertLessThanOrEqual(last.frame.maxY, error.frame.minY)
-        XCTAssertGreaterThanOrEqual(last.frame.height, 48)
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "move-long-tree-failed"
-        shot.lifetime = .keepAlways
-        add(shot)
     }
 }

@@ -1,0 +1,186 @@
+import XCTest
+
+// MARK: US-2 save path (group 1): TC-US-2-02, TC-US-2-10, TC-US-2-11
+
+final class EditorSaveJourneyTests: EditorJourneyTestCase {
+    // note-editor#AC-018 intent#SC-001
+    /// A saved edit reaches the server with its base revision, and the reopened note shows the saved title and body.
+    func testSavedEditPersistsAcrossBackAndReopen() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        let draft = try noteItem(
+            id: noteSyncID, name: "Draft", content: try paragraphDocument([("block-1", "First"), ("block-2", "Draft")]),
+            version: 1
+        )
+        try launchSaveHome(scenario: syncSave, items: [draft], refetches: Array(repeating: [try savedCopy(noteSyncID)], count: 6))
+
+        openHomeNote(containing: "Draft")
+        let title = app.textFields["editor_title"]
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
+        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertEqual(title.value as? String, "Draft")
+        XCTAssertEqual(body.value as? String, "First\nDraft")
+
+        retype(title, deleting: 5, typing: "Plan")
+        retype(body, deleting: 5, typing: "Second", multiline: true)
+        XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edited note was never saved")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        openHomeNote(containing: "Plan")
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "The saved note did not reopen in the editor")
+        XCTAssertEqual(title.value as? String, "Plan", "The reopened editor lost the saved title")
+        XCTAssertEqual(body.value as? String, "First\nSecond", "The reopened editor lost the saved body")
+
+        XCTAssertEqual(patchReceipts.count, 1, "The save was not sent exactly once")
+        let sent = try jsonObject(patchReceipts.first?.body)
+        XCTAssertEqual(sent["name"] as? String, "Plan", "The save request lost the title")
+        XCTAssertEqual(sent["expectedVersion"] as? Int, 1, "The save request did not carry the base revision")
+        XCTAssertEqual(
+            try paragraphs(of: sent["content"] as? String), ["block-1=First", "block-2=Second"],
+            "The save request content does not match the edited note"
+        )
+    }
+
+    // note-editor#AC-018 intent#SC-001
+    /// A blank-title draft stays a local pending draft: the status shows it and no save request is sent.
+    func testBlankTitleDraftStaysPendingAndSendsNothing() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        let draft = try noteItem(
+            id: noteSyncID, name: "Draft", content: try paragraphDocument([("block-1", "First"), ("block-2", "Draft")]),
+            version: 1
+        )
+        try launchSaveHome(scenario: syncSave, items: [draft])
+
+        openHomeNote(containing: "Draft")
+        let title = app.textFields["editor_title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
+        retype(title, deleting: 5, typing: "")
+
+        let pending = app.staticTexts["editor_sync_status"]
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: pending
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: 15), .completed,
+            "A blank-title draft did not show as saved on this device and pending sync"
+        )
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(patchReceipts.isEmpty, "A blank-title draft sent a save request")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(patchReceipts.isEmpty, "Leaving a blank-title draft sent a save request")
+    }
+
+    // note-editor#AC-040
+    /// Each stored content class opens editable (plain text, line by line) or read-only with its raw content kept.
+    func testStoredContentClassesOpenEditableOrReadOnly() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        let contract = try SharedScenario.load("note-editor-content-classification.json")
+        let cases = try XCTUnwrap(contract.json["cases"] as? [[String: Any]])
+        for (index, entry) in cases.enumerated() {
+            let name = String(format: "C%02d", index + 1)
+            let content = entry["content"] as? String ?? ""
+            let editable = entry["editable"] as? Bool ?? false
+            let item = try noteItem(id: "class-\(index + 1)-\(runTag)", name: name, content: content, version: 1)
+            try launchSaveHome(scenario: syncSave, items: [item])
+
+            openHomeNote(containing: name)
+            let title = app.textFields["editor_title"]
+            let body = app.textViews["editor_body"]
+            XCTAssertTrue(title.waitForExistence(timeout: 15), "\(name): the production editor did not open")
+            XCTAssertTrue(body.waitForExistence(timeout: 15), "\(name): the editor body did not appear")
+            XCTAssertEqual(title.value as? String, name, "\(name): the editor title differs from the note")
+
+            let status = app.staticTexts["editor_sync_status"]
+            if editable {
+                let lines = (entry["lines"] as? [String] ?? []).joined(separator: "\n")
+                XCTAssertTrue(body.isEnabled, "\(name): an editable note opened read-only")
+                XCTAssertEqual((body.value as? String) ?? "", lines,
+                        "\(name): the editable text differs from its lines")
+                XCTAssertFalse(status.exists && status.label.contains("Editing unavailable"),
+                        "\(name): unexpectedly locked")
+            } else {
+                XCTAssertFalse(body.isEnabled, "\(name): a non-plain-text note opened editable")
+                XCTAssertEqual((body.value as? String) ?? "", content, "\(name): the raw content was modified")
+                XCTAssertTrue(
+                    status.waitForExistence(timeout: 5) && status.label.contains("Editing unavailable"),
+                    "\(name): the read-only note does not say editing is unavailable"
+                )
+            }
+            XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" },
+                    "\(name): opening the note sent a mutation")
+        }
+    }
+
+    // note-editor#AC-041
+    /// A version-1 note saves as unformatted paragraphs with their IDs kept; opening another note without an edit
+    /// sends nothing.
+    func testVersionOneParagraphsSaveWithIDsAndOpeningWithoutEditSendsNothing() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        let edited = try noteItem(
+            id: noteSyncID, name: "Draft", content: try paragraphDocument([("block-1", "First"), ("block-2", "Draft")]),
+            version: 1
+        )
+        let other = try noteItem(
+            id: noteOtherID, name: "Other note", content: try paragraphDocument([("block-1", "Alpha"), ("block-2",
+                    "Beta")]),
+            version: 1
+        )
+        let saved = try savedCopy(noteSyncID)
+        try launchSaveHome(scenario: syncSave, items: [edited, other], refetches: Array(repeating: [saved, other], count: 6))
+
+        openHomeNote(containing: "Draft")
+        let title = app.textFields["editor_title"]
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        retype(body, deleting: 5, typing: "Second", multiline: true)
+        XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edited paragraph was never saved")
+        app.buttons["editor_back"].tap()
+        openHomeNote(containing: "Other note")
+        expectElement("editor_title", "The unedited note did not open")
+        XCTAssertEqual(title.value as? String, "Other note")
+        XCTAssertEqual(body.value as? String, "Alpha\nBeta", "Opening the unedited note changed its text")
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        Thread.sleep(forTimeInterval: 2)
+
+        XCTAssertEqual(patchReceipts.count, 1, "Opening a note without an edit sent a save")
+        XCTAssertEqual(patchReceipts.first?.path, "/v1/notes/\(noteSyncID)", "The save targeted another note")
+        let sent = try jsonObject(patchReceipts.first?.body)
+        XCTAssertEqual(sent["name"] as? String, "Draft")
+        XCTAssertEqual(sent["expectedVersion"] as? Int, 1)
+        let document = try jsonObject(sent["content"] as? String)
+        XCTAssertEqual(document["version"] as? Int, 1, "The save is not a version-1 document")
+        let blocks = try XCTUnwrap(document["blocks"] as? [[String: Any]])
+        XCTAssertEqual(blocks.compactMap { $0["id"] as? String }, ["block-1", "block-2"], "Paragraph IDs changed")
+        XCTAssertTrue(blocks.allSatisfy { ($0["type"] as? String) == "paragraph" && ($0["checked"] as? Bool) == false })
+        XCTAssertEqual(try paragraphs(of: sent["content"] as? String), ["block-1=First", "block-2=Second"])
+    }
+
+    // note-editor#AC-018 intent#SC-001
+    /// Production Journey TC-US-2-02: edit the title and body on Home, wait for the save, Back (Home shows the saved
+    /// title), then reopen: the saved body shows and no pending-sync status is left.
+    func testProductionJourneyEditedNoteReturnsToHomeAndReopensWithoutPendingSync() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        try launchSaveHome(scenario: syncSave, items: [try draftItem()], refetches: Array(repeating: [try savedCopy(noteSyncID)], count: 6))
+        openHomeNote(containing: "Draft")
+        editDraftAndWaitForFirstSave()
+        app.buttons["editor_back"].tap()
+
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        let card = app.buttons.matching(identifier: "home_note_open")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Plan")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "Home does not show the saved title")
+        openHomeNote(containing: "Plan")
+
+        let title = app.textFields["editor_title"]
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 15), "The reopened note did not open")
+        XCTAssertEqual(title.value as? String, "Plan", "The reopened editor lost the saved title")
+        XCTAssertEqual(body.value as? String, "First\nSecond", "The reopened editor lost the saved body")
+        XCTAssertFalse(
+            app.descendants(matching: .any)["editor_pending_sync"].waitForExistence(timeout: 2),
+            "A pending-sync draft is still shown after the save"
+        )
+    }
+}

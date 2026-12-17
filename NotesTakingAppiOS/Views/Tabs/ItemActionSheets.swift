@@ -5,6 +5,8 @@ import SwiftUI
 struct ItemSheetContent: View {
     let sheet: ItemSheetUi
     let model: ItemActionsViewModel
+    /// The editor's frames name the running save and dim the locked field and Cancel; Home shows a spinner.
+    var savingLabel: LocalizedStringKey?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -27,18 +29,6 @@ struct ItemSheetContent: View {
         return false
     }
 
-    private func heading(title: Text, subtitle: Text, identifier: String) -> some View {
-        VStack(spacing: 3) {
-            title.font(.system(size: 17, weight: .semibold)).lineLimit(1).truncationMode(.tail)
-                .frame(minHeight: 23)
-            subtitle.font(.system(size: 12)).foregroundStyle(ThemeColors.textSecondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 17)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
-    }
-
     private func name(of target: ItemTarget) -> Text {
         target.name.map { Text($0) }
             ?? Text(target.isFolder ? "folders_untitled_folder_label" : "folders_untitled_note_label")
@@ -48,13 +38,13 @@ struct ItemSheetContent: View {
     private func actions(_ target: ItemTarget, busy: BusyAction?) -> some View {
         let idle = target.canChange && busy == nil
         return VStack(alignment: .leading, spacing: 0) {
-            heading(
+            ItemSheetHeading(
                 title: name(of: target),
                 subtitle: Text(
                     target.isFolder ? "folders_folder_options_subtitle_label" : "folders_note_options_subtitle_label"
-                ),
-                identifier: "item_actions_heading"
+                )
             )
+            .accessibilityIdentifier("item_actions_heading")
             ItemActionRow(
                 symbol: "star",
                 title: target.isFavorite ? "item_remove_favorite_label" : "folders_sheet_favorite_label",
@@ -101,11 +91,11 @@ struct ItemSheetContent: View {
     private func editStep(_ edit: EditSheetState) -> some View {
         let rename = edit.field == .rename
         return VStack(alignment: .leading, spacing: 0) {
-            heading(
+            ItemSheetHeading(
                 title: Text(rename ? "folders_sheet_rename_label" : "folders_sheet_description_label"),
-                subtitle: name(of: edit.target),
-                identifier: "item_edit_heading"
+                subtitle: name(of: edit.target)
             )
+            .accessibilityIdentifier("item_edit_heading")
             ItemEditField(
                 text: edit.value,
                 singleLine: rename,
@@ -115,6 +105,7 @@ struct ItemSheetContent: View {
                 onChange: model.changeValue,
                 onSubmit: model.save
             )
+            .opacity(edit.saving && savingLabel != nil ? 0.38 : 1)
             if edit.failed {
                 Text(rename ? "item_rename_error_label" : "item_description_error_label")
                     .font(.system(size: 12, weight: .semibold))
@@ -131,8 +122,11 @@ struct ItemSheetContent: View {
     private func buttons(_ edit: EditSheetState) -> some View {
         HStack(spacing: 16) {
             SheetCancelButton(identifier: "sheet_cancel", disabled: edit.saving, action: model.dismiss)
+                .opacity(edit.saving && savingLabel != nil ? 0.38 : 1)
             Button(action: model.save) {
-                if edit.saving {
+                if edit.saving, let savingLabel {
+                    Text(savingLabel).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
+                } else if edit.saving {
                     ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 50)
                         .accessibilityLabel(Text("item_in_progress_label"))
                 } else {
@@ -141,53 +135,80 @@ struct ItemSheetContent: View {
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
             }
-            .buttonStyle(PrimaryFillButtonStyle(faded: !(edit.canSave || edit.saving)))
+            .buttonStyle(PrimaryFillButtonStyle(faded: !edit.canSave && !(edit.saving && savingLabel == nil)))
             .disabled(!edit.canSave)
             .accessibilityIdentifier("sheet_save")
         }
     }
 }
 
+/// The centered name over its options subtitle.
+struct ItemSheetHeading: View {
+    let title: Text
+    let subtitle: Text
+
+    var body: some View {
+        VStack(spacing: 3) {
+            title.font(.system(size: 17, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                .frame(minHeight: 23)
+            subtitle.font(.system(size: 12)).foregroundStyle(ThemeColors.textSecondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 17)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// One 52 pt action row. A busy row keeps its tint and shows the turning arc; a disabled row is dimmed.
-private struct ItemActionRow: View {
+struct ItemActionRow: View {
     let symbol: String
     let title: LocalizedStringKey
     let identifier: String
     let enabled: Bool
     var progress = false
     var tint: Color = ThemeColors.textPrimary
+    /// The editor frames dim disabled rows to 38 %, keep a primary arc and dim the busy row's label too.
+    var editorStyle = false
     let action: () -> Void
 
     var body: some View {
+        if editorStyle {
+            button.buttonStyle(UndimmedButtonStyle())
+        } else {
+            button.buttonStyle(.plain)
+        }
+    }
+
+    private var button: some View {
         Button(action: action) {
             HStack(spacing: 14) {
                 if progress {
-                    ItemProgressArc(color: tint)
+                    ItemProgressArc(color: editorStyle ? ThemeColors.primary : tint)
                         .frame(width: 18, height: 18)
+                        .frame(width: 20)
                         .accessibilityIdentifier("item_action_progress")
                 } else {
                     Image(systemName: symbol).font(.system(size: 17)).frame(width: 20)
                 }
-                Text(title)
+                Text(title).opacity(progress && editorStyle ? 0.38 : 1)
             }
             .font(.system(size: 16))
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         // The busy row is locked without `.disabled`, so it is not dimmed.
         .disabled(!enabled && !progress)
         .allowsHitTesting(!progress)
         .accessibilityRespondsToUserInteraction(enabled)
         .accessibilityValue(progress ? Text("item_in_progress_label") : Text(verbatim: ""))
-        .opacity(enabled || progress ? 1 : 0.5)
+        .opacity(enabled || progress ? 1 : editorStyle ? 0.38 : 0.5)
         .accessibilityIdentifier(identifier)
     }
 }
 
 /// The approved progress frame: a 270-degree arc, 1.5 pt round-capped stroke, turning while a request is in flight.
-private struct ItemProgressArc: View {
+struct ItemProgressArc: View {
     let color: Color
     @State private var turned = false
 
@@ -252,6 +273,13 @@ struct PrimaryFillButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .background(AppColors.primary.opacity(faded ? 0.5 : 1), in: RoundedRectangle(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Leaves a disabled label to its own opacity; `.plain` would dim it a second time.
+struct UndimmedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 

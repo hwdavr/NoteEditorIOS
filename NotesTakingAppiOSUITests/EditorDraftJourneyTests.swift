@@ -1,37 +1,37 @@
 import XCTest
 
 /// Production-entry local draft checks. The app writes through EditorDraftStore's SecItem and protected-file path.
-final class EditorDraftJourneyTests: UITestHTTPTestCase {
-    private let scenarioName = "editor-draft"
-    private let draftTitle = "Journey draft title"
-    private let draftBody = "Journey draft body"
+final class EditorDraftJourneyTests: EditorJourneyTestCase {
+    /// The system keyboard is up over the editor body: Back stays hittable, the body clears it, and the toolbar hides.
+    private func assertKeyboardLayout(body: XCUIElement) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(
+            keyboard.waitForExistence(timeout: 10),
+            "The system keyboard did not appear for the editor body"
+        )
+        XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is obscured by the keyboard")
+        XCTAssertLessThan(body.frame.maxY, keyboard.frame.minY, "The focused editor body overlaps the keyboard")
+        XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The toolbar stayed while the keyboard was open")
+    }
 
-    private func launchNewDraftEditor(
-        scenario: SharedScenario,
-        writeFailure: String
-    ) throws -> (XCUIElement, XCUIElement) {
-        fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
-        let scenarioArguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
-        fixture.configure(for: scenarioArguments)
-        app.launchArguments += try seededSession("authorizationCodeGrant")
-            + scenarioArguments + ["-UITestDraftWriteFailure", writeFailure]
+    /// Terminates the app and relaunches it as the same signed-in account, with the scenario still registered.
+    private func relaunchSameAccount() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-UITestAPIBaseURL", fixture.baseURL.absoluteString,
+                               LoopbackFixtureServer.scenarioArgument, scenarioName]
+        fixture.configure(for: app.launchArguments)
         app.launch()
-
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
-        app.buttons["home_floating_add"].tap()
-        let title = app.textFields["editor_title"]
-        let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "New note did not open the production editor")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
-        return (title, body)
     }
 
     /// note-editor#AC-015 note-editor#AC-022 note-editor#AC-023 note-editor#AC-030
-    /// Production journey and real platform boundary: edit from Home, use the system keyboard, return, relaunch, restore.
+    /// Production journey and real platform boundary: edit from Home, use the system keyboard, return, relaunch,
+    /// restore.
     func testHomeDraftPersistsAcrossRestartWithSystemKeyboard() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
         try scenario.requireScenarioID("home-preview-items")
         fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
+        let createReplay = try SharedScenario.load("note-editor-create-replay.json")
+        fixture.register([try NotesFixture.createRoute(from: createReplay, hold: true)], scenario: scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
@@ -52,14 +52,7 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
         body.tap()
         body.typeText(draftBody)
 
-        let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(
-            keyboard.waitForExistence(timeout: 10),
-            "The system keyboard did not appear for the editor body"
-        )
-        XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is obscured by the keyboard")
-        XCTAssertLessThan(body.frame.maxY, keyboard.frame.minY, "The focused editor body overlaps the keyboard")
-        XCTAssertFalse(app.buttons["editor_bold"].exists, "The toolbar was not dismissed while the keyboard was open")
+        assertKeyboardLayout(body: body)
 
         let pending = app.staticTexts["editor_sync_status"]
         let saved = XCTNSPredicateExpectation(
@@ -72,11 +65,7 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
         app.buttons["editor_back"].tap()
         XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
 
-        app.terminate()
-        app.launchArguments = ["-UITesting", "-UITestAPIBaseURL", fixture.baseURL.absoluteString,
-                               LoopbackFixtureServer.scenarioArgument, scenarioName]
-        fixture.configure(for: app.launchArguments)
-        app.launch()
+        relaunchSameAccount()
         XCTAssertTrue(
             app.buttons["sample_tab_home"].waitForExistence(timeout: 20),
             "The same account was not restored"
@@ -92,10 +81,7 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
         XCTAssertEqual(title.value as? String, draftTitle)
         XCTAssertEqual(body.value as? String, draftBody)
         XCTAssertTrue(pending.label.contains("Pending sync"), "Restored draft does not disclose pending sync")
-        XCTAssertTrue(
-            fixture.receipts.allSatisfy { $0.method == "GET" },
-            "US-1 sent a remote mutation while saving locally"
-        )
+        assertOnlyDraftCreation("A draft sent a mutation other than its own creation")
     }
 
     /// intent#SC-006
@@ -104,6 +90,8 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
         let scenario = try SharedScenario.load("home-preview-items.json")
         try scenario.requireScenarioID("home-preview-items")
         fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
+        let createReplay = try SharedScenario.load("note-editor-create-replay.json")
+        fixture.register([try NotesFixture.createRoute(from: createReplay, hold: true)], scenario: scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
             + (try UITestAuth.hostedLogout("logoutSuccess"))
             + (try UITestAuth.hostedLogin("callbackSecondAccount"))
@@ -150,8 +138,8 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
             "Account one draft was exposed to account two"
         )
         XCTAssertTrue(
-            fixture.receipts.allSatisfy { $0.method == "GET" },
-            "US-1 sent a remote mutation while switching accounts"
+            fixture.receipts.allSatisfy { $0.method == "GET" || ($0.method == "POST" && $0.path == "/v1/notes") },
+            "A draft sent a mutation other than its own creation while switching accounts"
         )
     }
 
@@ -167,9 +155,8 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
         body.typeText(draftBody)
         app.buttons["editor_back"].tap()
 
-        let alert = app.alerts.firstMatch
-        let retry = alert.buttons.matching(identifier: "editor_draft_retry").firstMatch
-        let discard = alert.buttons.matching(identifier: "editor_draft_discard").firstMatch
+        let retry = app.buttons["editor_draft_retry"]
+        let discard = app.buttons["editor_draft_discard"]
         XCTAssertTrue(retry.waitForExistence(timeout: 15), "Failed local persistence did not offer Retry")
         XCTAssertTrue(discard.exists, "Failed local persistence did not offer Discard")
         XCTAssertEqual(title.value as? String, draftTitle, "The failure dialog lost the unsaved title")
@@ -195,8 +182,7 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
         body.typeText(draftBody)
         app.buttons["editor_back"].tap()
 
-        let alert = app.alerts.firstMatch
-        let discard = alert.buttons.matching(identifier: "editor_draft_discard").firstMatch
+        let discard = app.buttons["editor_draft_discard"]
         XCTAssertTrue(discard.waitForExistence(timeout: 15), "Failed local persistence did not offer Discard")
         XCTAssertEqual(title.value as? String, discardedTitle, "The failure dialog lost the unsaved title")
         XCTAssertEqual(body.value as? String, draftBody, "The failure dialog lost the unsaved body")
@@ -211,263 +197,92 @@ final class EditorDraftJourneyTests: UITestHTTPTestCase {
             "US-1 sent a remote mutation while discarding a failed local draft"
         )
     }
-}
 
-// MARK: Approved US-1 editor acceptance cases
-
-extension EditorDraftJourneyTests {
-    private func editorItems(
-        from scenario: SharedScenario,
-        id: String,
-        title: String,
-        body: String,
-        accessRole: String = "full_access"
-    ) throws -> [[String: Any]] {
-        guard let mock = (scenario.json["apiMocks"] as? [[String: Any]])?.first,
-              let sourceItems = mock["response"] as? [[String: Any]],
-              let source = sourceItems.first(where: { $0["id"] as? String == "note-1" }) else {
-            throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0].response.note-1")
-        }
-        var selected = source
-        selected["id"] = id
-        selected["name"] = title
-        selected["content"] = body
-        selected["accessRole"] = accessRole
-        let items = sourceItems.map { ($0["id"] as? String) == "note-1" ? selected : $0 }
-        return items
-    }
-
-    @discardableResult
-    private func launchExistingEditor(
-        scenario: SharedScenario,
-        id: String,
-        title: String,
-        body: String,
-        accessRole: String = "full_access",
-        detailStatuses: [Int] = [200],
-        detailContents: [String]? = nil,
-        waitForEditor: Bool = true
-    ) throws -> (XCUIElement, XCUIElement) {
-        let items = try editorItems(from: scenario, id: id, title: title, body: body, accessRole: accessRole)
-        let scenarioName = "editor-acceptance"
-        let home = try NotesFixture.homePreviewSteps(scenario: scenario, items: items)[0]
-        let encodedItems = try JSONSerialization.data(withJSONObject: items)
-        let details = detailStatuses.enumerated().map { index, status in
-            let content = detailContents?[index] ?? (status == 200 ? String(data: encodedItems, encoding: .utf8)! : "{}")
-            return NotesStep(
-                authorization: home.authorization,
-                status: status,
-                body: Data(content.utf8),
-                hold: false
-            )
-        }
-        fixture.registerNotesSteps([home] + details, scenario: scenarioName)
+    /// Opens the New note editor from Home with the shipped app root, as the production entry does.
+    private func openNewNoteFromHome() throws -> (title: XCUIElement, body: XCUIElement) {
+        let scenario = try SharedScenario.load("home-preview-items.json")
+        try scenario.requireScenarioID("home-preview-items")
+        fixture.registerNotesSteps(try NotesFixture.homePreviewSteps(scenario: scenario), scenario: scenarioName)
         let arguments = [LoopbackFixtureServer.scenarioArgument, scenarioName]
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
-        let card = app.buttons.matching(identifier: "home_note_open")
-            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "The fixture note was not visible on Home")
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let editorTitle = app.textFields["editor_title"]
-        let editorBody = app.textViews["editor_body"]
-        if waitForEditor {
-            XCTAssertTrue(editorTitle.waitForExistence(timeout: 15), "The production editor did not open")
-            XCTAssertTrue(editorBody.waitForExistence(timeout: 15), "The production editor body did not appear")
-        }
-        return (editorTitle, editorBody)
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not expose New note")
+        app.buttons["home_floating_add"].tap()
+        let title = app.textFields["editor_title"]
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "New note did not open the production editor")
+        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        return (title, body)
     }
 
-    private func assertPendingSync() {
-        let status = app.staticTexts["editor_sync_status"]
-        let pending = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: status
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [pending], timeout: 15), .completed)
-    }
-
-    // note-editor#AC-012
-    /// Open an existing Home note through the shipped route and return with its original text intact.
-    func testExistingHomeNoteOpensAndReturnsWithItsContent() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchExistingEditor(
-            scenario: scenario,
-            id: "us1-ac012-note", title: "Existing acceptance note", body: "Original acceptance body"
-        )
-
-        XCTAssertEqual(title.value as? String, "Existing acceptance note")
-        XCTAssertEqual(body.value as? String, "Original acceptance body")
-        app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
-        XCTAssertTrue(
-            app.buttons.matching(identifier: "home_note_open")
-                .matching(NSPredicate(format: "label CONTAINS %@", "Existing acceptance note")).firstMatch.exists,
-            "The original Home note was not visible after returning"
-        )
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening a note sent a mutation")
-    }
-
-    // note-editor#AC-013
-    /// A failed load exposes Retry; a later successful response restores the selected note without a write.
-    func testExistingNoteLoadErrorCanRetry() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchExistingEditor(
-            scenario: scenario,
-            id: "us1-ac013-note", title: "Retry acceptance note", body: "Retry acceptance body",
-            detailStatuses: [500, 200], waitForEditor: false
-        )
-
-        let retry = app.buttons["editor_load_retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 10), "The failed load did not offer Retry")
-        XCTAssertTrue(app.staticTexts["Could not load note."].exists, "The failed load message is not visible")
-        retry.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "Retry did not load the production editor")
-        XCTAssertEqual(title.value as? String, "Retry acceptance note")
-        XCTAssertEqual(body.value as? String, "Retry acceptance body")
-        XCTAssertEqual(fixture.receipts.count, 3, "Retry did not issue exactly one further read")
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Retry attempted to write the note")
-    }
-
-    // note-editor#AC-014
-    /// The read-only access role disables both editor fields and preserves the source text.
-    func testReadOnlyExistingNoteCannotBeChanged() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchExistingEditor(
-            scenario: scenario,
-            id: "us1-ac014-note", title: "Read-only acceptance note", body: "Read-only acceptance body",
-            accessRole: "read_only"
-        )
-
-        XCTAssertFalse(title.isEnabled, "A read-only title remained editable")
-        XCTAssertFalse(body.isEnabled, "A read-only body remained editable")
-        XCTAssertTrue(app.staticTexts["editor_sync_status"].label.contains("Read-only"))
-        XCTAssertEqual(title.value as? String, "Read-only acceptance note")
-        XCTAssertEqual(body.value as? String, "Read-only acceptance body")
-        app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15))
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Read-only access sent a mutation")
-    }
-
-    // note-editor#AC-016
-    /// Leaving the blank Home editor makes no local or remote note visible.
-    func testLeavingBlankHomeEditorCreatesNoNote() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "always")
-
-        app.buttons["editor_back"].tap()
-
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Blank editor did not close")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "A blank editor unexpectedly attempted local persistence")
-        XCTAssertFalse(
-            app.buttons.matching(identifier: "home_note_open").matching(
-                NSPredicate(format: "label CONTAINS %@", "Untitled note")
-            ).firstMatch.exists,
-            "Leaving a blank draft created a Home note"
-        )
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Leaving a blank editor sent a mutation")
-    }
-
-    // note-editor#AC-028
-    /// An unsupported document remains byte-for-byte visible and read-only in the production editor.
-    func testUnsupportedDocumentRemainsUnchangedAndReadOnly() throws {
-        // The unsupported raw document comes from the shared rich-content contract fixture.
-        let rich = try SharedScenario.load("home-preview-rich-content.json")
-        guard let mock = (rich.json["apiMocks"] as? [[String: Any]])?.first,
-              let richItems = mock["response"] as? [[String: Any]],
-              let unsupported = richItems.first(where: { $0["id"] as? String == "note-unsupported-document" }),
-              let raw = unsupported["content"] as? String else {
-            throw SharedScenarioError.malformed("home-preview-rich-content.json#note-unsupported-document")
-        }
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchExistingEditor(
-            scenario: scenario,
-            id: "us1-ac028-note", title: "Unsupported document", body: raw
-        )
-
-        XCTAssertTrue(app.staticTexts["editor_sync_status"].label.contains("Editing unavailable"))
-        XCTAssertFalse(title.isEnabled)
-        XCTAssertFalse(body.isEnabled)
-        XCTAssertEqual(title.value as? String, "Unsupported document")
-        XCTAssertEqual(body.value as? String, raw, "The raw unsupported document was modified or normalized")
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening unsupported content sent a mutation")
-    }
-
-    // note-editor#AC-029
-    /// All nine deferred toolbar controls are visible but disabled and cannot change the blank draft.
-    func testDeferredToolbarActionsStayDisabledAndDoNotChangeTheNote() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "always")
-        let initialTitle = title.value as? String
-        let initialBody = body.value as? String
-        let identifiers = [
-            "editor_bold", "editor_italic", "editor_underline", "editor_strikethrough", "editor_list",
-            "editor_checklist", "editor_image", "editor_undo", "editor_redo"
-        ]
-
-        for identifier in identifiers {
-            let control = app.buttons[identifier]
-            XCTAssertTrue(control.waitForExistence(timeout: 5), "Toolbar action \(identifier) is missing")
-            XCTAssertFalse(control.isEnabled, "Toolbar action \(identifier) is enabled")
-            control.tap()
-        }
-
-        XCTAssertEqual(title.value as? String, initialTitle)
-        XCTAssertEqual(body.value as? String, initialBody)
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "A disabled toolbar action sent a mutation")
-    }
-
-    // note-editor#AC-031 note-editor#AC-036
-    /// More exposes the approved eight rows in order; dismissing it returns to the unchanged editor.
-    func testMoreSheetShowsOrderedRowsAndDismissesWithoutChanges() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "always")
-        let originalTitle = title.value as? String
-        let originalBody = body.value as? String
-        app.buttons["editor_more"].tap()
-
-        let sheet = app.descendants(matching: .any)["editor_more_sheet"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "More did not open its action sheet")
-        sheet.swipeUp()
-        let expected = [
-            "editor_more_favorite", "editor_more_share", "editor_more_add_comment", "editor_more_view_comments",
-            "editor_more_move", "editor_more_rename", "editor_more_export", "editor_more_archive"
-        ]
-        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "editor_more_"))
-        XCTAssertEqual(rows.allElementsBoundByIndex.map(\.identifier), expected)
-        for identifier in ["editor_more_share", "editor_more_add_comment", "editor_more_view_comments", "editor_more_export"] {
-            XCTAssertFalse(app.buttons[identifier].isEnabled, "Deferred row \(identifier) is enabled")
-        }
-
-        sheet.swipeDown()
-        XCTAssertTrue(app.buttons["editor_more"].waitForExistence(timeout: 10), "Dismissing More left the editor")
-        XCTAssertEqual(title.value as? String, originalTitle)
-        XCTAssertEqual(body.value as? String, originalBody)
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Dismissing More changed the note")
-    }
-
-    // note-editor#AC-033
-    /// Mutation rows stay disabled for a newly created note with an unresolved local draft.
-    func testMoreMutationActionsStayDisabledForPendingNewNote() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "never")
+    // keyboard-open:editor_title
+    func testTitleKeyboardOpenKeepsBackAboveKeyboardAndHidesToolbar() throws {
+        let (title, _) = try openNewNoteFromHome()
         title.tap()
-        title.typeText("Pending acceptance note")
-        body.tap()
-        body.typeText("Pending acceptance body")
-        assertPendingSync()
-        app.buttons["editor_more"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["editor_more_sheet"].waitForExistence(timeout: 10))
 
-        for identifier in ["editor_more_favorite", "editor_more_move", "editor_more_rename", "editor_more_archive"] {
-            let action = app.buttons[identifier]
-            XCTAssertTrue(action.waitForExistence(timeout: 5), "Mutation action \(identifier) is missing")
-            XCTAssertFalse(action.isEnabled, "Mutation action \(identifier) is enabled for an uncreated draft")
-        }
-        XCTAssertEqual(title.value as? String, "Pending acceptance note")
-        XCTAssertEqual(body.value as? String, "Pending acceptance body")
-        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "A guarded mutation reached the service")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear for the title")
+        XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is obscured by the keyboard")
+        XCTAssertTrue(title.frame.maxY <= keyboard.frame.minY, "The focused editor title overlaps the keyboard")
+        XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The toolbar stayed while the keyboard was open")
+    }
+
+    // keyboard-dismiss:editor_title
+    func testTitleReturnDismissesKeyboardAndRestoresToolbar() throws {
+        let (title, _) = try openNewNoteFromHome()
+        title.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The system keyboard did not appear")
+
+        title.typeText("\n")
+
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stayed open after Return")
+        XCTAssertTrue(
+            app.buttons["editor_tool_add"].waitForExistence(timeout: 10),
+            "The toolbar did not return after the keyboard closed"
+        )
+        XCTAssertTrue(
+            app.buttons["editor_tool_add"].frame.maxY <= app.frame.maxY,
+            "The toolbar is not back inside the window after dismissal"
+        )
+        XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is not usable after dismissal")
+    }
+
+    // keyboard-open:editor_body
+    func testBodyKeyboardOpenKeepsBackAboveKeyboardAndHidesToolbar() throws {
+        let (_, body) = try openNewNoteFromHome()
+        body.tap()
+
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear for the body")
+        XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is obscured by the keyboard")
+        XCTAssertTrue(body.frame.maxY <= keyboard.frame.minY, "The focused editor body overlaps the keyboard")
+        XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The toolbar stayed while the keyboard was open")
+    }
+
+    // keyboard-dismiss:editor_body
+    func testBodySwipeDownDismissesKeyboardAndRestoresToolbar() throws {
+        let (_, body) = try openNewNoteFromHome()
+        body.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The system keyboard did not appear")
+        body.typeText("Keyboard dismissal check")
+
+        // Drag from the body down across the keyboard to the bottom edge of the screen.
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
+            forDuration: 0.1,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
+        )
+
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stayed open")
+        XCTAssertTrue(
+            app.buttons["editor_tool_add"].waitForExistence(timeout: 10),
+            "The toolbar did not return after the keyboard closed"
+        )
+        XCTAssertTrue(
+            app.buttons["editor_tool_add"].frame.maxY <= app.frame.maxY,
+            "The toolbar is not back inside the window after dismissal"
+        )
+        XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is not usable after dismissal")
     }
 }

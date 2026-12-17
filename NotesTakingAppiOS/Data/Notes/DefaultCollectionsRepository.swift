@@ -7,7 +7,7 @@ struct DefaultCollectionsRepository: CollectionsRepository {
     var deviceIDs = DeviceIdentifierStore()
 
     func loadCollections(for identity: SessionIdentity) async throws -> NoteCollections {
-        let items = try await authorized(for: identity) { (token: String) async throws -> [NoteItemDTO]? in
+        let items = try await credentials.authorized(for: identity) { (token: String) async throws -> [NoteItemDTO]? in
             guard case .items(let items) = try await service.listAllItems(accessToken: token) else { return nil }
             return items
         }
@@ -21,45 +21,38 @@ struct DefaultCollectionsRepository: CollectionsRepository {
         sortKey: String,
         for identity: SessionIdentity
     ) async throws {
-        let body = CreateItemRequestDTO(
-            parentId: parentId,
-            name: name,
-            content: isFolder ? nil : "",
-            sortKey: sortKey,
-            deviceId: deviceIDs.deviceID()
+        guard isFolder else {
+            try await createNote(
+                id: UUID().uuidString, parentId: parentId, name: name, sortKey: sortKey, for: identity
+            )
+            return
+        }
+        let body = CreateFolderRequestDTO(
+            parentId: parentId, name: name, sortKey: sortKey, deviceId: deviceIDs.deviceID()
         )
-        _ = try await authorized(for: identity) { (token: String) async throws -> Bool? in
-            guard case .created = try await service.createItem(accessToken: token, isFolder: isFolder, request: body)
+        _ = try await credentials.authorized(for: identity) { (token: String) async throws -> Bool? in
+            guard case .created = try await service.createFolder(accessToken: token, request: body)
             else { return nil }
             return true
         }
     }
 
-    /// One authorized call: a rejected token is renewed and the call replayed at most once. `nil` means rejected.
-    /// An answer from a session that ended or changed while the request ran is discarded.
-    private func authorized<Result>(
-        for identity: SessionIdentity,
-        _ call: (String) async throws -> Result?
-    ) async throws -> Result {
-        var grant = try await protectedGrant { try await credentials.accessGrant(for: identity) }
-        var replayed = false
-        while true {
-            let answer: Result?
-            do {
-                answer = try await call(grant.accessToken)
-            } catch {
-                throw NoteTitleError.unavailable
+    func createNote(
+        id: String,
+        parentId: String?,
+        name: String,
+        sortKey: String,
+        for identity: SessionIdentity
+    ) async throws {
+        let body = CreateNoteRequestDTO(
+            id: id, parentId: parentId, name: name, content: "", sortKey: sortKey, deviceId: deviceIDs.deviceID()
+        )
+        _ = try await credentials.authorized(for: identity) { (token: String) async throws -> Bool? in
+            switch try await service.createNote(accessToken: token, request: body) {
+            case .item: return true
+            case .conflict: throw NotesServiceError.unexpectedStatus(409)
+            case .unauthorized: return nil
             }
-            if let answer {
-                _ = try await protectedGrant { try await credentials.accessGrant(for: identity) }
-                return answer
-            }
-            if replayed {
-                await credentials.invalidate(grant)
-                throw NoteTitleError.sessionEnded
-            }
-            replayed = true
-            grant = try await protectedGrant { try await credentials.renewAfterRejection(of: grant) }
         }
     }
 

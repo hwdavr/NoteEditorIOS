@@ -9,41 +9,85 @@ struct EditorInitialNote: Sendable {
     let access: Access
     let isNew: Bool
     let isFavorite: Bool
+    /// The stored revision and content the body was read from; `nil` and empty for a note not yet created.
+    var version: Int64?
+    var content = ""
+    var parentId: String?
+}
+
+struct EditorDependencies: Sendable {
+    let load: LoadEditorNote
+    let drafts: EditorDraftUseCase
+    let sync: SyncEditorNote?
 }
 
 struct EditorState {
     enum Phase { case loading, ready, loadError }
     enum SaveStatus { case none, writing, saved, error }
+    /// Steps of conflict recovery; the draft and the latest saved version are never merged automatically.
+    enum Conflict { case dialog, draft, loadingLatest, latest, latestError }
     var phase: Phase = .loading
     var title = ""
     var body = ""
     var status: SaveStatus = .none
     var leaveError = false
+    var saveError = false
+    var conflict: Conflict?
+    /// The draft shown for copying.
+    var draftText: DraftText?
+    var isFavorite = false
     var more = false
 }
 
-/// Coordinates serialized local draft writes; it never contacts the remote service.
+/// Writes every edit to the local draft first, then synchronizes it; see `EditorViewModel+Sync`.
 @MainActor @Observable
 final class EditorViewModel {
-    private(set) var state = EditorState()
+    var state = EditorState()
     let note: EditorInitialNote
-    @ObservationIgnored private let drafts: EditorDraftUseCase
-    @ObservationIgnored private let onBack: () -> Void
-    @ObservationIgnored private var generation: UInt64 = 0
-    @ObservationIgnored private var persistedGeneration: UInt64?
-    @ObservationIgnored private var revision: UInt64 = 0
-    @ObservationIgnored private var savedRevision: UInt64 = 0
-    @ObservationIgnored private var writing = false
+    @ObservationIgnored let drafts: EditorDraftUseCase
+    @ObservationIgnored let send: SyncEditorNote?
+    @ObservationIgnored let loader: LoadEditorNote?
+    @ObservationIgnored let onSessionEnded: () -> Void
+    @ObservationIgnored let onSaved: () -> Void
+    @ObservationIgnored let onBack: () -> Void
+    @ObservationIgnored let items: ItemActionsViewModel?
+    @ObservationIgnored var pendingAction: ManageAction?
+    @ObservationIgnored var actionStale = false
+    @ObservationIgnored var parentId: String?
+    var sync = DraftSync()
+    @ObservationIgnored var latest: EditorNote?
+    @ObservationIgnored var generation: UInt64 = 0
+    @ObservationIgnored var persistedGeneration: UInt64?
+    @ObservationIgnored var revision: UInt64 = 0
+    @ObservationIgnored var savedRevision: UInt64 = 0
+    @ObservationIgnored var writeTail: Task<Void, Never>?
+    @ObservationIgnored var syncDelay: Task<Void, Never>?
+    var syncing = false
     @ObservationIgnored private var leaving = false
+    @ObservationIgnored var left = false
 
     init(note: EditorInitialNote, drafts: EditorDraftUseCase,
+         send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
+         onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
          onBack: @escaping () -> Void) {
         self.note = note
         self.drafts = drafts
+        self.send = send
+        self.loader = loader
+        self.onSessionEnded = onSessionEnded
+        self.onSaved = onSaved
         self.onBack = onBack
+        self.items = items
+        parentId = note.parentId
+        state.isFavorite = note.isFavorite
+        items?.onChanged = { [weak self] _ in self?.actionApplied() }
     }
 
-    var editable: Bool { if case .editable = note.access { return true }; return false }
+    var editable: Bool {
+        guard case .editable = note.access, !actionRunning else { return false }
+        guard let conflict = state.conflict else { return true }
+        return conflict == .latest && latest?.access == .full && latest?.document != nil
+    }
 
     func load() async {
         state.phase = .loading
@@ -51,39 +95,80 @@ final class EditorViewModel {
             let draft = try await drafts.load(id: note.id)
             state.title = note.title
             state.body = note.body
+            sync = DraftSync(version: note.version, title: note.title, content: note.content)
             if editable, let draft {
                 state.title = draft.title
                 state.body = draft.body
                 generation = draft.generation
                 persistedGeneration = draft.generation
                 state.status = .saved
+                if let stored = draft.sync {
+                    sync = stored
+                    showSavedNoteBesideKeptDraft()
+                } else if note.version != nil && isDirty {
+                    // The revision this draft started from is unknown, so it must not overwrite the saved note.
+                    sync.conflict = true
+                }
             }
             state.phase = .ready
+            if sync.conflict {
+                showConflict()
+            } else if persistedGeneration != nil {
+                scheduleSync(after: .zero)
+            }
         } catch {
             state.phase = .loadError
         }
     }
 
+    /// A draft that only keeps conflict text holds no edits, so the newer saved note is shown and edited.
+    private func showSavedNoteBesideKeptDraft() {
+        guard sync.kept != nil, sync.sent == nil, !sync.conflict, !isDirty, note.version != nil else { return }
+        sync.version = note.version
+        sync.title = note.title
+        sync.content = note.content
+        state.title = note.title
+        state.body = note.body
+    }
+
     func setTitle(_ value: String) { edit(title: value, body: state.body) }
     func setBody(_ value: String) { edit(title: state.title, body: value) }
     private func edit(title: String, body: String) {
-        guard editable, state.phase == .ready, !leaving else { return }
+        guard editable, state.phase == .ready, !leaving, title != state.title || body != state.body else { return }
+        if state.conflict == .latest { adoptLatest() }
         state.title = title
         state.body = body
         revision += 1
         state.status = .writing
-        Task { await flush() }
+        state.saveError = false
+        Task {
+            if await flush() { scheduleSync(after: .milliseconds(800)) }
+        }
     }
 
+    /// Never created and empty: there is nothing to keep.
     private var blankNew: Bool {
-        note.isNew && state.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        sync.version == nil && sync.sent == nil
+            && state.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && state.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private func flush() async {
-        guard !writing else { return }
-        writing = true
-        defer { writing = false }
+    /// Writes are serialized; `true` once the current text and sync data are stored.
+    @discardableResult
+    func flush() async -> Bool {
+        let previous = writeTail
+        let task = Task {
+            await previous?.value
+            await drain()
+        }
+        writeTail = task
+        await task.value
+        return savedRevision == revision
+    }
+
+    private func drain() async {
+        // A write queued behind a failed leave write must not retry and depart behind the shown error.
+        guard !state.leaveError else { return }
         while savedRevision != revision {
             let target = revision
             do {
@@ -97,7 +182,9 @@ final class EditorViewModel {
                 } else {
                     guard generation < UInt64.max else { throw EditorDraftError.staleGeneration }
                     generation += 1
-                    let draft = EditorDraft(title: state.title, body: state.body, generation: generation)
+                    let draft = EditorDraft(
+                        title: draftTitle, body: draftBody, generation: generation, sync: sync
+                    )
                     try await drafts.persist(draft, id: note.id)
                     persistedGeneration = generation
                 }
@@ -109,19 +196,31 @@ final class EditorViewModel {
                 return
             }
         }
-        if leaving { onBack() }
+        if leaving && !left { depart() }
+    }
+
+    /// While a conflict is unresolved the stored draft stays the user's text, not the latest one on screen.
+    private var draftTitle: String { sync.conflict ? state.draftText?.title ?? state.title : state.title }
+    private var draftBody: String { sync.conflict ? state.draftText?.body ?? state.body : state.body }
+
+    private func depart() {
+        left = true
+        onBack()
+        scheduleSync(after: .zero)
     }
 
     func leave() {
         guard !state.leaveError else { return }
-        guard state.phase == .ready, editable else { onBack(); return }
+        guard state.phase == .ready, case .editable = note.access else { onBack(); return }
         leaving = true
-        if savedRevision == revision && !writing { onBack() } else { Task { await flush() } }
+        if savedRevision == revision { depart() } else { Task { await flush() } }
     }
     func retry() {
         state.leaveError = false
         state.status = .writing
-        Task { await flush() }
+        Task {
+            if await flush() { scheduleSync(after: .zero) }
+        }
     }
     func discardAndLeave() {
         Task {
@@ -131,6 +230,7 @@ final class EditorViewModel {
                         throw EditorDraftError.staleGeneration
                     }
                 }
+                left = true
                 onBack()
             } catch { state.leaveError = true }
         }

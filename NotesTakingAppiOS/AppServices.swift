@@ -13,6 +13,7 @@ final class AppServices {
     let collectionsRepository: CollectionsRepository
     private var editorNotes: (any EditorNoteRepository)?
     private var editorDrafts: (any EditorDraftRepository)?
+    private var editorSync: (any NoteSyncRepository)?
 
     init(
         sessionRepository: SessionRepository,
@@ -74,6 +75,7 @@ final class AppServices {
             collectionsRepository: DefaultCollectionsRepository(service: notesService, credentials: repository)
         )
         services.editorNotes = DefaultEditorNoteRepository(service: notesService, credentials: repository)
+        services.editorSync = DefaultNoteSyncRepository(service: notesService, credentials: repository)
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("EditorDrafts", isDirectory: true)
         let draftStore = EditorDraftStore(
@@ -114,10 +116,14 @@ final class AppServices {
         )
     }
 
-    func editorDependencies(identity: SessionIdentity) -> (LoadEditorNote, EditorDraftUseCase)? {
+    func editorDependencies(identity: SessionIdentity) -> EditorDependencies? {
         guard let editorNotes, let editorDrafts else { return nil }
-        return (LoadEditorNote(repository: editorNotes, identity: identity),
-                EditorDraftUseCase(repository: editorDrafts, identity: identity))
+        let load = LoadEditorNote(repository: editorNotes, identity: identity)
+        return EditorDependencies(
+            load: load,
+            drafts: EditorDraftUseCase(repository: editorDrafts, identity: identity),
+            sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) }
+        )
     }
 
     func makeAuthViewModel() -> AuthViewModel {

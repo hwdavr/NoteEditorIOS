@@ -147,7 +147,8 @@ private struct EditorDestination: View {
             }
         }
         model = EditorViewModel(
-            note: note, drafts: dependencies.drafts, send: dependencies.sync, loader: dependencies.load, items: makeItems(),
+            note: note, drafts: dependencies.drafts, send: dependencies.sync, loader: dependencies.load,
+            items: makeItems(),
             onSessionEnded: onSessionEnded, onSaved: onSaved, onBack: onBack
         )
     }

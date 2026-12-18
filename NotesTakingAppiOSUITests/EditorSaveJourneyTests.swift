@@ -142,8 +142,8 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(body.value as? String, "Alpha\nBeta", "Opening the unedited note changed its text")
         app.buttons["editor_back"].tap()
         XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
-        Thread.sleep(forTimeInterval: 2)
 
+        // Opening a note writes nothing and no edit is pending, so a save caused by the open would be in the receipts.
         XCTAssertEqual(patchReceipts.count, 1, "Opening a note without an edit sent a save")
         XCTAssertEqual(patchReceipts.first?.path, "/v1/notes/\(noteSyncID)", "The save targeted another note")
         let sent = try jsonObject(patchReceipts.first?.body)

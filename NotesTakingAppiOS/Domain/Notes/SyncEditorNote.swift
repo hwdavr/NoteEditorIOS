@@ -1,6 +1,6 @@
 import Foundation
 
-/// Creates or saves one snapshot, and reconciles a create whose note already differs.
+/// Creates or saves one snapshot, and reconciles a create or a replayed save whose outcome was unknown.
 struct SyncEditorNote: Sendable {
     private let repository: any NoteSyncRepository
     private let load: LoadEditorNote
@@ -17,17 +17,31 @@ struct SyncEditorNote: Sendable {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func callAsFunction(id: String, _ snapshot: NoteSnapshot, expectedVersion: Int64?) async throws -> NoteSaveOutcome {
-        if let expectedVersion {
-            return try await repository.save(
-                id: id, snapshot, expectedVersion: expectedVersion, for: identity
-            )
+    /// A first send goes straight out. A replay follows an exchange whose outcome is unknown, so a save is first
+    /// compared with the stored note: equal text is acknowledged, the same version is resent, anything else conflicts.
+    func callAsFunction(
+        id: String, _ snapshot: NoteSnapshot, expectedVersion: Int64?, replay: Bool = false
+    ) async throws -> NoteSaveOutcome {
+        guard let expectedVersion else {
+            let outcome = try await repository.create(id: id, snapshot, for: identity)
+            guard outcome == .conflict else { return outcome }
+            return try await reconciled(id: id, snapshot) ?? .conflict
         }
-        let outcome = try await repository.create(id: id, snapshot, for: identity)
-        guard outcome == .conflict else { return outcome }
-        let stored = try await load(id: id)
+        if replay {
+            let stored = try await load(id: id)
+            if let saved = Self.saved(stored, snapshot) { return saved }
+            guard stored.version == expectedVersion else { return .conflict }
+        }
+        return try await repository.save(id: id, snapshot, expectedVersion: expectedVersion, for: identity)
+    }
+
+    private func reconciled(id: String, _ snapshot: NoteSnapshot) async throws -> NoteSaveOutcome? {
+        Self.saved(try await load(id: id), snapshot)
+    }
+
+    private static func saved(_ stored: EditorNote, _ snapshot: NoteSnapshot) -> NoteSaveOutcome? {
         guard stored.title == snapshot.title, stored.rawContent == snapshot.content,
-              let version = stored.version else { return .conflict }
+              let version = stored.version else { return nil }
         return .saved(SavedNote(version: version))
     }
 }

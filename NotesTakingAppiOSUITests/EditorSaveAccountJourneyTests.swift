@@ -107,7 +107,7 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         fixture.releaseHeldResponses()
 
         XCTAssertTrue(waitForPatches(2), "The newer edit was never saved")
-        Thread.sleep(forTimeInterval: 1)
+        // The newer save went out after the older answer was applied, so the screen already shows the final text.
         XCTAssertEqual(body.value as? String, "First\nNewer", "The older save response replaced the newer edit")
         let newer = try jsonObject(patchReceipts[1].body)
         XCTAssertEqual(try paragraphs(of: newer["content"] as? String).last, "block-2=Newer",
@@ -121,7 +121,8 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         try launchSaveHome(
             scenario: syncSave,
             items: [try draftItem()],
-            refetches: Array(repeating: [try savedCopy(noteSyncID)], count: 6),
+            // The first GET after the failed save is Retry's reconciliation read: the failed save was not stored.
+            refetches: [[try draftItem()]] + Array(repeating: [try savedCopy(noteSyncID)], count: 5),
             patchOutcomes: ["read-only", "saved"]
         )
         openHomeNote(containing: "Draft")
@@ -133,7 +134,6 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         retry.tap()
 
         XCTAssertTrue(waitForPatches(2), "Retry did not send a save")
-        Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(patchReceipts.count, 2, "Retry sent more than one save")
         XCTAssertEqual(
             try paragraphs(of: try jsonObject(patchReceipts[1].body)["content"] as? String),

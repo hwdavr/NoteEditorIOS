@@ -20,61 +20,82 @@ extension EditorViewModel {
     }
 
     private func synchronize() async {
-        guard let send, case .editable = note.access, state.phase == .ready,
+        guard send != nil, case .editable = note.access, state.phase == .ready,
               !syncing, !sync.conflict, !state.saveError else { return }
         syncing = true
         defer { syncing = false }
         while true {
-            if sync.sent == nil {
-                guard isDirty else {
-                    await settle()
-                    // An edit made while the draft was being removed is sent in this same run.
-                    guard isDirty else { return }
-                    continue
-                }
-                guard SyncEditorNote.canSend(title: state.title) else { return }
-                guard let content = try? NoteDocument(content: sync.content)?.saving(state.body) else {
-                    state.saveError = true
-                    return
-                }
-                sync.sent = NoteSnapshot(title: state.title, content: content)
-                revision += 1
+            // A request kept from an earlier exchange has an unknown outcome and is reconciled before it is resent.
+            let replaying = sync.sent != nil
+            switch await stage() {
+            case .stop: return
+            case .again: continue
+            case .ready: break
             }
-            // The snapshot is stored before it leaves the device.
-            guard await flush(), let sent = sync.sent else { return }
-            do {
-                switch try await send(id: note.id, sent, expectedVersion: sync.version) {
-                case .saved(let saved):
-                    // On failure the request stays unconfirmed, so its replay moves the draft later.
-                    if sync.kept != nil {
-                        guard await archiveConflictDraft() else { return }
-                    }
-                    sync.version = saved.version
-                    sync.title = sent.title
-                    sync.content = sent.content
-                    sync.sent = nil
-                    revision += 1
-                case .conflict:
-                    sync.sent = nil
-                    sync.conflict = true
-                    revision += 1
-                    // After leaving, reopening replays the stored request and reports the conflict.
-                    if !left {
-                        showConflict()
-                        await flush()
-                    }
-                    return
-                }
-            } catch EditorNoteError.sessionEnded {
-                onSessionEnded()
-                return
-            } catch EditorNoteError.sessionChanged {
-                return
-            } catch {
-                state.saveError = !left
-                return
-            }
+            guard await exchange(replaying: replaying) else { return }
         }
+    }
+
+    private enum Staging { case ready, again, stop }
+
+    /// Stores the snapshot to send, unless one is already waiting for its answer.
+    private func stage() async -> Staging {
+        if sync.sent != nil { return .ready }
+        guard isDirty else {
+            await settle()
+            // An edit made while the draft was being removed is sent in this same run.
+            return isDirty ? .again : .stop
+        }
+        guard SyncEditorNote.canSend(title: state.title) else { return .stop }
+        guard let content = try? NoteDocument(content: sync.content)?.saving(state.body) else {
+            state.saveError = true
+            return .stop
+        }
+        sync.sent = NoteSnapshot(title: state.title, content: content)
+        revision += 1
+        return .ready
+    }
+
+    /// One exchange with the service; true when the snapshot was saved and another may follow.
+    private func exchange(replaying: Bool) async -> Bool {
+        // The snapshot is stored before it leaves the device.
+        guard await flush(), let sent = sync.sent, let send else { return false }
+        do {
+            switch try await send(id: note.id, sent, expectedVersion: sync.version, replay: replaying) {
+            case .saved(let saved):
+                return await adopt(saved, sent)
+            case .conflict:
+                sync.sent = nil
+                sync.conflict = true
+                revision += 1
+                // After leaving, reopening replays the stored request and reports the conflict.
+                if !left {
+                    showConflict()
+                    await flush()
+                }
+                return false
+            }
+        } catch EditorNoteError.sessionEnded {
+            onSessionEnded()
+        } catch EditorNoteError.sessionChanged {
+            return false
+        } catch {
+            state.saveError = !left
+        }
+        return false
+    }
+
+    private func adopt(_ saved: SavedNote, _ sent: NoteSnapshot) async -> Bool {
+        // On failure the request stays unconfirmed, so its replay moves the draft later.
+        if sync.kept != nil {
+            guard await archiveConflictDraft() else { return false }
+        }
+        sync.version = saved.version
+        sync.title = sent.title
+        sync.content = sent.content
+        sync.sent = nil
+        revision += 1
+        return true
     }
 
     /// The saved note holds the current text.

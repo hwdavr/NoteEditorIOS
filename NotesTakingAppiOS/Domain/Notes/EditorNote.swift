@@ -43,7 +43,7 @@ struct NoteDocument: Equatable, Sendable {
             }
         }
         var old = 0
-        var blocks: [SavedDocument.Block] = []
+        var blocks: [SavedBlock] = []
         for (index, line) in lines.enumerated() {
             // Removed lines with no replacement at this position are dropped.
             while removed.contains(old) && !inserted.contains(index) { old += 1 }
@@ -57,7 +57,11 @@ struct NoteDocument: Equatable, Sendable {
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return String(decoding: try encoder.encode(SavedDocument(blocks: blocks)), as: UTF8.self)
+        let data = try encoder.encode(SavedDocument(blocks: blocks))
+        guard let document = String(bytes: data, encoding: .utf8) else {
+            throw CocoaError(.fileWriteInapplicableStringEncoding)
+        }
+        return document
     }
 
     private static func paragraph(_ block: [String: Any]) -> Paragraph? {
@@ -88,23 +92,23 @@ struct NoteDocument: Equatable, Sendable {
     private static func isBoolean(_ number: NSNumber) -> Bool {
         CFGetTypeID(number) == CFBooleanGetTypeID()
     }
+}
 
-    private struct SavedDocument: Encodable {
-        struct Block: Encodable {
-            struct Child: Encodable {
-                let text: String
-                var marks: [String] = []
-            }
+private struct SavedChild: Encodable {
+    let text: String
+    var marks: [String] = []
+}
 
-            let id: String
-            var type = "paragraph"
-            let children: [Child]
-            var checked = false
-        }
+private struct SavedBlock: Encodable {
+    let id: String
+    var type = "paragraph"
+    let children: [SavedChild]
+    var checked = false
+}
 
-        var version = 1
-        let blocks: [Block]
-    }
+private struct SavedDocument: Encodable {
+    var version = 1
+    let blocks: [SavedBlock]
 }
 
 /// The note as the service stores it; `rawContent` is never rewritten by opening it.

@@ -177,8 +177,11 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
         )
     }
 
-    /// Edits the open draft to "Plan" and "First / Second" and waits until its first save was sent.
-    func editDraftAndWaitForFirstSave() {
+    /// Edits the open draft to "Plan" and "First / Second" and waits until its first save was sent. The title edit
+    /// autosaves 800 ms after it, so a first save answered with a conflict would lock the body while it is still being
+    /// typed; `answerAfterEdit` therefore needs the first save held (`heldPatch: 0`) and releases it only once both
+    /// edits are typed.
+    func editDraftAndWaitForFirstSave(answerAfterEdit: Bool = false) {
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
         XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
@@ -186,6 +189,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
         retype(title, deleting: 5, typing: "Plan")
         retype(body, deleting: 5, typing: "Second", multiline: true)
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edited note was never sent")
+        if answerAfterEdit { fixture.releaseHeldResponses() }
     }
 
     /// Polls the fixture receipts until `count` saves of this note arrived or the timeout passed.

@@ -42,17 +42,13 @@ final class EditorMoreActionsJourneyTests: EditorJourneyTestCase {
             XCTAssertTrue(waitUntilDisabled(app.buttons[identifier]),
                     "Mutation action \(identifier) stayed enabled while another action runs")
         }
-        // In flight: an edit attempt on the editor body (the edit route for AC-034). The probe is attached either way;
-        // the edit is typed only when the body is reachable.
+        // In flight: the editor body cannot take an edit. It is either covered by the action's sheet or disabled.
         let inFlightBody = app.textViews["editor_body"]
-        let reachable = inFlightBody.exists && inFlightBody.isHittable
-        let probe = XCTAttachment(string: "editor_body hittable while the held action runs: \(reachable)")
-        probe.lifetime = .keepAlways
-        add(probe)
-        if reachable {
-            inFlightBody.tap()
-            inFlightBody.typeText(" typed during action")
-        }
+        let bodyBefore = inFlightBody.value as? String
+        XCTAssertTrue(
+            !inFlightBody.exists || !inFlightBody.isHittable || !inFlightBody.isEnabled,
+            "The editor body accepts edits while the action runs"
+        )
         XCTAssertEqual(patchReceipts.count, 1, "Only the held action may be sent while it runs")
 
         fixture.releaseHeldResponses()
@@ -62,6 +58,8 @@ final class EditorMoreActionsJourneyTests: EditorJourneyTestCase {
         )
         XCTAssertTrue(app.buttons["editor_more"].waitForExistence(timeout: 15),
                 "The editor did not return after the action")
+        XCTAssertEqual(app.textViews["editor_body"].value as? String, bodyBefore,
+                "The editor text changed across the action, or the draft was discarded")
         app.buttons["editor_more"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["editor_more_sheet"].waitForExistence(timeout: 10),
                 "More did not reopen")

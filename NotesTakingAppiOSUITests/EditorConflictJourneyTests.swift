@@ -8,15 +8,16 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
     /// version.
     func testConflictStopsOverwriteAndOffersDraftAndLatest() throws {
         let syncSave = try SharedScenario.load("note-editor-sync-save.json")
-        try launchSaveHome(scenario: syncSave, items: [try draftItem()], patchOutcomes: ["conflict"])
+        try launchSaveHome(scenario: syncSave, items: [try draftItem()], patchOutcomes: ["conflict"], heldPatch: 0)
 
         openHomeNote(containing: "Draft")
-        editDraftAndWaitForFirstSave()
+        editDraftAndWaitForFirstSave(answerAfterEdit: true)
         XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15),
                 "The conflict dialog did not offer the draft")
         XCTAssertTrue(app.buttons["editor_view_latest"].exists, "The conflict dialog did not offer the latest version")
 
-        Thread.sleep(forTimeInterval: 2)
+        // The save loop ends with the 409 and a new request needs a new trigger, so a request after the 409 would
+        // already be in the receipts once the dialog is shown.
         XCTAssertEqual(patchReceipts.count, 1, "An overwrite request followed the 409")
         let sent = try jsonObject(patchReceipts.first?.body)
         XCTAssertEqual(sent["expectedVersion"] as? Int, 1, "The conflicting save did not carry the base revision")
@@ -36,10 +37,10 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
     func testConflictDraftCopiedIntoLatestSavesOnLatestRevision() throws {
         let syncSave = try SharedScenario.load("note-editor-sync-save.json")
         try launchSaveHome(scenario: syncSave, items: [try draftItem()], patchOutcomes: ["conflict", "saved"],
-                afterEditor: [try latestStep()])
+                afterEditor: [try latestStep()], heldPatch: 0)
 
         openHomeNote(containing: "Draft")
-        editDraftAndWaitForFirstSave()
+        editDraftAndWaitForFirstSave(answerAfterEdit: true)
         XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15),
                 "The conflict dialog did not offer the draft")
         app.buttons["editor_view_draft"].tap()
@@ -78,11 +79,12 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
         try launchSaveHome(
             scenario: syncSave,
             items: [try draftItem()], patchOutcomes: ["conflict"],
-            afterEditor: [try latestStep(500), try latestStep(500), try latestStep(200)]
+            afterEditor: [try latestStep(500), try latestStep(500), try latestStep(200)],
+            heldPatch: 0
         )
 
         openHomeNote(containing: "Draft")
-        editDraftAndWaitForFirstSave()
+        editDraftAndWaitForFirstSave(answerAfterEdit: true)
         XCTAssertTrue(app.buttons["editor_view_latest"].waitForExistence(timeout: 15),
                 "The conflict dialog did not offer the latest version")
         app.buttons["editor_view_latest"].tap()
@@ -113,10 +115,10 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
     func testSavedLatestVersionEndsConflictDraftAndReleasesMoreActions() throws {
         let syncSave = try SharedScenario.load("note-editor-sync-save.json")
         try launchSaveHome(scenario: syncSave, items: [try draftItem()], patchOutcomes: ["conflict", "saved"],
-                afterEditor: [try latestStep()])
+                afterEditor: [try latestStep()], heldPatch: 0)
 
         openHomeNote(containing: "Draft")
-        editDraftAndWaitForFirstSave()
+        editDraftAndWaitForFirstSave(answerAfterEdit: true)
         XCTAssertTrue(app.buttons["editor_view_latest"].waitForExistence(timeout: 15),
                 "The conflict dialog did not offer the latest version")
         app.buttons["editor_view_latest"].tap()
@@ -151,10 +153,10 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
     func testFailedSaveAfterConflictKeepsDraftUnresolvedAndMoreBlocked() throws {
         let syncSave = try SharedScenario.load("note-editor-sync-save.json")
         try launchSaveHome(scenario: syncSave, items: [try draftItem()], patchOutcomes: ["conflict", "read-only"],
-                afterEditor: [try latestStep()])
+                afterEditor: [try latestStep()], heldPatch: 0)
 
         openHomeNote(containing: "Draft")
-        editDraftAndWaitForFirstSave()
+        editDraftAndWaitForFirstSave(answerAfterEdit: true)
         XCTAssertTrue(app.buttons["editor_view_latest"].waitForExistence(timeout: 15),
                 "The conflict dialog did not offer the latest version")
         app.buttons["editor_view_latest"].tap()
@@ -164,7 +166,7 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
         retype(title, deleting: 0, typing: " edited")
         XCTAssertTrue(waitForPatches(2), "The edit on the latest version was never sent")
         XCTAssertTrue(app.buttons["editor_retry"].waitForExistence(timeout: 15), "The failed save showed no Retry")
-        Thread.sleep(forTimeInterval: 2)
+        // A failed save stops the loop until Retry, so a resend would already be in the receipts.
         XCTAssertEqual(patchReceipts.count, 2, "A failed save was sent again without Retry")
 
         app.buttons["editor_more"].tap()

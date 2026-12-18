@@ -119,7 +119,11 @@ struct NoteEditorSyncCoverageTests {
     /// note-editor#AC-020
     @Test func failedSaveKeepsTheTextAndRetryReplaysTheSameSnapshot() async {
         let repo = NECovSyncRepository(replies: [.failure(.unavailable), .saved(2)])
-        let model = makeModel(repo: repo)
+        // The stored note still holds the earlier revision, so the replay is resent after its reconciliation read.
+        let stored = NECovEditorNoteRepository(.success(
+            EditorNote(id: "note-1", title: "Plan", rawContent: content, access: .full, version: 1)
+        ))
+        let model = makeModel(repo: repo, latest: stored)
         await model.load()
 
         model.setBody("First\nSecond")

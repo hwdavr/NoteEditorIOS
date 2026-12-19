@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// The deferred nine-tool rail: seven scrolling tools and fixed Undo and Redo, all disabled.
+/// The nine-tool rail in equal-width tiles. Only Format acts in this change; the other tools and the history pair
+/// stay visible and disabled. While the format row is open it takes the rail's place.
 struct EditorToolbar: View {
+    let model: EditorViewModel
+
     private enum Tool: String, CaseIterable {
         case add, format, checklist, link, mention, comment, smile, undo, redo
 
@@ -36,41 +39,39 @@ struct EditorToolbar: View {
 
         var identifier: String { "editor_tool_\(rawValue)" }
 
-        /// Undo and Redo stay put; the others scroll.
-        var fixed: Bool { self == .undo || self == .redo }
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Tool.allCases.filter { !$0.fixed }, id: \.self) { button($0, width: 36) }
+        Group {
+            if model.state.formatRowOpen { EditorFormatRow(model: model) } else { rail }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var rail: some View {
+        HStack(spacing: 0) {
+            ForEach(Tool.allCases, id: \.self) { tool in
+                let enabled = tool == .format && model.formatEnabled
+                Button { model.openFormatRow() } label: {
+                    Group {
+                        if let icon = tool.icon {
+                            Image(systemName: icon).font(.system(size: 18))
+                        } else {
+                            Text("editor_tool_format_glyph").font(.system(size: 16))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
-                .padding(.leading, 2)
+                .buttonStyle(UndimmedButtonStyle())
+                .disabled(!enabled)
+                .opacity(enabled ? 1 : 0.38)
+                .accessibilityLabel(Text(tool.label))
+                .accessibilityIdentifier(tool.identifier)
             }
-            ForEach(Tool.allCases.filter(\.fixed), id: \.self) { button($0, width: 28) }
         }
         .frame(height: 48)
         .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 16))
         .foregroundStyle(ThemeColors.textPrimary)
-        .opacity(0.38)
-        .padding(.horizontal, 16)
-    }
-
-    private func button(_ tool: Tool, width: CGFloat) -> some View {
-        Button {} label: {
-            Group {
-                if let icon = tool.icon {
-                    Image(systemName: icon).font(.system(size: 18))
-                } else {
-                    Text("editor_tool_format_glyph").font(.system(size: 16))
-                }
-            }
-            .frame(width: width, height: 36)
-        }
-        .buttonStyle(UndimmedButtonStyle())
-        .disabled(true)
-        .accessibilityLabel(Text(tool.label))
-        .accessibilityIdentifier(tool.identifier)
     }
 }

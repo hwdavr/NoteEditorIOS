@@ -2,7 +2,8 @@ import XCTest
 
 /// Production-entry local draft checks. The app writes through EditorDraftStore's SecItem and protected-file path.
 final class EditorDraftJourneyTests: EditorJourneyTestCase {
-    /// The system keyboard is up over the editor body: Back stays hittable, the body clears it, and the toolbar hides.
+    /// The system keyboard is up over the editor body: Back stays hittable, the body clears it, and the toolbar stays
+    /// directly above the keyboard.
     private func assertKeyboardLayout(body: XCUIElement) {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(
@@ -11,7 +12,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         )
         XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is obscured by the keyboard")
         XCTAssertLessThan(body.frame.maxY, keyboard.frame.minY, "The focused editor body overlaps the keyboard")
-        XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The toolbar stayed while the keyboard was open")
+        assertToolbarAboveKeyboard(keyboard)
     }
 
     /// Terminates the app and relaunches it as the same signed-in account, with the scenario still registered.
@@ -248,8 +249,8 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is not usable after dismissal")
     }
 
-    // keyboard-open:editor_body
-    func testBodyKeyboardOpenKeepsBackAboveKeyboardAndHidesToolbar() throws {
+    // keyboard-open:editor_body state:UI-21 note-editor#AC-030
+    func testBodyKeyboardOpenKeepsBackAboveKeyboardAndToolbarAboveIt() throws {
         let (_, body) = try openNewNoteFromHome()
         body.tap()
 
@@ -257,7 +258,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear for the body")
         XCTAssertTrue(app.buttons["editor_back"].isHittable, "The editor return control is obscured by the keyboard")
         XCTAssertTrue(body.frame.maxY <= keyboard.frame.minY, "The focused editor body overlaps the keyboard")
-        XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The toolbar stayed while the keyboard was open")
+        assertToolbarAboveKeyboard(keyboard)
     }
 
     // keyboard-dismiss:editor_body

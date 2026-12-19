@@ -283,6 +283,34 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
         }
     }
 
+    /// The toolbar or the format row sits directly above the keyboard: its bottom edge meets the keyboard top.
+    func assertToolbarAboveKeyboard(
+        _ keyboard: XCUIElement, identifier: String = "editor_tool_format", insetBelowControl: CGFloat = 0,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let tool = app.buttons[identifier]
+        XCTAssertTrue(
+            tool.waitForExistence(timeout: 10), "\(identifier) is missing over the keyboard", file: file, line: line
+        )
+        XCTAssertLessThanOrEqual(tool.frame.maxY, keyboard.frame.minY, "\(identifier) overlaps the keyboard",
+                                 file: file, line: line)
+        // The XCUI keyboard element starts below the 44 pt predictive (QuickType) bar, which belongs to the keyboard.
+        // The toolbar sits 4 pt above the bar, or 4 pt above the keys when the bar is off: two exact bands.
+        let gap = keyboard.frame.minY - tool.frame.maxY - insetBelowControl
+        let bars: [CGFloat] = [0, Self.predictiveBarHeight]
+        XCTAssertTrue(
+            bars.contains { abs(gap - ($0 + Self.toolbarKeyboardPadding)) <= 1.5 },
+            "\(identifier) \(tool.frame) is \(gap) pt above the keyboard \(keyboard.frame), not directly above it "
+            + "(expected \(Self.toolbarKeyboardPadding) pt, or that plus the \(Self.predictiveBarHeight) pt predictive "
+            + "bar); window \(app.windows.firstMatch.frame)", file: file, line: line
+        )
+    }
+
+    /// The format row is 52 pt tall and centres its 48 pt controls, so a control ends 2 pt above the row's bottom.
+    static let formatRowControlInset: CGFloat = 2
+    static let predictiveBarHeight: CGFloat = 44
+    static let toolbarKeyboardPadding: CGFloat = 4
+
     func assertWindowIs390x844() {
         let size = app.windows.firstMatch.frame.size
         XCTAssertEqual(size.width, 390, accuracy: 1, "The window width is not 390 pt")

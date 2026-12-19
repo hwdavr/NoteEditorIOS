@@ -11,6 +11,19 @@ private enum ReviewText {
     static let body = "\(shortBody) Confirm priorities and share the updated timeline."
     /// The body drawn behind the sheets and dialogs.
     static let sheetBody = "Discuss roadmap"
+    /// The one note with all five marks, as in the formatting frames.
+    static let formattedBody = """
+        Discuss roadmap for the next release. Confirm priorities and share the updated timeline.
+        Run release-check before shipping.
+        """
+    static let formattedMarks: [MarkSpan] = [
+        ("roadmap", .bold), ("priorities", .italic), ("updated", .underline), ("timeline", .strikethrough),
+        ("release-check", .code)
+    ].compactMap { word, marks in
+        guard let range = formattedBody.range(of: word) else { return nil }
+        let start = formattedBody[..<range.lowerBound].utf16.count
+        return MarkSpan(start: start, end: start + word.utf16.count, marks: marks)
+    }
     static let draftBody = """
         Discuss launch timeline for the next release. Confirm priorities and share the updated plan.
         """
@@ -65,6 +78,7 @@ private struct EditorReviewSync: NoteSyncRepository {
 private struct EditorReviewFixture {
     var title = ReviewText.title
     var body = ReviewText.body
+    var bodyMarks: [MarkSpan] = []
     var access = EditorInitialNote.Access.editable
     var isNew = false
     var isFavorite = false
@@ -78,7 +92,7 @@ private struct EditorReviewFixture {
     var note: EditorInitialNote {
         EditorInitialNote(
             id: "review-note", title: title, body: body, access: access, isNew: isNew, isFavorite: isFavorite,
-            version: isNew ? nil : 1, content: body, parentId: parentId
+            version: isNew ? nil : 1, content: body, parentId: parentId, bodyMarks: bodyMarks
         )
     }
 
@@ -93,6 +107,21 @@ private struct EditorReviewFixture {
         title: "", body: "", isNew: true, parentId: nil,
         drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: ReviewText.shortBody, generation: 1))
     )
+
+    /// A saved note carrying all five marks.
+    static let formatted = EditorReviewFixture(body: ReviewText.formattedBody, bodyMarks: ReviewText.formattedMarks)
+
+    /// A conflicted note whose kept draft carries the marks.
+    static func conflictedFormatted() -> EditorReviewFixture {
+        var fixture = conflicted()
+        let sync = DraftSync(version: 1, title: ReviewText.title, content: ReviewText.shortBody, conflict: true)
+        fixture.drafts = EditorReviewDrafts(draft: EditorDraft(
+            title: ReviewText.title, styledBody: StyledText(text: ReviewText.formattedBody,
+                                                            spans: ReviewText.formattedMarks),
+            generation: 1, sync: sync
+        ))
+        return fixture
+    }
 
     static func conflicted(latestLoads: Bool = true) -> EditorReviewFixture {
         var fixture = EditorReviewFixture(drafts: draft(body: ReviewText.draftBody, conflict: true))
@@ -279,4 +308,45 @@ private struct EditorReviewStack: View {
         $0.setBody(ReviewText.body)
     }
 }
+
+// US-2 states: nine-tool rail with Format, the format row, formatted body and formatted conflict draft
+// (UI-14 to UI-20). The keyboard states UI-21 to UI-23 are verified on the device.
+private func caret(inWord word: String, offset: Int = 0) -> TextSelection {
+    let start = ReviewText.formattedBody.range(of: word).map {
+        ReviewText.formattedBody[..<$0.lowerBound].utf16.count
+    } ?? 0
+    return .caret(start + offset)
+}
+
+private func selection(ofWord word: String) -> TextSelection {
+    let start = caret(inWord: word).start
+    return TextSelection(start: start, end: start + word.utf16.count)
+}
+
+#Preview("editor-toolbar-format") { editorReview(.formatted) }
+#Preview("editor-format-row-cursor") {
+    editorReview(.formatted) {
+        $0.selectionChanged(caret(inWord: "roadmap"))
+        $0.openFormatRow()
+    }
+}
+#Preview("editor-format-row-bold-cursor") {
+    editorReview(.formatted) {
+        $0.selectionChanged(caret(inWord: "roadmap", offset: 3))
+        $0.openFormatRow()
+    }
+}
+#Preview("editor-format-row-selection") {
+    editorReview(.formatted) {
+        $0.selectionChanged(selection(ofWord: "updated"))
+        $0.openFormatRow()
+    }
+}
+#Preview("editor-format-row-disabled") {
+    editorReview(EditorReviewFixture(
+        body: ReviewText.formattedBody, bodyMarks: ReviewText.formattedMarks, access: .readOnly
+    )) { $0.state.formatRowOpen = true }
+}
+#Preview("editor-formatted-body") { editorReview(.formatted) }
+#Preview("editor-conflict-draft-formatted") { editorReview(.conflictedFormatted()) { $0.viewDraft() } }
 #endif

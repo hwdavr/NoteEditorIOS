@@ -72,7 +72,8 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
     }
 
     // note-editor#AC-040
-    /// Each stored content class opens editable (plain text, line by line) or read-only with its raw content kept.
+    /// Each stored content class of the shared classification scenario opens editable (its text line by line, with
+    /// the marks of the five supported kinds read, not dropped) or read-only with its raw content kept.
     func testStoredContentClassesOpenEditableOrReadOnly() throws {
         let syncSave = try SharedScenario.load("note-editor-sync-save.json")
         let contract = try SharedScenario.load("note-editor-content-classification.json")

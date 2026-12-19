@@ -44,8 +44,10 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15),
                 "The conflict dialog did not offer the draft")
         app.buttons["editor_view_draft"].tap()
-        XCTAssertTrue(app.buttons["editor_copy"].waitForExistence(timeout: 10), "The draft view did not offer Copy")
-        app.buttons["editor_copy"].tap()
+        XCTAssertTrue(
+            app.buttons["editor_copy_draft"].waitForExistence(timeout: 10), "The draft view did not offer Copy"
+        )
+        app.buttons["editor_copy_draft"].tap()
         app.buttons["editor_view_latest"].tap()
 
         let title = app.textFields["editor_title"]

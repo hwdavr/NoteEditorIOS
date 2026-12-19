@@ -5,6 +5,23 @@ struct EditorDraft: Equatable, Sendable {
     let body: String
     let generation: UInt64
     var sync: DraftSync?
+    /// Marks over `body` (UTF-16 offsets); empty for an unformatted draft.
+    var bodyMarks: [MarkSpan] = []
+
+    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks) }
+
+    init(title: String, body: String, generation: UInt64, sync: DraftSync? = nil, bodyMarks: [MarkSpan] = []) {
+        self.title = title
+        self.body = body
+        self.generation = generation
+        self.sync = sync
+        self.bodyMarks = bodyMarks
+    }
+
+    init(title: String, styledBody: StyledText, generation: UInt64, sync: DraftSync? = nil) {
+        self.init(title: title, body: styledBody.text, generation: generation, sync: sync,
+                  bodyMarks: styledBody.spans)
+    }
 }
 
 struct EditorDraftEntry: Equatable, Sendable {

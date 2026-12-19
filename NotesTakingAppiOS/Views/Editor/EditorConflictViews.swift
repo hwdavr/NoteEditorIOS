@@ -87,6 +87,10 @@ struct ConflictDraftView: View {
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 14
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 24
 
+    private var draftBody: AttributedString {
+        MarkStyle(size: bodySize, lineSpacing: 7).swiftUIText(model.state.draftText?.styledBody ?? .empty)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -95,14 +99,15 @@ struct ConflictDraftView: View {
                         .foregroundStyle(ThemeColors.textSecondary)
                     Text(model.state.draftText?.title ?? "").font(.system(size: titleSize, weight: .bold))
                         .accessibilityIdentifier("editor_draft_title")
-                    Text(model.state.draftText?.body ?? "").font(.system(size: bodySize)).lineSpacing(7)
+                    Text(draftBody).font(.system(size: bodySize)).lineSpacing(7)
                         // 24 pt lines as in the frame: 7 pt spacing, 3.5 pt above and below.
                         .padding(.vertical, 3.5)
                         .accessibilityIdentifier("editor_draft_body")
                 }
                 .textSelection(.enabled)
                 HStack(spacing: 16) {
-                    EditorButton(label: "editor_copy_label", identifier: "editor_copy", primary: true, action: copy)
+                    EditorButton(label: "editor_copy_label", identifier: "editor_copy_draft", primary: true,
+                                   action: copy)
                     EditorButton(label: "editor_view_latest", identifier: "editor_view_latest", primary: false,
                                    action: model.viewLatest)
                 }
@@ -115,7 +120,8 @@ struct ConflictDraftView: View {
 
     /// Kept off other devices: the text is the user's unsaved note content.
     private func copy() {
-        guard let body = model.state.draftText?.body else { return }
+        guard model.state.draftText != nil else { return }
+        let body = model.draftPlainText
         UIPasteboard.general.setItems([[UTType.plainText.identifier: body]],
                                       options: [.localOnly: true])
     }

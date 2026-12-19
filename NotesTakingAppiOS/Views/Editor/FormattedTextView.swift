@@ -1,0 +1,166 @@
+import SwiftUI
+import UIKit
+
+/// The note body field: a `UITextView` that draws the model's marks. The model owns the text and marks; the view
+/// reports each committed edit and selection, draws only the ranges that changed, and touches neither the text nor
+/// its attributes while an input method or dictation holds uncommitted text.
+struct FormattedTextView: UIViewRepresentable {
+    let body: StyledText
+    let selection: TextSelection
+    /// The marks new typing at the cursor would take.
+    let typingMarks: MarkSet
+    let replaceToken: Int
+    let editable: Bool
+    let size: CGFloat
+    let lineSpacing: CGFloat
+    @Binding var focused: Bool
+    let onEdit: (String, TextSelection) -> Void
+    let onSelection: (TextSelection) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> PlainTextView {
+        let view = PlainTextView()
+        view.delegate = context.coordinator
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.keyboardDismissMode = .interactive
+        view.alwaysBounceVertical = true
+        view.allowsEditingTextAttributes = false
+        view.adjustsFontForContentSizeCategory = false
+        view.accessibilityIdentifier = "editor_body"
+        return view
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: PlainTextView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 100, height: proposal.height ?? 44)
+    }
+
+    func updateUIView(_ view: PlainTextView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        view.isEditable = editable
+        view.isSelectable = editable
+        guard !view.isComposing else { return }
+        coordinator.render(in: view)
+        // UIKit handles taps and focus transfers. Only an explicit dismissal needs a bridge from SwiftUI.
+        let shouldDismiss = coordinator.wasFocused && !focused
+        coordinator.wasFocused = focused
+        guard shouldDismiss else { return }
+        DispatchQueue.main.async { [weak view, weak coordinator] in
+            guard let view, let coordinator, !coordinator.parent.focused, view.isFirstResponder else { return }
+            view.resignFirstResponder()
+        }
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: FormattedTextView
+        var wasFocused = false
+        /// What the view shows, so the next render knows which ranges to redraw.
+        private var rendered = StyledText.empty
+        private var renderedToken = -1
+        private var changing = false
+        private var rendering = false
+
+        init(_ parent: FormattedTextView) { self.parent = parent }
+
+        private var style: MarkStyle { MarkStyle(size: parent.size, lineSpacing: parent.lineSpacing) }
+
+        func render(in view: PlainTextView) {
+            let body = parent.body
+            rendering = true
+            defer { rendering = false }
+            let storage = view.textStorage
+            if renderedToken != parent.replaceToken || view.text != body.text {
+                storage.setAttributedString(style.attributedString(body))
+                view.selectedRange = Self.range(parent.selection, length: body.length)
+            } else if rendered != body {
+                let ranges = body.changedRanges(from: rendered)
+                if !ranges.isEmpty {
+                    storage.beginEditing()
+                    for range in ranges { style.apply(body, in: range, to: storage) }
+                    storage.endEditing()
+                }
+            }
+            rendered = body
+            renderedToken = parent.replaceToken
+            let wanted = Self.range(parent.selection, length: body.length)
+            if view.selectedRange != wanted && !changing { view.selectedRange = wanted }
+            view.typingAttributes = style.attributes(for: parent.typingMarks)
+        }
+
+        private static func range(_ selection: TextSelection, length: Int) -> NSRange {
+            let clamped = selection.clamped(to: length)
+            return NSRange(location: clamped.start, length: clamped.end - clamped.start)
+        }
+
+        private static func selection(of view: UITextView) -> TextSelection {
+            let range = view.selectedRange
+            return TextSelection(start: range.location, end: range.location + range.length)
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) { parent.focused = true }
+
+        func textViewDidEndEditing(_ textView: UITextView) { parent.focused = false }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            changing = true
+            return true
+        }
+
+        /// A committed edit is reported with its selection; uncommitted input-method text is not.
+        func textViewDidChange(_ textView: UITextView) {
+            changing = false
+            guard let view = textView as? PlainTextView, !view.isComposing else { return }
+            parent.onEdit(view.text, Self.selection(of: view))
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            guard let view = textView as? PlainTextView, !changing, !rendering, !view.isComposing else { return }
+            // An input method commits its text and moves the cursor before `textViewDidChange` reports the edit; that
+            // move is part of the edit, not a cursor move that would drop the typing marks.
+            guard view.text == parent.body.text else { return }
+            parent.onSelection(Self.selection(of: view))
+        }
+    }
+}
+
+/// Copy, cut and paste carry plain text only, so marks never travel through the pasteboard.
+final class PlainTextView: UITextView {
+    /// An input method or dictation holds text that is not yet part of the note.
+    var isComposing: Bool {
+        markedTextRange != nil || textInputMode?.primaryLanguage == "dictation"
+    }
+
+    /// A read-only body reads as disabled to assistive technology, as the earlier text editor did.
+    override var accessibilityTraits: UIAccessibilityTraits {
+        get {
+            var traits = super.accessibilityTraits
+            if !isEditable { traits.insert(.notEnabled) }
+            return traits
+        }
+        set { super.accessibilityTraits = newValue }
+    }
+
+    override func copy(_ sender: Any?) {
+        guard let range = selectedTextRange, !range.isEmpty, let selected = text(in: range) else { return }
+        UIPasteboard.general.string = selected
+    }
+
+    override func cut(_ sender: Any?) {
+        guard let range = selectedTextRange, !range.isEmpty, let selected = text(in: range) else { return }
+        UIPasteboard.general.string = selected
+        deleteBackward()
+    }
+
+    override func paste(_ sender: Any?) {
+        guard let pasted = UIPasteboard.general.string, !pasted.isEmpty else { return }
+        insertText(pasted)
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(paste(_:)) { return isEditable && UIPasteboard.general.hasStrings }
+        return super.canPerformAction(action, withSender: sender)
+    }
+}

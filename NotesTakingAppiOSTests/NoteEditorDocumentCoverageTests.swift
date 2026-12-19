@@ -40,6 +40,121 @@ struct NoteEditorDocumentCoverageTests {
             if let lines = entry["lines"] as? [String] {
                 #expect(parsed?.paragraphs.map(\.text) == lines, "lines of \(name)")
             }
+            if let runs = entry["runs"] as? [[[String: Any]]] {
+                #expect(parsed?.paragraphs.map(Self.runs) == runs.map(Self.expectedRuns), "runs of \(name)")
+            } else if let parsed {
+                #expect(parsed.paragraphs.allSatisfy { $0.spans.isEmpty }, "unmarked \(name)")
+            }
+        }
+    }
+
+    /// The paragraph as `(text, marks)` runs: canonical order, adjacent equal runs merged, no empty run.
+    private static func runs(_ paragraph: NoteDocument.Paragraph) -> [ExpectedRun] {
+        let units = Array(paragraph.text.utf16)
+        var result: [ExpectedRun] = []
+        var offset = 0
+        func add(_ range: Range<Int>, _ marks: [String]) {
+            guard !range.isEmpty else { return }
+            result.append(ExpectedRun(text: String(decoding: units[range], as: UTF16.self), marks: marks))
+        }
+        for span in paragraph.spans {
+            add(offset..<span.start, [])
+            add(span.start..<span.end, span.marks.names)
+            offset = span.end
+        }
+        add(offset..<units.count, [])
+        return result
+    }
+
+    private static func expectedRuns(_ raw: [[String: Any]]) -> [ExpectedRun] {
+        raw.compactMap { entry in
+            guard let text = entry["text"] as? String, let marks = entry["marks"] as? [String] else { return nil }
+            return ExpectedRun(text: text, marks: marks)
+        }
+    }
+
+    private struct ExpectedRun: Equatable {
+        let text: String
+        let marks: [String]
+    }
+
+    /// The editor text for runs as the editor holds them: paragraphs joined by a line break, marks by offset.
+    private func styled(_ paragraphs: [[ExpectedRun]]) throws -> StyledText {
+        var text = ""
+        var spans: [MarkSpan] = []
+        for (index, paragraph) in paragraphs.enumerated() {
+            if index > 0 { text += "\n" }
+            for run in paragraph {
+                let start = text.utf16.count
+                text += run.text
+                let marks = try #require(MarkSet(names: run.marks))
+                spans.append(MarkSpan(start: start, end: text.utf16.count, marks: marks))
+            }
+        }
+        return StyledText(text: text, spans: spans)
+    }
+
+    /// note-editor#AC-068 note-editor#AC-069 note-editor#AC-070 note-editor#AC-071
+    @Test func savedRunsMatchTheSharedWriteCases() throws {
+        let scenario = try SharedScenario.load("note-editor-content-classification.json")
+        let cases = try #require(scenario.json["writeCases"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        for entry in cases {
+            let name = try #require(entry["name"] as? String)
+            let input = try #require(entry["paragraphs"] as? [[[String: Any]]]).map(Self.expectedRuns)
+            let expected = try #require(entry["expectedRuns"] as? [[[String: Any]]]).map(Self.expectedRuns)
+            var counter = 0
+            let saved = try #require(NoteDocument(content: "")).saving(try styled(input)) {
+                counter += 1
+                return "id\(counter)"
+            }
+            let reread = try #require(NoteDocument(content: saved), "\(name) reads back editable")
+            #expect(reread.paragraphs.map(Self.runs) == expected, "runs of \(name)")
+            if entry["legacyEncoding"] as? Bool == true {
+                let blocks = reread.paragraphs.enumerated().map { index, paragraph in
+                    let child = #"{"marks":[],"text":"\#(paragraph.text)"}"#
+                    return #"{"checked":false,"children":[\#(child)],"id":"id\#(index + 1)","type":"paragraph"}"#
+                }
+                #expect(saved == #"{"blocks":[\#(blocks.joined(separator: ","))],"version":1}"#, "bytes of \(name)")
+            }
+        }
+    }
+
+    /// note-editor#AC-070 note-editor#AC-071
+    @Test func anUnmarkedDocumentIsWrittenExactlyAsBefore() throws {
+        let stored = #"{"version":1,"blocks":[{"id":"a","type":"paragraph","#
+            + #""children":[{"text":"x","marks":["bold"]}]}]}"#
+        let document = try #require(NoteDocument(content: stored))
+        let cleared = document.styledText.clearing(selection: TextSelection(start: 0, end: 1)).text
+        #expect(cleared.spans.isEmpty)
+        let saved = try document.saving(cleared)
+        let legacy = #"{"blocks":[{"checked":false,"children":[{"marks":[],"text":"x"}],"id":"a","type":"paragraph"}],"#
+        #expect(saved == legacy + #""version":1}"#)
+        #expect(saved == (try document.saving("x")))
+    }
+
+    /// note-editor#AC-069
+    @Test func markedTextKeepsItsParagraphIdentityWhenOnlyTheFormattingChanges() throws {
+        let document = try #require(NoteDocument(content: necovDocument(["First", "Second"])))
+        let formatted = document.styledText.toggling(
+            .bold, selection: TextSelection(start: 0, end: 5), typingOverride: nil
+        )
+        let saved = try document.saving(formatted.text, newID: { "new" })
+        let reread = try #require(NoteDocument(content: saved))
+        #expect(reread.paragraphs.map(\.id) == ["block-1", "block-2"])
+        #expect(reread.paragraphs.map(\.spans) == [[MarkSpan(start: 0, end: 5, marks: .bold)], []])
+        #expect(reread.styledText == formatted.text)
+    }
+
+    /// note-editor#AC-056 note-editor#AC-028
+    @Test func contentThatStaysReadOnlyIsKeptByteForByte() throws {
+        let scenario = try SharedScenario.load("note-editor-content-classification.json")
+        let cases = try #require(scenario.json["cases"] as? [[String: Any]])
+        for entry in cases where entry["editable"] as? Bool == false {
+            let content = try #require(entry["content"] as? String)
+            let note = EditorNote(id: "n", title: "T", rawContent: content, access: .full, version: 1)
+            #expect(note.document == nil)
+            #expect(note.rawContent == content)
         }
     }
 
@@ -58,7 +173,7 @@ struct NoteEditorDocumentCoverageTests {
     }
 
     /// note-editor#AC-040
-    @Test func anythingWithFormattingOrAmbiguityStaysReadOnly() {
+    @Test func anythingBeyondTheFiveMarksOrAmbiguousStaysReadOnly() {
         let text: [String: Any] = ["text": "x", "marks": [Any]()]
         let readOnly = [
             storedDocument(version: true, blocks: [Any]()),
@@ -70,7 +185,9 @@ struct NoteEditorDocumentCoverageTests {
             storedDocument(blocks: [block(children: [["text": "x", "marks": [Any](), "link": "u"]])]),
             storedDocument(blocks: [block(checked: 0)]),
             storedDocument(blocks: [block(extra: ["indent": 1])]),
-            storedDocument(blocks: [block(children: [text, ["text": "y", "marks": ["bold"]]])])
+            storedDocument(blocks: [block(children: [text, ["text": "y", "marks": ["Bold"]]])]),
+            storedDocument(blocks: [block(children: [["text": "y", "marks": ["bold", "bold"]]])]),
+            storedDocument(blocks: [block(children: [["text": "y", "marks": NSNull()]])])
         ]
         for content in readOnly {
             #expect(NoteDocument(content: content) == nil, "\(content)")
@@ -80,8 +197,12 @@ struct NoteEditorDocumentCoverageTests {
 
     /// note-editor#AC-041
     @Test func savingKeepsTheIdentityOfUnchangedAndEditedParagraphs() throws {
-        let document = try #require(NoteDocument(content: necovDocument(["First", "Second"])))
+        let scenario = try SharedScenario.load("note-editor-content-classification.json")
+        let cases = try #require(scenario.json["cases"] as? [[String: Any]])
+        let stored = try #require(cases.first { $0["name"] as? String == "plain document" }?["content"] as? String)
+        let document = try #require(NoteDocument(content: stored))
         let saved = try document.saving("First\nChanged")
+        #expect(saved.contains(#""version":1"#))
         let reread = try #require(NoteDocument(content: saved))
         #expect(reread.paragraphs.map(\.id) == ["block-1", "block-2"])
         #expect(reread.paragraphs.map(\.text) == ["First", "Changed"])

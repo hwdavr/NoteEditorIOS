@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+import UIKit
+@testable import NotesTakingAppiOS
+
+/// How the editor draws the model: the redraw ranges between two states and the attributes each mark produces in
+/// the text view's attributed text.
+struct FormattedRenderingTests {
+    private func span(_ start: Int, _ end: Int, _ marks: MarkSet) -> MarkSpan {
+        MarkSpan(start: start, end: end, marks: marks)
+    }
+
+    // note-editor#AC-049 note-editor#AC-001
+    @Test func identicalStatesHaveNothingToRedraw() {
+        let body = StyledText(text: "Discuss roadmap today", spans: [span(8, 15, .bold)])
+        #expect(body.changedRanges(from: body).isEmpty)
+    }
+
+    // note-editor#AC-001
+    @Test func aMarkChangeRedrawsOnlyTheChangedPiece() {
+        let plain = StyledText(text: "Discuss roadmap today")
+        let marked = StyledText(text: "Discuss roadmap today", spans: [span(8, 15, .bold)])
+        #expect(marked.changedRanges(from: plain) == [8..<15])
+        #expect(plain.changedRanges(from: marked) == [8..<15])
+    }
+
+    // note-editor#AC-003
+    @Test func aMarkSwappedForAnotherRedrawsTheWholePiece() {
+        let bold = StyledText(text: "abcdef", spans: [span(1, 4, .bold)])
+        let italic = StyledText(text: "abcdef", spans: [span(1, 4, .italic)])
+        #expect(italic.changedRanges(from: bold) == [1..<4])
+    }
+
+    // note-editor#AC-049
+    @Test func typingRedrawsTheInsertedUnitsAndLeavesMarkedTextBeyondItAlone() {
+        let old = StyledText(text: "ab cd", spans: [span(3, 5, .bold)])
+        let new = StyledText(text: "abXY cd", spans: [span(5, 7, .bold)])
+        #expect(new.changedRanges(from: old) == [2..<4])
+    }
+
+    // note-editor#AC-049
+    @Test func aReplacementWithMarksOnBothSidesRedrawsOnlyTheReplacedRange() {
+        let old = StyledText(text: "aaBBcc", spans: [span(0, 2, .bold), span(4, 6, .italic)])
+        let new = StyledText(text: "aaXcc", spans: [span(0, 2, .bold), span(3, 5, .italic)])
+        #expect(new.changedRanges(from: old) == [2..<3])
+    }
+
+    // note-editor#AC-049
+    @Test func aDeletionRedrawsNothingWhenNoMarkMovesAcrossIt() {
+        let old = StyledText(text: "abcd", spans: [span(0, 1, .bold)])
+        let new = StyledText(text: "abd", spans: [span(0, 1, .bold)])
+        #expect(new.changedRanges(from: old).isEmpty)
+    }
+
+    // note-editor#AC-049
+    @Test func aSurrogatePairIsRedrawnWhole() {
+        let old = StyledText(text: "a\u{1F600}b")
+        let new = StyledText(text: "a\u{1F601}b")
+        #expect(new.changedRanges(from: old) == [1..<3])
+    }
+
+    // note-editor#AC-049
+    @Test func rangesAreOrderedNeverTouchAndNeverEmpty() {
+        let old = StyledText(text: "aaaa bbbb cccc", spans: [span(0, 4, .bold), span(10, 14, .code)])
+        let new = StyledText(text: "aaaa Zbbbb cccc", spans: [span(1, 4, .bold), span(11, 15, .italic)])
+        let ranges = new.changedRanges(from: old)
+        #expect(!ranges.isEmpty)
+        for range in ranges { #expect(!range.isEmpty) }
+        for (first, second) in zip(ranges, ranges.dropFirst()) { #expect(first.upperBound < second.lowerBound) }
+    }
+
+    // note-editor#AC-001 note-editor#AC-044
+    @Test func eachMarkIsDrawnInTheTextViewsAttributedText() throws {
+        let style = MarkStyle(size: 17, lineSpacing: 4)
+        let text = "bold ital under strike code both"
+        let body = StyledText(text: text, spans: [
+            span(0, 4, .bold), span(5, 9, .italic), span(10, 15, .underline), span(16, 22, .strikethrough),
+            span(23, 27, .code), span(28, 32, [.bold, .italic])
+        ])
+        let view = UITextView()
+        view.textStorage.setAttributedString(style.attributedString(body))
+        let drawn = try #require(view.attributedText)
+
+        func attributes(at offset: Int) -> [NSAttributedString.Key: Any] {
+            drawn.attributes(at: offset, effectiveRange: nil)
+        }
+        func font(at offset: Int) throws -> UIFont { try #require(attributes(at: offset)[.font] as? UIFont) }
+
+        #expect(try font(at: 0).fontDescriptor.symbolicTraits.contains(.traitBold))
+        #expect(try !font(at: 0).fontDescriptor.symbolicTraits.contains(.traitItalic))
+        #expect(try font(at: 5).fontDescriptor.symbolicTraits.contains(.traitItalic))
+        #expect(try !font(at: 5).fontDescriptor.symbolicTraits.contains(.traitBold))
+        #expect(attributes(at: 10)[.underlineStyle] as? Int == NSUnderlineStyle.single.rawValue)
+        #expect(attributes(at: 16)[.strikethroughStyle] as? Int == NSUnderlineStyle.single.rawValue)
+        #expect(try font(at: 23).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        #expect(try font(at: 28).fontDescriptor.symbolicTraits.isSuperset(of: [.traitBold, .traitItalic]))
+
+        // Unmarked text carries none of the decorations, and a mark ends where its span ends.
+        #expect(attributes(at: 4)[.underlineStyle] == nil)
+        #expect(attributes(at: 4)[.strikethroughStyle] == nil)
+        #expect(try !font(at: 4).fontDescriptor.symbolicTraits.contains(.traitBold))
+        #expect(attributes(at: 9)[.underlineStyle] == nil)
+        #expect(attributes(at: 15)[.strikethroughStyle] == nil)
+        #expect(try !font(at: 22).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+    }
+
+    // note-editor#AC-049
+    @Test func redrawingOnlyTheChangedRangesGivesTheSameAttributesAsDrawingAll() throws {
+        let style = MarkStyle(size: 17, lineSpacing: 4)
+        let old = StyledText(text: "aaaa bbbb", spans: [span(0, 4, .bold)])
+        let new = StyledText(text: "aaaa bbbb", spans: [span(5, 9, .underline)])
+        let storage = NSMutableAttributedString(attributedString: style.attributedString(old))
+        for range in new.changedRanges(from: old) { style.apply(new, in: range, to: storage) }
+        let full = style.attributedString(new)
+        #expect(storage.string == full.string)
+        for offset in 0..<full.length {
+            let partial = storage.attributes(at: offset, effectiveRange: nil)
+            let whole = full.attributes(at: offset, effectiveRange: nil)
+            #expect((partial[.font] as? UIFont) == (whole[.font] as? UIFont), "font differs at \(offset)")
+            #expect(partial[.underlineStyle] as? Int == whole[.underlineStyle] as? Int, "underline at \(offset)")
+        }
+    }
+
+    // note-editor#AC-049
+    @Test @MainActor func copyAndCutPutPlainTextOnTheBoardAndPasteInsertsPlainText() throws {
+        let style = MarkStyle(size: 17, lineSpacing: 4)
+        let body = StyledText(text: "one two three", spans: [span(4, 7, [.bold, .italic])])
+        let view = PlainTextView()
+        view.textStorage.setAttributedString(style.attributedString(body))
+
+        view.selectedRange = NSRange(location: 4, length: 3)
+        view.copy(nil)
+        #expect(UIPasteboard.general.string == "two")
+        let rich = UIPasteboard.general.types.filter { $0.contains("rtf") || $0.contains("html") }
+        #expect(rich.isEmpty, "copy put rich text on the pasteboard: \(rich)")
+
+        view.selectedRange = NSRange(location: 13, length: 0)
+        view.paste(nil)
+        #expect(view.text == "one two threetwo")
+
+        view.selectedRange = NSRange(location: 0, length: 4)
+        view.cut(nil)
+        #expect(UIPasteboard.general.string == "one ")
+        #expect(view.text == "two threetwo")
+    }
+}

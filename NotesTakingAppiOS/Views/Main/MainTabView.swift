@@ -147,7 +147,8 @@ private struct EditorDestination: View {
                                          body: document?.text ?? remote.rawContent ?? "",
                                          access: access, isNew: false, isFavorite: remote.isFavorite,
                                          version: remote.version, content: remote.rawContent ?? "",
-                                         parentId: remote.parentId)
+                                         parentId: remote.parentId,
+                                         bodyMarks: document?.styledText.spans ?? [])
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
                 return

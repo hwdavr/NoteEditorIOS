@@ -1,3 +1,5 @@
+import Foundation
+
 /// The title and content exactly as one create or save request carries them.
 struct NoteSnapshot: Codable, Equatable, Sendable {
     let title: String
@@ -5,9 +7,70 @@ struct NoteSnapshot: Codable, Equatable, Sendable {
 }
 
 /// Editor text of a draft that lost a conflict, kept so the user can copy from it.
-struct DraftText: Codable, Equatable, Sendable {
+struct DraftText: Equatable, Sendable {
     let title: String
     let body: String
+    /// Marks over `body`; empty for unformatted text.
+    var bodyMarks: [MarkSpan] = []
+
+    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks) }
+
+    init(title: String, body: String, bodyMarks: [MarkSpan] = []) {
+        self.title = title
+        self.body = body
+        self.bodyMarks = bodyMarks
+    }
+
+    init(title: String, styledBody: StyledText) {
+        self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans)
+    }
+}
+
+extension DraftText: Codable {
+    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        title = try container.decode(String.self, forKey: .title)
+        body = try container.decode(String.self, forKey: .body)
+        bodyMarks = DraftMarks.decode(container, .bodyMarks, text: body, decoder: decoder)
+    }
+
+    /// `bodyMarks` is written only when there are marks, so unformatted text keeps its earlier shape.
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(title, forKey: .title)
+        try container.encode(body, forKey: .body)
+        if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
+    }
+}
+
+/// Counts stored marks that could not be read, so the store reports them once and without content.
+final class DraftMarksDiagnostics: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func markDropped() { lock.withLock { count += 1 } }
+    var dropped: Int { lock.withLock { count } }
+}
+
+extension CodingUserInfoKey {
+    static let draftMarksDiagnostics = CodingUserInfoKey(rawValue: "notes.draftMarksDiagnostics")!
+}
+
+/// Stored marks are untrusted input: an invalid `bodyMarks` never costs the text, it only drops the formatting.
+enum DraftMarks {
+    static func decode<Key: CodingKey>(
+        _ container: KeyedDecodingContainer<Key>, _ key: Key, text: String, decoder: any Decoder
+    ) -> [MarkSpan] {
+        guard container.contains(key) else { return [] }
+        guard let spans = try? container.decode([MarkSpan].self, forKey: key),
+              StyledText.isValid(spans, length: text.utf16.count) else {
+            (decoder.userInfo[.draftMarksDiagnostics] as? DraftMarksDiagnostics)?.markDropped()
+            return []
+        }
+        return StyledText(text: text, spans: spans).spans
+    }
 }
 
 /// What a local draft is based on and what has been sent for it, stored with the draft.

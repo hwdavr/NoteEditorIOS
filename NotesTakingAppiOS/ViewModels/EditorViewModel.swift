@@ -13,6 +13,10 @@ struct EditorInitialNote: Sendable {
     var version: Int64?
     var content = ""
     var parentId: String?
+    /// Marks over `body`; empty for plain text.
+    var bodyMarks: [MarkSpan] = []
+
+    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks) }
 }
 
 struct EditorDependencies: Sendable {
@@ -28,7 +32,13 @@ struct EditorState {
     enum Conflict { case dialog, draft, loadingLatest, latest, latestError }
     var phase: Phase = .loading
     var title = ""
-    var body = ""
+    /// The editor text with its marks; `replaceToken` changes when the field must reset to it (load, latest version).
+    var body = StyledText.empty
+    var selection = TextSelection.caret(0)
+    /// Marks for the next typing at a cursor, set by a toggle or Body; `nil` follows the text around the cursor.
+    var typingOverride: MarkSet?
+    var formatRowOpen = false
+    var replaceToken = 0
     var status: SaveStatus = .none
     var leaveError = false
     var saveError = false
@@ -66,7 +76,7 @@ final class EditorViewModel {
     @ObservationIgnored var writeTail: Task<Void, Never>?
     @ObservationIgnored var syncDelay: Task<Void, Never>?
     var syncing = false
-    @ObservationIgnored private var leaving = false
+    @ObservationIgnored var leaving = false
     @ObservationIgnored var left = false
 
     init(note: EditorInitialNote, drafts: EditorDraftUseCase,
@@ -97,11 +107,11 @@ final class EditorViewModel {
         do {
             let draft = try await drafts.load(id: note.id)
             state.title = note.title
-            state.body = note.body
+            replaceBody(note.styledBody)
             sync = DraftSync(version: note.version, title: note.title, content: note.content)
             if editable, let draft {
                 state.title = draft.title
-                state.body = draft.body
+                replaceBody(draft.styledBody)
                 generation = draft.generation
                 persistedGeneration = draft.generation
                 state.status = .saved
@@ -131,16 +141,21 @@ final class EditorViewModel {
         sync.title = note.title
         sync.content = note.content
         state.title = note.title
-        state.body = note.body
+        replaceBody(note.styledBody)
     }
 
     func setTitle(_ value: String) { edit(title: value, body: state.body) }
-    func setBody(_ value: String) { edit(title: state.title, body: value) }
-    private func edit(title: String, body: String) {
+
+    /// Replaces the title and body as one edit; a change of marks alone counts as an edit.
+    func edit(title: String, body: StyledText, change: BodyChange? = nil) {
         guard editable, state.phase == .ready, !leaving, title != state.title || body != state.body else { return }
         if state.conflict == .latest { adoptLatest() }
         state.title = title
         state.body = body
+        if let change {
+            state.selection = change.selection
+            state.typingOverride = change.typingOverride
+        }
         revision += 1
         state.status = .writing
         state.saveError = false
@@ -153,7 +168,7 @@ final class EditorViewModel {
     private var blankNew: Bool {
         sync.version == nil && sync.sent == nil
             && state.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && state.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && state.body.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Writes are serialized; `true` once the current text and sync data are stored.
@@ -186,7 +201,7 @@ final class EditorViewModel {
                     guard generation < UInt64.max else { throw EditorDraftError.staleGeneration }
                     generation += 1
                     let draft = EditorDraft(
-                        title: draftTitle, body: draftBody, generation: generation, sync: sync
+                        title: draftTitle, styledBody: draftBody, generation: generation, sync: sync
                     )
                     try await drafts.persist(draft, id: note.id)
                     persistedGeneration = generation
@@ -204,7 +219,7 @@ final class EditorViewModel {
 
     /// While a conflict is unresolved the stored draft stays the user's text, not the latest one on screen.
     private var draftTitle: String { sync.conflict ? state.draftText?.title ?? state.title : state.title }
-    private var draftBody: String { sync.conflict ? state.draftText?.body ?? state.body : state.body }
+    private var draftBody: StyledText { sync.conflict ? state.draftText?.styledBody ?? state.body : state.body }
 
     private func depart() {
         left = true

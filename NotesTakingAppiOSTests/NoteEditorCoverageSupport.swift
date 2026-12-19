@@ -89,7 +89,9 @@ actor NECovDraftRepository: EditorDraftRepository {
         archivedIDs.append(id)
         guard let draft = entries[id], var sync = draft.sync, sync.kept != nil else { return }
         sync.kept = nil
-        entries[id] = EditorDraft(title: draft.title, body: draft.body, generation: draft.generation, sync: sync)
+        entries[id] = EditorDraft(
+            title: draft.title, body: draft.body, generation: draft.generation, sync: sync, bodyMarks: draft.bodyMarks
+        )
     }
 }
 

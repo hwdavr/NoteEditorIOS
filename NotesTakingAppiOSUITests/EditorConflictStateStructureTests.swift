@@ -57,7 +57,7 @@ final class EditorConflictStateStructureTests: EditorJourneyTestCase {
         XCTAssertEqual(title.label, "Plan", "The draft title is not the edited title")
         XCTAssertEqual(element("editor_draft_body").label, "First\nSecond", "The draft body is not the edited body")
 
-        let copy = app.buttons["editor_copy"]
+        let copy = app.buttons["editor_copy_draft"]
         let latest = app.buttons["editor_view_latest"]
         XCTAssertTrue(copy.waitForExistence(timeout: 10), "The draft view offers no Copy")
         XCTAssertTrue(latest.exists, "The draft view offers no View latest")

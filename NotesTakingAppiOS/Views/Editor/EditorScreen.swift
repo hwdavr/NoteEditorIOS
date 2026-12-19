@@ -3,13 +3,15 @@ import SwiftUI
 struct EditorScreen: View {
     @State var model: EditorViewModel
     @FocusState private var focused: Field?
+    /// The body is a UIKit text view, so its focus is tracked beside the SwiftUI title focus.
+    @State private var bodyFocused = false
     fileprivate enum Field { case title, body }
 
     var body: some View {
-        EditorContent(model: model, focused: $focused)
-            .onChange(of: model.state.saveError) { _, failed in if failed { focused = nil } }
-            .onChange(of: model.state.conflict) { _, step in if step != nil && step != .latest { focused = nil } }
-            .onChange(of: model.state.leaveError) { _, failed in if failed { focused = nil } }
+        EditorContent(model: model, focused: $focused, bodyFocused: $bodyFocused)
+            .onChange(of: model.state.saveError) { _, failed in if failed { dismissKeyboard() } }
+            .onChange(of: model.state.conflict) { _, step in if step != nil && step != .latest { dismissKeyboard() } }
+            .onChange(of: model.state.leaveError) { _, failed in if failed { dismissKeyboard() } }
             .task {
                 model.onAnnouncement = EditorAnnouncer.announce
                 await model.load()
@@ -25,6 +27,11 @@ struct EditorScreen: View {
             .overlay { EditorActionOverlays(model: model) }
     }
 
+    private func dismissKeyboard() {
+        focused = nil
+        bodyFocused = false
+    }
+
     private func dismissMore() {
         if !model.actionRunning { model.showMore(false) }
     }
@@ -33,6 +40,7 @@ struct EditorScreen: View {
 private struct EditorContent: View {
     let model: EditorViewModel
     var focused: FocusState<EditorScreen.Field?>.Binding
+    var bodyFocused: Binding<Bool>
 
     var body: some View {
         VStack(spacing: 0) {
@@ -61,7 +69,7 @@ private struct EditorContent: View {
             Button(action: model.leave) { headerIcon("chevron.left") }
                 .accessibilityLabel(Text("editor_back_label")).accessibilityIdentifier("editor_back")
             EditorStatusSlot(status: model.topBarStatus)
-            Button { focused.wrappedValue = nil; model.showMore(true) } label: {
+            Button { focused.wrappedValue = nil; bodyFocused.wrappedValue = false; model.showMore(true) } label: {
                 headerIcon("ellipsis").contentShape(Rectangle())
             }
                 .buttonStyle(UndimmedButtonStyle())
@@ -88,7 +96,7 @@ private struct EditorContent: View {
         case .loadingLatest: EditorSkeleton()
         default:
             page(toolbar: model.state.conflict != .latestError) {
-                EditorPage(model: model, focused: focused)
+                EditorPage(model: model, focused: focused, bodyFocused: bodyFocused)
             }
         }
     }
@@ -99,12 +107,15 @@ private struct EditorContent: View {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background(ThemeColors.surface)
-            if focused.wrappedValue == nil {
+            // The toolbar or format row stays above the keyboard while the body is focused; the title hides it.
+            if focused.wrappedValue != .title {
+                let typing = bodyFocused.wrappedValue
                 VStack(spacing: 0) {
-                    if toolbar { EditorToolbar() }
+                    if toolbar { EditorToolbar(model: model) }
                 }
-                .frame(maxWidth: .infinity, minHeight: 54, alignment: .top)
-                .padding(.top, 7)
+                .frame(maxWidth: .infinity, minHeight: typing ? 0 : 54, alignment: .top)
+                .padding(.top, typing ? 4 : 7)
+                .padding(.bottom, typing && toolbar ? 4 : 0)
             }
         }
         .accessibilityHidden(hasDialog)
@@ -164,6 +175,7 @@ private struct EditorLoadErrorView: View {
 private struct EditorPage: View {
     let model: EditorViewModel
     var focused: FocusState<EditorScreen.Field?>.Binding
+    var bodyFocused: Binding<Bool>
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 14
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 24
 
@@ -183,7 +195,7 @@ private struct EditorPage: View {
             if recovering {
                 // As tall as its text, so View draft follows it.
                 // The recovery frames set the body in 24 pt lines (7 pt spacing, 3.5 pt above and below).
-                Text(model.state.body + " ").font(.system(size: bodySize)).lineSpacing(7).hidden()
+                Text(model.state.body.text + " ").font(.system(size: bodySize)).lineSpacing(7).hidden()
                     .padding(.vertical, 3.5)
                     .accessibilityHidden(true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,15 +215,13 @@ private struct EditorPage: View {
                 Text("editor_body_placeholder").foregroundStyle(ThemeColors.textSecondary)
                     .allowsHitTesting(false)
             }
-            TextEditor(text: Binding(get: { model.state.body }, set: model.setBody))
-                .lineSpacing(lineSpacing)
-                .scrollContentBackground(.hidden).disabled(!model.editable)
-                // Dragging down into the keyboard closes it; Return stays a newline.
-                .scrollDismissesKeyboard(.interactively)
-                .focused(focused, equals: .body).accessibilityIdentifier("editor_body")
-                // Cancels the text view's own insets, so the text starts where the title does.
-                .padding(.horizontal, -5)
-                .padding(.top, -8)
+            FormattedTextView(
+                body: model.state.body, selection: model.state.selection, typingMarks: model.activeMarks,
+                replaceToken: model.state.replaceToken, editable: model.editable, size: bodySize,
+                lineSpacing: lineSpacing,
+                focused: bodyFocused,
+                onEdit: model.bodyChanged, onSelection: model.selectionChanged
+            )
         }
         .font(.system(size: bodySize))
     }

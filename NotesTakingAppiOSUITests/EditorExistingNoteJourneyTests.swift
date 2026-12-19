@@ -109,19 +109,21 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening unsupported content sent a mutation")
     }
 
-    // note-editor#AC-029
-    /// All nine deferred toolbar controls are visible but disabled and cannot change the blank draft.
-    func testDeferredToolbarActionsStayDisabledAndDoNotChangeTheNote() throws {
+    // note-editor#AC-029 state:UI-14
+    /// Only Format acts: the other six tools and Undo and Redo are visible but disabled and cannot change the draft.
+    func testOnlyFormatActsAndTheOtherToolsStayDisabled() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
         let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "always")
         let initialTitle = title.value as? String
         let initialBody = body.value as? String
-        let identifiers = [
-            "editor_tool_add", "editor_tool_format", "editor_tool_checklist", "editor_tool_link",
-            "editor_tool_mention", "editor_tool_comment", "editor_tool_smile", "editor_tool_undo", "editor_tool_redo"
+        let disabled = [
+            "editor_tool_add", "editor_tool_checklist", "editor_tool_link", "editor_tool_mention",
+            "editor_tool_comment", "editor_tool_smile", "editor_tool_undo", "editor_tool_redo"
         ]
 
-        for identifier in identifiers {
+        XCTAssertTrue(app.buttons["editor_tool_format"].waitForExistence(timeout: 5), "Format is missing")
+        XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled")
+        for identifier in disabled {
             let control = app.buttons[identifier]
             XCTAssertTrue(control.waitForExistence(timeout: 5), "Toolbar action \(identifier) is missing")
             XCTAssertFalse(control.isEnabled, "Toolbar action \(identifier) is enabled")

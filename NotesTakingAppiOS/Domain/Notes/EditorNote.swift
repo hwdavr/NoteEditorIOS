@@ -1,18 +1,39 @@
 import Foundation
 
-/// Stored content the plain-text editor can write back without losing anything: empty content, text that is not a
-/// JSON object or array, or a version-1 document of unchecked, unmarked paragraphs without unknown keys.
+/// Stored content the editor can write back without losing anything: empty content, text that is not a JSON object
+/// or array, or a version-1 document of unchecked paragraphs whose children carry only text and the five marks.
 struct NoteDocument: Equatable, Sendable {
     struct Paragraph: Equatable, Sendable {
         /// `nil` until the text is saved as a document for the first time.
         let id: String?
         let text: String
+        /// Marks over `text` (UTF-16 offsets, canonical); empty for an unformatted paragraph.
+        let spans: [MarkSpan]
+
+        init(id: String?, text: String, spans: [MarkSpan] = []) {
+            self.id = id
+            self.text = text
+            self.spans = spans.isEmpty ? [] : StyledText(text: text, spans: spans).spans
+        }
     }
 
     let paragraphs: [Paragraph]
 
     /// The editor text: one line per paragraph.
     var text: String { paragraphs.map(\.text).joined(separator: "\n") }
+
+    /// The editor text with the marks of every paragraph.
+    var styledText: StyledText {
+        var offset = 0
+        var spans: [MarkSpan] = []
+        for paragraph in paragraphs {
+            spans += paragraph.spans.map {
+                MarkSpan(start: $0.start + offset, end: $0.end + offset, marks: $0.marks)
+            }
+            offset += paragraph.text.utf16.count + 1
+        }
+        return StyledText(text: text, spans: spans)
+    }
 
     /// `nil` for rich, unknown, malformed or ambiguous content, which must stay read-only.
     init?(content: String) {
@@ -33,7 +54,14 @@ struct NoteDocument: Equatable, Sendable {
     /// The version-1 document holding `text`. A paragraph keeps its id when its line is unchanged, or else when it is
     /// edited in place; added lines get new ids and removed lines drop theirs.
     func saving(_ text: String, newID: () -> String = { UUID().uuidString }) throws -> String {
-        let lines = text.components(separatedBy: "\n")
+        try saving(StyledText(text: text), newID: newID)
+    }
+
+    /// As `saving(_:newID:)` for formatted text: children are the paragraph's runs with canonical marks, adjacent
+    /// equal runs merged and empty runs dropped. A document without marks is written exactly as before.
+    func saving(_ styled: StyledText, newID: () -> String = { UUID().uuidString }) throws -> String {
+        let formatted = styled.lines()
+        let lines = formatted.map(\.text)
         var removed = Set<Int>()
         var inserted = Set<Int>()
         for change in lines.difference(from: paragraphs.map(\.text)) {
@@ -44,7 +72,7 @@ struct NoteDocument: Equatable, Sendable {
         }
         var old = 0
         var blocks: [SavedBlock] = []
-        for (index, line) in lines.enumerated() {
+        for index in lines.indices {
             // Removed lines with no replacement at this position are dropped.
             while removed.contains(old) && !inserted.contains(index) { old += 1 }
             var id: String?
@@ -53,7 +81,7 @@ struct NoteDocument: Equatable, Sendable {
                 id = paragraphs[old].id
                 old += 1
             }
-            blocks.append(.init(id: id ?? newID(), children: [.init(text: line)]))
+            blocks.append(.init(id: id ?? newID(), children: Self.children(of: formatted[index])))
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -70,17 +98,46 @@ struct NoteDocument: Equatable, Sendable {
               block["type"] as? String == "paragraph",
               isUnchecked(block["checked"]),
               let children = block["children"] as? [[String: Any]] else { return nil }
-        let texts = children.compactMap(plainText)
-        guard texts.count == children.count else { return nil }
-        return Paragraph(id: id, text: texts.joined())
+        let runs = children.compactMap(run)
+        guard runs.count == children.count else { return nil }
+        var spans: [MarkSpan] = []
+        var offset = 0
+        for run in runs {
+            let length = run.text.utf16.count
+            if !run.marks.isEmpty && length > 0 {
+                spans.append(MarkSpan(start: offset, end: offset + length, marks: run.marks))
+            }
+            offset += length
+        }
+        return Paragraph(id: id, text: runs.map(\.text).joined(), spans: spans)
     }
 
-    private static func plainText(_ child: [String: Any]) -> String? {
+    /// A child with only `text` and, when present, an array of distinct known mark names; anything else fails closed.
+    private static func run(_ child: [String: Any]) -> (text: String, marks: MarkSet)? {
         guard Set(child.keys).isSubset(of: ["text", "marks"]),
-              child["marks"] == nil || (child["marks"] as? [Any])?.isEmpty == true,
               // A line break inside one paragraph would become two paragraphs on save.
               let text = child["text"] as? String, !text.unicodeScalars.contains("\n") else { return nil }
-        return text
+        guard let raw = child["marks"] else { return (text, []) }
+        guard let names = raw as? [String], let marks = MarkSet(names: names) else { return nil }
+        return (text, marks)
+    }
+
+    private static func children(of line: (text: String, spans: [MarkSpan])) -> [SavedChild] {
+        guard !line.spans.isEmpty else { return [SavedChild(text: line.text)] }
+        let units = Array(line.text.utf16)
+        var result: [SavedChild] = []
+        var offset = 0
+        func add(_ range: Range<Int>, _ marks: MarkSet) {
+            guard !range.isEmpty else { return }
+            result.append(SavedChild(text: String(decoding: units[range], as: UTF16.self), marks: marks.names))
+        }
+        for span in line.spans {
+            add(offset..<span.start, [])
+            add(span.start..<span.end, span.marks)
+            offset = span.end
+        }
+        add(offset..<units.count, [])
+        return result
     }
 
     private static func isUnchecked(_ value: Any?) -> Bool {

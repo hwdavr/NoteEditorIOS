@@ -1,7 +1,7 @@
 /// Autosave, replay of unconfirmed requests, exact-generation cleanup and conflict recovery.
 extension EditorViewModel {
     var isDirty: Bool {
-        state.title != sync.title || state.body != NoteDocument(content: sync.content)?.text
+        state.title != sync.title || state.body != NoteDocument(content: sync.content)?.styledText
     }
 
     func scheduleSync(after delay: Duration) {
@@ -150,7 +150,7 @@ extension EditorViewModel {
     }
 
     func showConflict() {
-        state.draftText = DraftText(title: state.title, body: state.body)
+        state.draftText = DraftText(title: state.title, styledBody: state.body)
         state.conflict = .dialog
         state.saveError = false
     }
@@ -170,7 +170,7 @@ extension EditorViewModel {
                 let stored = try await loader(id: note.id)
                 latest = stored
                 state.title = stored.title ?? ""
-                state.body = stored.document?.text ?? stored.rawContent ?? ""
+                replaceBody(stored.document?.styledText ?? StyledText(text: stored.rawContent ?? ""))
                 state.conflict = .latest
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
@@ -184,7 +184,9 @@ extension EditorViewModel {
     func adoptLatest() {
         guard let latest, let draft = state.draftText else { return }
         let kept = sync.kept.map {
-            DraftText(title: draft.title, body: "\($0.body)\n\n\(draft.body)")
+            DraftText(
+                title: draft.title, styledBody: $0.styledBody.appending(draft.styledBody, separator: "\n\n")
+            )
         }
         sync = DraftSync(
             version: latest.version, title: latest.title ?? "", content: latest.rawContent ?? "",

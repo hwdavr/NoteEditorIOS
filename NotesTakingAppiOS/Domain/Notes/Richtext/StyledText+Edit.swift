@@ -1,0 +1,168 @@
+import Foundation
+
+/// The result of a formatting or text edit: the new text, the typing override that follows it (`nil` when none),
+/// and how many spans the edit visited (an operation count, so tests can bound the work without timing).
+struct StyledEdit: Equatable, Sendable {
+    let text: StyledText
+    let typingOverride: MarkSet?
+    let touchedSpans: Int
+}
+
+/// The one place formatting rules live; each operation is covered by `note-editor-formatting-model.json`.
+extension StyledText {
+    private static let lineBreakUnit = UInt16(0x0A)
+
+    /// Toggles `mark`. At a cursor only the typing override changes; over a selection every selected character is
+    /// marked unless all already carry the mark, in which case it is removed from all.
+    func toggling(_ mark: Mark, selection: TextSelection, typingOverride: MarkSet?) -> StyledEdit {
+        let range = selection.clamped(to: length)
+        let flag = MarkSet(mark)
+        if range.isCollapsed {
+            let natural = naturalMarks(at: range.start)
+            let toggled = (typingOverride ?? natural).symmetricDifference(flag)
+            return StyledEdit(text: self, typingOverride: toggled == natural ? nil : toggled, touchedSpans: 0)
+        }
+        let pieces = segments(in: range.start..<range.end)
+        let everyPieceHasIt = pieces.allSatisfy { $0.marks.contains(flag) }
+        return remarking(range.start..<range.end) { everyPieceHasIt ? $0.subtracting(flag) : $0.union(flag) }
+    }
+
+    /// Body: removes every mark from a selection; at a cursor it makes new typing plain.
+    func clearing(selection: TextSelection) -> StyledEdit {
+        let range = selection.clamped(to: length)
+        if range.isCollapsed { return StyledEdit(text: self, typingOverride: [], touchedSpans: 0) }
+        return remarking(range.start..<range.end) { _ in [] }
+    }
+
+    private func remarking(_ range: Range<Int>, _ transform: (MarkSet) -> MarkSet) -> StyledEdit {
+        let pieces = segments(in: range)
+        guard !pieces.isEmpty else { return StyledEdit(text: self, typingOverride: nil, touchedSpans: 0) }
+        let low = firstSpan(endingAfter: range.lowerBound)
+        let high = firstSpan(startingAtOrAfter: range.upperBound)
+        var replacement: [MarkSpan] = []
+        if low < high, spans[low].start < range.lowerBound {
+            replacement.append(MarkSpan(start: spans[low].start, end: range.lowerBound, marks: spans[low].marks))
+        }
+        for piece in pieces {
+            let marks = transform(piece.marks)
+            if !marks.isEmpty {
+                replacement.append(MarkSpan(start: piece.range.lowerBound, end: piece.range.upperBound, marks: marks))
+            }
+        }
+        if low < high, spans[high - 1].end > range.upperBound {
+            let last = spans[high - 1]
+            replacement.append(MarkSpan(start: range.upperBound, end: last.end, marks: last.marks))
+        }
+        let changed = replacing(affected: low..<max(low, high), with: replacement, shift: 0, text: text, length: length)
+        return StyledEdit(text: changed, typingOverride: nil, touchedSpans: (high - low) + pieces.count)
+    }
+
+    /// The edit the platform reported as `(newText, newSelection)`: derives what was inserted and removed, moves
+    /// the spans, and marks inserted text (see data-model.md section 2).
+    func applyingEdit(
+        newText: String, oldSelection: TextSelection, newSelection: TextSelection, typingOverride: MarkSet?
+    ) -> StyledEdit {
+        let old = Array(text.utf16)
+        let new = Array(newText.utf16)
+        let selection = oldSelection.clamped(to: old.count)
+        if old == new {
+            let keep = selection == newSelection.clamped(to: new.count) ? typingOverride : nil
+            return StyledEdit(text: with(text: newText), typingOverride: keep, touchedSpans: 0)
+        }
+        let change = Self.derive(old: old, new: new, oldSelection: selection, newSelection: newSelection)
+        let inserted = change.start..<(change.start + change.insertedCount)
+        let removedEnd = change.start + change.removedCount
+        let marks = insertionMarks(change, selection: selection, typingOverride: typingOverride)
+        let continuesLine = new[inserted].contains(Self.lineBreakUnit)
+
+        let low = firstSpan(endingAfter: change.start)
+        let high = max(low, firstSpan(startingAtOrAfter: removedEnd))
+        let shift = change.insertedCount - change.removedCount
+        var pieces: [MarkSpan] = []
+        if low < high, spans[low].start < change.start {
+            pieces.append(MarkSpan(start: spans[low].start, end: change.start, marks: spans[low].marks))
+        }
+        if !marks.isEmpty {
+            var start = inserted.lowerBound
+            for offset in inserted where new[offset] == Self.lineBreakUnit {
+                if start < offset { pieces.append(MarkSpan(start: start, end: offset, marks: marks)) }
+                start = offset + 1
+            }
+            if start < inserted.upperBound {
+                pieces.append(MarkSpan(start: start, end: inserted.upperBound, marks: marks))
+            }
+        }
+        if low < high, spans[high - 1].end > removedEnd {
+            let last = spans[high - 1]
+            let start = max(last.start, removedEnd) + shift
+            pieces.append(MarkSpan(start: start, end: last.end + shift, marks: last.marks))
+        }
+        let edited = replacing(affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count)
+        return StyledEdit(
+            text: edited, typingOverride: continuesLine ? marks : nil,
+            touchedSpans: (high - low) + pieces.count + (spans.count - high)
+        )
+    }
+
+    /// An edit known only as the new text: the changed range is the one left after the longest common start and end.
+    func applyingTextOnlyEdit(
+        newText: String, typingOverride: MarkSet?
+    ) -> (edit: StyledEdit, selection: TextSelection) {
+        let old = Array(text.utf16)
+        let new = Array(newText.utf16)
+        let change = Self.derive(old: old, new: new, oldSelection: .caret(old.count), newSelection: .caret(new.count))
+        let changed = TextSelection(start: change.start, end: change.start + change.removedCount)
+        let caret = TextSelection.caret(change.start + change.insertedCount)
+        let edit = applyingEdit(
+            newText: newText, oldSelection: changed, newSelection: caret, typingOverride: typingOverride
+        )
+        return (edit, caret)
+    }
+
+    private struct Change {
+        let start: Int
+        let removedCount: Int
+        let insertedCount: Int
+    }
+
+    /// A pure insertion takes the override, else the natural marks at its position; a replacement takes the marks
+    /// of the first removed character; a deletion inserts nothing.
+    private func insertionMarks(_ change: Change, selection: TextSelection, typingOverride: MarkSet?) -> MarkSet {
+        guard change.insertedCount > 0 else { return [] }
+        if change.removedCount > 0 { return marks(at: change.start) }
+        if selection.isCollapsed, selection.start == change.start, let typingOverride { return typingOverride }
+        return naturalMarks(at: change.start)
+    }
+
+    private static func derive(
+        old: [UInt16], new: [UInt16], oldSelection: TextSelection, newSelection: TextSelection
+    ) -> Change {
+        if oldSelection.isCollapsed, new.count >= old.count {
+            let point = oldSelection.start
+            let added = new.count - old.count
+            if newSelection.start == point + added, new[..<point].elementsEqual(old[..<point]),
+               new[(point + added)...].elementsEqual(old[point...]) {
+                return Change(start: point, removedCount: 0, insertedCount: added)
+            }
+        } else if !oldSelection.isCollapsed {
+            let removed = oldSelection.end - oldSelection.start
+            let added = new.count - (old.count - removed)
+            if added >= 0, new[..<oldSelection.start].elementsEqual(old[..<oldSelection.start]),
+               new[(oldSelection.start + added)...].elementsEqual(old[oldSelection.end...]) {
+                return Change(start: oldSelection.start, removedCount: removed, insertedCount: added)
+            }
+        }
+        let shortest = min(old.count, new.count)
+        let cap = min(max(min(oldSelection.start, newSelection.start), 0), shortest)
+        var prefix = 0
+        while prefix < cap && old[prefix] == new[prefix] { prefix += 1 }
+        // Never split a surrogate pair between the unchanged and the changed part.
+        if prefix > 0, UTF16.isLeadSurrogate(old[prefix - 1]) { prefix -= 1 }
+        var suffix = 0
+        while suffix < shortest - prefix, old[old.count - 1 - suffix] == new[new.count - 1 - suffix] { suffix += 1 }
+        if suffix > 0, UTF16.isTrailSurrogate(old[old.count - suffix]) { suffix -= 1 }
+        return Change(
+            start: prefix, removedCount: old.count - prefix - suffix, insertedCount: new.count - prefix - suffix
+        )
+    }
+}

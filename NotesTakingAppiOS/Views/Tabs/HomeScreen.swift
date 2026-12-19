@@ -32,8 +32,6 @@ struct HomeScreen: View {
 }
 /// Stateless Home layout for every title state.
 struct HomeContent: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shimmer = false
     @State private var keyboardShown = false
     @FocusState private var searchFocused: Bool
     let state: HomeNotesState
@@ -119,28 +117,14 @@ struct HomeContent: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(0..<4, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 18)
-                        .fill(AppColors.purple)
-                        .overlay {
-                            if !reduceMotion {
-                                LinearGradient(colors: [.clear, .white.opacity(0.5), .clear],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                                    .offset(x: shimmer ? 100 : -100)
-                                    .clipped()
-                            }
-                        }
+                    Shimmer(base: AppColors.purple, highlight: ThemeColors.surface.opacity(0.5))
                         .frame(width: 96, height: 103)
-                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear {
-            if !reduceMotion {
-                withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) { shimmer = true }
-            }
-        }
     }
     private var folderStrip: some View {
         Group {

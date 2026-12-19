@@ -76,9 +76,12 @@ private struct EditorDestination: View {
             if let model {
                 EditorScreen(model: model)
             } else {
-                VStack {
-                    HStack {
-                        Button(action: onBack) { Image(systemName: "chevron.left").frame(width: 48, height: 48) }
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        Button(action: onBack) {
+                            Image(systemName: "chevron.left").font(.system(size: 19, weight: .medium))
+                                .foregroundStyle(ThemeColors.textPrimary).frame(width: 48, height: 48)
+                        }
                             .accessibilityLabel(Text("editor_back_label"))
                             .accessibilityIdentifier("editor_back")
                         Spacer()
@@ -89,22 +92,29 @@ private struct EditorDestination: View {
                                 .foregroundStyle(ThemeColors.textPrimary).frame(width: 48, height: 48)
                         }
                         .disabled(!failed)
+                        .buttonStyle(UndimmedButtonStyle())
+                        .frame(width: 48, height: 48)
                         .accessibilityLabel(Text("editor_more_label"))
                         .accessibilityIdentifier("editor_more")
                     }
-                    Spacer()
+                    .padding(.horizontal, 3).padding(.top, 4).padding(.bottom, 5)
                     if failed {
+                        Spacer()
                         Text("editor_load_error").font(.headline)
                         Text("editor_try_again").foregroundStyle(ThemeColors.textSecondary)
                         Button { attempt += 1 } label: {
                             Text("editor_retry_label").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("editor_load_retry")
+                        Spacer()
                     } else {
-                        ProgressView("editor_loading_label")
+                        EditorSkeleton()
                     }
-                    Spacer()
-                }.background(ThemeColors.background)
+                }
+                    // The same chrome as the editor, so the top bar does not move when the note appears.
+                    .padding(.top, DesignChrome.statusBarHeight)
+                    .ignoresSafeArea(.container, edges: .vertical)
+                    .background(ThemeColors.background)
                     .overlay {
                         if moreShown && failed {
                             BottomSheetOverlay(height: 546, scrim: ThemeColors.scrim,

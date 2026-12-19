@@ -15,7 +15,11 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         _ = try openNote(hold: true, waitForEditor: false)
         let loading = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Loading note")).firstMatch
-        XCTAssertTrue(loading.waitForExistence(timeout: 15), "The loading label is missing")
+        XCTAssertTrue(loading.waitForExistence(timeout: 15), "The loading announcement label is missing")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["editor_loading_skeleton"].exists, "The loading skeleton is missing"
+        )
+        XCTAssertFalse(app.buttons["editor_more"].isEnabled, "More is active while the note loads")
         XCTAssertFalse(app.textFields["editor_title"].exists, "The title field shows before the note loads")
         XCTAssertFalse(app.textViews["editor_body"].exists, "The body shows before the note loads")
         XCTAssertFalse(app.buttons["editor_tool_undo"].exists, "The toolbar shows before the note loads")
@@ -34,8 +38,10 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(body.isHittable, "The body is not hittable")
         XCTAssertLessThan(title.frame.minY, body.frame.minY, "The body is not below the title")
         XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A sync status shows before any edit")
-        XCTAssertFalse(app.buttons["editor_document_outline"].exists, "A plain note shows the document outline")
         XCTAssertTrue(app.buttons["editor_more"].isEnabled, "More is disabled on an editable note")
+        let more = app.buttons["editor_more"].frame
+        XCTAssertEqual(more.width, 48, accuracy: 1, "More is not a 48 pt target")
+        XCTAssertEqual(more.height, 48, accuracy: 1, "More is not a 48 pt target")
         assertTopBar(app.buttons["editor_back"])
         assertToolbarDisabled()
         assertWindowIs390x844()
@@ -182,7 +188,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
     private func assertPendingSyncStatus() {
         let status = app.staticTexts["editor_sync_status"]
         let pending = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: status
+            predicate: NSPredicate(format: "label CONTAINS[c] %@", "pending sync"), object: status
         )
         XCTAssertEqual(
             XCTWaiter.wait(for: [pending], timeout: 15), .completed, "The sync status never showed Pending sync"

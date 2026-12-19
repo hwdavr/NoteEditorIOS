@@ -42,7 +42,7 @@ struct EditorState {
 /// Writes every edit to the local draft first, then synchronizes it; see `EditorViewModel+Sync`.
 @MainActor @Observable
 final class EditorViewModel {
-    var state = EditorState()
+    var state = EditorState() { didSet { presentationChanged() } }
     let note: EditorInitialNote
     @ObservationIgnored let drafts: EditorDraftUseCase
     @ObservationIgnored let send: SyncEditorNote?
@@ -54,7 +54,10 @@ final class EditorViewModel {
     @ObservationIgnored var pendingAction: ManageAction?
     @ObservationIgnored var actionStale = false
     @ObservationIgnored var parentId: String?
-    var sync = DraftSync()
+    var sync = DraftSync() { didSet { presentationChanged() } }
+    /// Receives each one-off announcement; set by the screen.
+    @ObservationIgnored var onAnnouncement: ((EditorAnnouncement) -> Void)?
+    @ObservationIgnored var announced = EditorPresentation()
     @ObservationIgnored var latest: EditorNote?
     @ObservationIgnored var generation: UInt64 = 0
     @ObservationIgnored var persistedGeneration: UInt64?

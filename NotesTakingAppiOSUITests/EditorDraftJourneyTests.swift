@@ -56,7 +56,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
 
         let pending = app.staticTexts["editor_sync_status"]
         let saved = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: pending
+            predicate: NSPredicate(format: "label CONTAINS[c] %@", "pending sync"), object: pending
         )
         XCTAssertEqual(
             XCTWaiter.wait(for: [saved], timeout: 15), .completed,
@@ -80,7 +80,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 15), "The restored draft did not reopen in the editor")
         XCTAssertEqual(title.value as? String, draftTitle)
         XCTAssertEqual(body.value as? String, draftBody)
-        XCTAssertTrue(pending.label.contains("Pending sync"), "Restored draft does not disclose pending sync")
+        XCTAssertTrue(pending.label.contains("pending sync"), "Restored draft does not disclose pending sync")
         assertOnlyDraftCreation("A draft sent a mutation other than its own creation")
     }
 
@@ -110,7 +110,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         body.typeText(draftBody)
         let pending = app.staticTexts["editor_sync_status"]
         let saved = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: pending
+            predicate: NSPredicate(format: "label CONTAINS[c] %@", "pending sync"), object: pending
         )
         XCTAssertEqual(
             XCTWaiter.wait(for: [saved], timeout: 15), .completed,
@@ -133,10 +133,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
 
         let leakedDraft = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", draftTitle)).firstMatch
-        XCTAssertFalse(
-            leakedDraft.waitForExistence(timeout: 3),
-            "Account one draft was exposed to account two"
-        )
+        XCTAssertFalse(leakedDraft.waitForExistence(timeout: 3), "Account one draft was exposed to account two")
         XCTAssertTrue(
             fixture.receipts.allSatisfy { $0.method == "GET" || ($0.method == "POST" && $0.path == "/v1/notes") },
             "A draft sent a mutation other than its own creation while switching accounts"
@@ -237,7 +234,9 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
 
         title.typeText("\n")
 
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stayed open after Return")
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stayed open after Return"
+        )
         XCTAssertTrue(
             app.buttons["editor_tool_add"].waitForExistence(timeout: 10),
             "The toolbar did not return after the keyboard closed"

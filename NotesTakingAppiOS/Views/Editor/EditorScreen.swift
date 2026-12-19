@@ -10,7 +10,10 @@ struct EditorScreen: View {
             .onChange(of: model.state.saveError) { _, failed in if failed { focused = nil } }
             .onChange(of: model.state.conflict) { _, step in if step != nil && step != .latest { focused = nil } }
             .onChange(of: model.state.leaveError) { _, failed in if failed { focused = nil } }
-            .task { await model.load() }
+            .task {
+                model.onAnnouncement = EditorAnnouncer.announce
+                await model.load()
+            }
             .navigationBarBackButtonHidden()
             .overlay {
                 if model.state.more {
@@ -34,9 +37,10 @@ private struct EditorContent: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if model.showsDraftBanner { EditorDraftBanner(retry: model.retry) }
             Group {
                 switch model.state.phase {
-                case .loading: EditorLoadingView()
+                case .loading: EditorSkeleton()
                 case .loadError: EditorLoadErrorView(retry: model.retryLoad)
                 case .ready: ready
                 }
@@ -53,17 +57,25 @@ private struct EditorContent: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 0) {
             Button(action: model.leave) { headerIcon("chevron.left") }
                 .accessibilityLabel(Text("editor_back_label")).accessibilityIdentifier("editor_back")
-            Spacer()
-            Button { focused.wrappedValue = nil; model.showMore(true) } label: { headerIcon("ellipsis") }
+            EditorStatusSlot(status: model.topBarStatus)
+            Button { focused.wrappedValue = nil; model.showMore(true) } label: {
+                headerIcon("ellipsis").contentShape(Rectangle())
+            }
+                .buttonStyle(UndimmedButtonStyle())
+                .frame(width: 48, height: 48)
+                .disabled(showsSkeleton)
                 .accessibilityLabel(Text("editor_more_label")).accessibilityIdentifier("editor_more")
         }
         .padding(.horizontal, 3)
         .padding(.top, 4)
         .padding(.bottom, 5)
     }
+
+    /// While the skeleton shows, More is visible and inert.
+    private var showsSkeleton: Bool { model.state.phase == .loading || model.state.conflict == .loadingLatest }
 
     private func headerIcon(_ name: String) -> some View {
         Image(systemName: name).font(.system(size: 19, weight: .medium)).frame(width: 48, height: 48)
@@ -73,7 +85,7 @@ private struct EditorContent: View {
     @ViewBuilder private var ready: some View {
         switch model.state.conflict {
         case .draft: page(toolbar: false) { ConflictDraftView(model: model) }
-        case .loadingLatest: EditorLoadingView()
+        case .loadingLatest: EditorSkeleton()
         default:
             page(toolbar: model.state.conflict != .latestError) {
                 EditorPage(model: model, focused: focused)
@@ -131,20 +143,6 @@ private struct EditorContent: View {
     }
 }
 
-private struct EditorLoadingView: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            ItemProgressArc(color: ThemeColors.primary).frame(width: 24, height: 24)
-            Text("editor_loading_label").font(.system(size: 14)).foregroundStyle(ThemeColors.textSecondary)
-        }
-        .accessibilityElement(children: .combine)
-        .padding(.top, 323)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(ThemeColors.surface)
-        .padding(.bottom, 61)
-    }
-}
-
 private struct EditorLoadErrorView: View {
     let retry: () -> Void
 
@@ -162,7 +160,7 @@ private struct EditorLoadErrorView: View {
     }
 }
 
-/// The note: access or draft status, the recovery heading, title and body.
+/// The note: the recovery heading, title and body.
 private struct EditorPage: View {
     let model: EditorViewModel
     var focused: FocusState<EditorScreen.Field?>.Binding
@@ -174,13 +172,6 @@ private struct EditorPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            access
-            // The dialog and recovery frames show no draft status; a dialog already says what failed.
-            // The More frames show the note without a status line, so it leaves while the sheet is open.
-            if !recovering && model.state.conflict == nil && !model.state.saveError && !model.state.leaveError
-                && !model.state.more {
-                draftStatus
-            }
             if recovering {
                 Text("editor_latest_label").font(.system(size: bodySize))
                     .foregroundStyle(ThemeColors.textSecondary)
@@ -189,7 +180,6 @@ private struct EditorPage: View {
                       prompt: Text("editor_title_placeholder").foregroundStyle(ThemeColors.textSecondary))
                 .font(.system(size: titleSize, weight: .bold)).disabled(!model.editable)
                 .focused(focused, equals: .title).accessibilityIdentifier("editor_title")
-            if model.note.access == .unsupported { outline }
             if recovering {
                 // As tall as its text, so View draft follows it.
                 // The recovery frames set the body in 24 pt lines (7 pt spacing, 3.5 pt above and below).
@@ -224,59 +214,5 @@ private struct EditorPage: View {
                 .padding(.top, -8)
         }
         .font(.system(size: bodySize))
-    }
-
-    @ViewBuilder private var access: some View {
-        switch model.note.access {
-        case .readOnly:
-            status("editor_read_only")
-                .padding(.horizontal, 12).frame(minHeight: 28)
-                .background(AppColors.gray, in: RoundedRectangle(cornerRadius: 8))
-        case .unsupported:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("editor_read_only").font(.system(size: 14))
-                status("editor_unsupported_label", size: 13)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
-            .background(ThemeColors.background, in: RoundedRectangle(cornerRadius: 8))
-        case .editable: EmptyView()
-        }
-    }
-
-    /// Disabled context only; there is no outline action.
-    private var outline: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "list.bullet.indent").font(.system(size: 14)).frame(width: 16)
-                .accessibilityHidden(true)
-            Text("editor_document_outline").font(.system(size: 13))
-        }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-        .background(ThemeColors.background, in: RoundedRectangle(cornerRadius: 8))
-        .opacity(0.38)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityRespondsToUserInteraction(false)
-        .disabled(true)
-        .accessibilityIdentifier("editor_document_outline")
-    }
-
-    @ViewBuilder private var draftStatus: some View {
-        switch model.state.status {
-        case .writing: status("editor_saving_label")
-        case .saved: status("editor_pending_sync")
-        case .error:
-            HStack {
-                status("editor_write_error")
-                Button("editor_retry_label", action: model.retry).accessibilityIdentifier("editor_retry")
-            }
-        case .none: EmptyView()
-        }
-    }
-
-    private func status(_ key: LocalizedStringKey, size: CGFloat = 12) -> some View {
-        Text(key).font(.system(size: size)).foregroundStyle(ThemeColors.textSecondary)
-            .accessibilityIdentifier("editor_sync_status")
     }
 }

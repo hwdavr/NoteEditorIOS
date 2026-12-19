@@ -72,7 +72,7 @@ extension EditorJourneyTestCase {
     func assertPendingSync() {
         let status = app.staticTexts["editor_sync_status"]
         let pending = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: status
+            predicate: NSPredicate(format: "label CONTAINS[c] %@", "pending sync"), object: status
         )
         XCTAssertEqual(XCTWaiter.wait(for: [pending], timeout: 15), .completed)
     }

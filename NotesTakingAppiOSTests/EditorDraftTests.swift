@@ -81,7 +81,8 @@ struct EditorDraftLeaveRecoveryTests {
     @MainActor
     private func makeViewModel(failures: Int, onBack: @escaping () -> Void) -> EditorViewModel {
         let identity = SessionIdentity(subject: "fixture|draft-recovery", generation: UUID())
-        let drafts = EditorDraftUseCase(repository: DraftTestRepository(failuresRemaining: failures), identity: identity)
+        let repository = DraftTestRepository(failuresRemaining: failures)
+        let drafts = EditorDraftUseCase(repository: repository, identity: identity)
         return EditorViewModel(
             note: EditorInitialNote(id: "note-1", title: "Saved title", body: "Saved body",
                                     access: .editable, isNew: false, isFavorite: false),
@@ -168,6 +169,226 @@ struct EditorDraftLeaveRecoveryTests {
         #expect(model.state.title == "Original")
         #expect(model.state.body == "Body")
     }
+}
+
+/// US-1 editor status and loading (TC-US-1-AC-###) at the ViewModel and presentation boundary: status derivation and
+/// precedence, the loading state, the one-shot announcements and draft cleanup. The accessibility post itself and the
+/// shipped screen are covered by the XCUITest rows in EditorStateStructureTests.
+
+/// Records the one-shot announcements the ViewModel emits; the screen forwards them to the accessibility API.
+@MainActor
+private final class EditorAnnouncementLog {
+    private(set) var items: [EditorAnnouncement] = []
+    func record(_ announcement: EditorAnnouncement) { items.append(announcement) }
+}
+
+@MainActor
+private func makeStatusModel(
+    access: EditorInitialNote.Access = .editable,
+    drafts repository: NECovDraftRepository = NECovDraftRepository(),
+    isNew: Bool = false
+) -> EditorViewModel {
+    let identity = SessionIdentity(subject: "fixture|editor-status", generation: UUID())
+    let note = EditorInitialNote(id: "note-1", title: "Saved title", body: "Saved body",
+                                 access: access, isNew: isNew, isFavorite: false)
+    return EditorViewModel(note: note, drafts: EditorDraftUseCase(repository: repository, identity: identity),
+                           onBack: {})
+}
+
+private func presentationInput(
+    phase: EditorState.Phase = .ready,
+    access: EditorInitialNote.Access = .editable,
+    saveStatus: EditorState.SaveStatus = .none,
+    conflict: EditorState.Conflict? = nil,
+    keptDraft: Bool = false,
+    leaveError: Bool = false,
+    saveError: Bool = false,
+    sheetOpen: Bool = false
+) -> EditorPresentationInput {
+    EditorPresentationInput(phase: phase, access: access, saveStatus: saveStatus, conflict: conflict,
+                            keptDraft: keptDraft, leaveError: leaveError, saveError: saveError, sheetOpen: sheetOpen)
+}
+
+@Suite struct EditorDraftTests {
+    /// note-editor#AC-103 TC-US-1-AC-103
+    @Test func testSharedShimmerKeepsTheHomeSweepAndTiming() {
+        #expect(ShimmerSpec.duration == 1.5)
+        #expect(ShimmerSpec.minimumTravel == 100)
+    }
+
+    /// note-editor#AC-014 TC-US-1-AC-014
+    @Test @MainActor func testReadOnlyNoteShowsReadOnlyStatusAndRefusesEdits() async {
+        let repository = NECovDraftRepository()
+        let model = makeStatusModel(access: .readOnly, drafts: repository)
+        await model.load()
+        model.setBody("Changed body")
+        let persisted = await repository.persistCount
+        #expect(model.topBarStatus == .readOnly)
+        #expect(!model.showsDraftBanner)
+        #expect(!model.editable)
+        #expect(model.state.body == "Saved body")
+        #expect(persisted == 0)
+    }
+
+    /// note-editor#AC-087 TC-US-1-AC-087
+    @Test @MainActor func testLoadedNoteReplacesTheSkeletonWithTitleAndBodyTogether() async {
+        let model = makeStatusModel()
+        #expect(model.state.phase == .loading)
+        await model.load()
+        #expect(model.state.phase == .ready)
+        #expect(model.state.title == "Saved title")
+        #expect(model.state.body == "Saved body")
+    }
+
+    /// note-editor#AC-087 TC-US-1-AC-087
+    @Test @MainActor func testFailedLoadShowsTheErrorWithoutAnyNoteText() async {
+        let model = makeStatusModel(drafts: NECovDraftRepository(loadFails: true))
+        await model.load()
+        #expect(model.state.phase == .loadError)
+        #expect(model.state.title.isEmpty)
+        #expect(model.state.body.isEmpty)
+    }
+
+    /// note-editor#AC-106 TC-US-1-AC-106
+    @Test @MainActor func testTitleIsNotInTheStateUntilTheNoteLoads() {
+        let model = makeStatusModel()
+        #expect(model.state.phase == .loading)
+        #expect(model.state.title.isEmpty)
+        #expect(model.state.body.isEmpty)
+    }
+
+    /// note-editor#AC-089 TC-US-1-AC-089
+    @Test @MainActor func testPendingSyncShowsOnlyOnceTheDraftIsStored() async {
+        let model = makeStatusModel(drafts: NECovDraftRepository(persistFailures: 1))
+        await model.load()
+        model.setBody("Edited body")
+        await model.flush()
+        #expect(model.topBarStatus != .pendingSync)
+        model.setBody("Edited again")
+        await model.flush()
+        #expect(model.topBarStatus == .pendingSync)
+    }
+
+    /// note-editor#AC-093 TC-US-1-AC-093
+    @Test @MainActor func testSavingShowsOnlyDuringTheWriteAndPendingSyncAfterIt() async {
+        let model = makeStatusModel()
+        await model.load()
+        #expect(model.topBarStatus == .none)
+        model.setBody("Edited body")
+        #expect(model.topBarStatus == .saving)
+        await model.flush()
+        #expect(model.topBarStatus == .pendingSync)
+    }
+
+    /// note-editor#AC-095 TC-US-1-AC-095
+    @Test @MainActor func testNoStatusForAnUntouchedNoteWhileLoadingAndAfterAFailedLoad() async {
+        let loading = makeStatusModel()
+        #expect(loading.topBarStatus == .none)
+        await loading.load()
+        #expect(loading.topBarStatus == .none)
+        let failed = makeStatusModel(drafts: NECovDraftRepository(loadFails: true))
+        await failed.load()
+        #expect(failed.topBarStatus == .none)
+        #expect(!failed.showsDraftBanner)
+    }
+
+    /// note-editor#AC-095 TC-US-1-AC-095
+    @Test func testConflictRecoveryAndLoadingShowNoStatusInThePresentation() {
+        let conflict = EditorPresentation(presentationInput(saveStatus: .writing, conflict: .dialog))
+        #expect(conflict.status == .none)
+        let loading = EditorPresentation(presentationInput(phase: .loading, saveStatus: .writing))
+        #expect(loading.status == .none)
+    }
+
+    /// note-editor#AC-108 TC-US-1-AC-108
+    @Test func testOneStatusAtATimeFollowsThePrecedence() {
+        #expect(EditorPresentation(presentationInput(access: .readOnly, saveStatus: .writing)).status == .readOnly)
+        let presentation = EditorPresentation(presentationInput(access: .unsupported, saveStatus: .saved))
+        #expect(presentation.status == .editingUnavailable)
+        #expect(EditorPresentation(presentationInput(saveStatus: .writing)).status == .saving)
+        #expect(EditorPresentation(presentationInput(saveStatus: .saved)).status == .pendingSync)
+        #expect(EditorPresentation(presentationInput(saveStatus: .none)).status == .none)
+    }
+
+    /// note-editor#AC-100 TC-US-1-AC-100
+    @Test func testBannerAndDialogsSuppressTheDraftStatus() {
+        let banner = EditorPresentation(presentationInput(saveStatus: .error))
+        #expect(banner.showsBanner)
+        #expect(banner.status == .none)
+        #expect(EditorPresentation(presentationInput(saveStatus: .writing, saveError: true)).status == .none)
+        #expect(EditorPresentation(presentationInput(saveStatus: .saved, leaveError: true)).status == .none)
+        #expect(EditorPresentation(presentationInput(saveStatus: .saved, conflict: .dialog)).status == .none)
+        #expect(EditorPresentation(presentationInput(saveStatus: .writing, sheetOpen: true)).status == .none)
+    }
+
+    /// note-editor#AC-100 TC-US-1-AC-100
+    @Test @MainActor func testDraftStatusReturnsOnceTheMoreSheetCloses() async {
+        let model = makeStatusModel()
+        await model.load()
+        model.showMore(true)
+        model.setBody("Edited body")
+        await model.flush()
+        #expect(model.topBarStatus == .none)
+        model.showMore(false)
+        #expect(model.topBarStatus == .pendingSync)
+    }
+
+    /// note-editor#AC-094 TC-US-1-AC-094
+    @Test @MainActor func testSettledStatusIsAnnouncedOnceAndSavingIsNot() async {
+        let log = EditorAnnouncementLog()
+        let model = makeStatusModel()
+        model.onAnnouncement = { log.record($0) }
+        await model.load()
+        model.setBody("Edited body")
+        #expect(log.items.isEmpty)
+        await model.flush()
+        model.showMore(true)
+        model.showMore(false)
+        #expect(log.items == [.status(.pendingSync)])
+    }
+
+    /// note-editor#AC-101 TC-US-1-AC-101
+    @Test @MainActor func testDraftBannerIsAnnouncedOnceWhenItAppears() async {
+        let log = EditorAnnouncementLog()
+        let model = makeStatusModel(drafts: NECovDraftRepository(persistFailures: 1))
+        model.onAnnouncement = { log.record($0) }
+        await model.load()
+        model.setBody("Edited body")
+        await model.flush()
+        model.showMore(true)
+        model.showMore(false)
+        #expect(model.showsDraftBanner)
+        #expect(log.items == [.draftBanner])
+    }
+
+    /// note-editor#AC-109 TC-US-1-AC-109
+    @Test @MainActor func testReadOnlyStatusIsAnnouncedOnceWhenItAppears() async {
+        let log = EditorAnnouncementLog()
+        let model = makeStatusModel(access: .readOnly)
+        model.onAnnouncement = { log.record($0) }
+        await model.load()
+        model.showMore(true)
+        model.showMore(false)
+        #expect(log.items == [.status(.readOnly)])
+    }
+
+    /// note-editor#AC-024 TC-US-1-AC-024
+    @Test @MainActor func testDraftCleanupRemovesOnlyTheExactSavedDraft() async {
+        let repository = NECovDraftRepository(entries: [
+            "note-1": EditorDraft(title: "Draft one", body: "", generation: 3, sync: nil),
+            "note-2": EditorDraft(title: "Other", body: "Other body", generation: 1, sync: nil)
+        ])
+        let model = makeStatusModel(drafts: repository, isNew: true)
+        await model.load()
+        #expect(model.state.title == "Draft one")
+        model.setTitle("")
+        await model.flush()
+        let first = await repository.entries["note-1"]
+        let second = await repository.entries["note-2"]
+        #expect(first == nil)
+        #expect(second?.title == "Other")
+    }
+
 }
 
 /// Integration rows TC-US-2-04 to TC-US-2-07. They run the production `NotesService`, `DefaultNoteTitleRepository` and

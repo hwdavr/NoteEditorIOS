@@ -58,7 +58,7 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
 
         let pending = app.staticTexts["editor_sync_status"]
         let expectation = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "Pending sync"), object: pending
+            predicate: NSPredicate(format: "label CONTAINS[c] %@", "pending sync"), object: pending
         )
         XCTAssertEqual(
             XCTWaiter.wait(for: [expectation], timeout: 15), .completed,

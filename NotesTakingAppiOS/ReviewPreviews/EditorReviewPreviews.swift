@@ -88,6 +88,12 @@ private struct EditorReviewFixture {
         return EditorReviewDrafts(draft: EditorDraft(title: ReviewText.title, body: body, generation: 1, sync: sync))
     }
 
+    /// A new note whose first edit is stored on this device.
+    static let newPending = EditorReviewFixture(
+        title: "", body: "", isNew: true, parentId: nil,
+        drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: ReviewText.shortBody, generation: 1))
+    )
+
     static func conflicted(latestLoads: Bool = true) -> EditorReviewFixture {
         var fixture = EditorReviewFixture(drafts: draft(body: ReviewText.draftBody, conflict: true))
         if latestLoads {
@@ -246,9 +252,31 @@ private struct EditorReviewStack: View {
     editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
 }
 #Preview("editor-new-pending-sync") {
-    editorReview(EditorReviewFixture(
-        title: "", body: "", isNew: true, parentId: nil,
-        drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: ReviewText.shortBody, generation: 1))
-    ))
+    editorReview(EditorReviewFixture.newPending)
+}
+
+// US-1 states: loading skeleton, top-bar statuses and the draft banner (UI-01 to UI-10).
+#Preview("editor-skeleton-shimmer") { editorReview { $0.state.phase = .loading } }
+#Preview("editor-skeleton-static") {
+    editorReview { $0.state.phase = .loading }.environment(\.shimmerPreviewStatic, true)
+}
+#Preview("editor-status-saving") { editorReview { $0.state.status = .writing } }
+#Preview("editor-status-pending") {
+    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
+}
+#Preview("editor-status-none") { editorReview() }
+// The largest text size makes the status longer than the space between Back and More.
+#Preview("editor-status-truncated") {
+    editorReview(EditorReviewFixture(access: .unsupported)).dynamicTypeSize(.accessibility5)
+}
+#Preview("editor-new-status-pending") {
+    editorReview(EditorReviewFixture.newPending)
+}
+#Preview("editor-status-readonly") { editorReview(EditorReviewFixture(access: .readOnly)) }
+#Preview("editor-status-unsupported") { editorReview(EditorReviewFixture(access: .unsupported)) }
+#Preview("editor-draft-banner") {
+    editorReview(EditorReviewFixture(body: ReviewText.shortBody, drafts: EditorReviewDrafts(mode: .writeFails))) {
+        $0.setBody(ReviewText.body)
+    }
 }
 #endif

@@ -44,9 +44,7 @@ final class EditorSaveStateStructureTests: EditorJourneyTestCase {
         XCTAssertFalse(title.isEnabled, "The unsupported title is editable")
         XCTAssertFalse(body.isEnabled, "The unsupported body is editable")
         XCTAssertEqual(body.value as? String, raw, "The raw unsupported document was modified")
-        let outline = element("editor_document_outline")
-        XCTAssertTrue(outline.waitForExistence(timeout: 10), "The disabled Document outline is missing")
-        XCTAssertFalse(outline.isEnabled, "Document outline is enabled")
+        XCTAssertFalse(app.buttons["editor_document_outline"].exists, "The retired document outline shows")
         assertToolbarDisabled()
         assertTopBar(app.buttons["editor_back"])
         XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening unsupported content sent a mutation")
@@ -61,6 +59,10 @@ final class EditorSaveStateStructureTests: EditorJourneyTestCase {
         title.typeText(draftTitle)
         body.tap()
         body.typeText(draftBody)
+        XCTAssertTrue(
+            element("editor_draft_banner").waitForExistence(timeout: 15), "The failed draft write showed no banner"
+        )
+        XCTAssertTrue(element("editor_retry").exists, "The draft banner offered no Retry")
         app.buttons["editor_back"].tap()
 
         let discard = element("editor_draft_discard")

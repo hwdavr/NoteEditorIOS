@@ -1408,27 +1408,47 @@
         }
       }
     },
-    "editor_saving_label": {
+    "editor_status_saving": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving draft locally…"
+            "value": "Saving…"
           }
         }
       }
     },
-    "editor_pending_sync": {
+    "editor_status_pending": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved on this device · Pending sync"
+            "value": "Pending sync"
           }
         }
       }
     },
-    "editor_write_error": {
+    "editor_status_pending_accessibility": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device, pending sync"
+          }
+        }
+      }
+    },
+    "editor_status_unsupported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editing unavailable"
+          }
+        }
+      }
+    },
+    "editor_draft_banner_title": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1784,16 +1804,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insert emoticon"
-          }
-        }
-      }
-    },
-    "editor_document_outline": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Document outline"
           }
         }
       }

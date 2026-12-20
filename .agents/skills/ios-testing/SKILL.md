@@ -69,13 +69,31 @@ Write UI tests only when simulator runtime or real UI rendering is required.
 Follow `skills/ios-ui-test/SKILL.md` — use `accessibilityIdentifier`, not static text; no `sleep()`.
 
 ### 5. Run and record results
+Run changed cases while iterating and isolate a timed-out case with a method selector before repeating
+its suite. Reuse one build per source and build configuration. Run the approved test and regression
+sets on the final revision.
+
 ```bash
-python3 harness/scripts/check-test-simulator.py 'platform=iOS Simulator,name=iPhone 16e'   # fails unless the simulator is 390 x 844 pt
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e'
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build -enableCodeCoverage YES
-xcrun xccov view --report Build/Logs/Test/*.xcresult
-bash harness/scripts/check-coverage.sh "$(find Build/Logs/Test -maxdepth 1 -type d -name '*.xcresult' -print -quit)"
+set -euo pipefail
+destination="platform=iOS Simulator,id=${SIMULATOR_UDID:?Set the simulator UDID}"
+test_args=(-project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination "$destination" -derivedDataPath Build)
+python3 harness/scripts/check-test-simulator.py "$destination"
+xcodebuild build-for-testing "${test_args[@]}"
+xcodebuild test-without-building "${test_args[@]}" \
+  -only-testing:"${UI_TEST_SELECTOR:?Set Target/Class or Target/Class/method}" \
+  -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+  -maximum-test-execution-time-allowance 180 -resultBundlePath "${UI_RESULT_BUNDLE:?Set a unique result path}"
+
+xcodebuild test "${test_args[@]}" -only-testing:NotesTakingAppiOSTests \
+  -enableCodeCoverage YES -resultBundlePath "${UNIT_RESULT_BUNDLE:?Set a unique result path}"
+bash harness/scripts/check-coverage.sh "$UNIT_RESULT_BUNDLE"
 ```
+
+Start with a 180-second per-test allowance for focused UI debugging and adjust to observed test
+durations. Give the wrapper a separate whole-command deadline sized for the selected tests and
+simulator startup. A timeout fails the run. Retain its log and any partial result bundle for diagnosis.
+For tests with a declared motion state, use the wrapper to set, verify and restore that state on the
+selected simulator.
 
 The checker excludes SwiftUI views, DesignSystem rendering components, review previews, and UI-test-only app
 composition from unit-test coverage by default. Keep the explicit `--exclude-target` option for a third-party target only when that target appears in the
@@ -83,7 +101,9 @@ composition from unit-test coverage by default. Keep the explicit `--exclude-tar
 
 Keep the final runs' `.xcresult` (`-resultBundlePath`, or a copy) in
 `$FEATURE_DIR/evidence/test-results/ios/`: the gates find each tagged test's result there.
-Record the exact command, exit code, test count, and coverage percentage in the stage evidence. Keep verbose tool output in a referenced log or generated report; do not copy it into the summary.
+Record the exact command and selectors, simulator UDID, required motion state, elapsed time, exit
+code, test count, result path and applicable coverage percentage in the stage evidence. Link verbose
+logs and reports from the summary.
 
 For the harness workflow, after writing tests and before leaving this stage, run the
 acceptance-test traceability checker (a common gate) in evaluation mode from the common harness root:
@@ -110,7 +130,7 @@ Bug fix: the `bug-fixing testing` gate records the Testing stage when it passes.
 ## Done When
 
 **This stage is complete when all of the following are true — all must be mechanically verifiable:**
-- [ ] `xcodebuild test` — exit code 0
+- [ ] Every required `xcodebuild test` or `test-without-building` invocation exits 0
 - [ ] Coverage gate passes: overall project-owned coverage ≥ 80%, new classes ≥ 90% (via `harness/scripts/check-coverage.sh` and `--min-file` thresholds)
 - [ ] Total test count `> 0` (not `0/0` — this is a gate failure)
 - [ ] At least one integration test per new or changed API endpoint (when API is in scope), owned by the lowest useful target; a UI-test loopback boundary is valid when the real app process is part of the claim

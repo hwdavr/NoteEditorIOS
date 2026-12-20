@@ -299,7 +299,10 @@ private struct EditorReviewStack: View {
     editorReview(EditorReviewFixture(access: .unsupported)).dynamicTypeSize(.accessibility5)
 }
 #Preview("editor-new-status-pending") {
-    editorReview(EditorReviewFixture.newPending)
+    editorReview(EditorReviewFixture(
+        title: "", body: "", isNew: true, parentId: nil,
+        drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: "", generation: 1))
+    ))
 }
 #Preview("editor-status-readonly") { editorReview(EditorReviewFixture(access: .readOnly)) }
 #Preview("editor-status-unsupported") { editorReview(EditorReviewFixture(access: .unsupported)) }
@@ -323,21 +326,40 @@ private func selection(ofWord word: String) -> TextSelection {
     return TextSelection(start: start, end: start + word.utf16.count)
 }
 
-#Preview("editor-toolbar-format") { editorReview(.formatted) }
+@MainActor private func waitForSaved(_ model: EditorViewModel) async {
+    for _ in 0..<2000 {
+        if case .saved = model.state.status { return }
+        if case .error = model.state.status { return }
+        await Task.yield()
+    }
+}
+
+/// Stores an edit so the top bar shows Pending sync; the trailing space changes the text without changing its layout.
+@MainActor private func markPending(_ model: EditorViewModel, text: String = ReviewText.formattedBody) async {
+    model.setBody(text + " ")
+    await waitForSaved(model)
+}
+
+#Preview("editor-toolbar-format") {
+    editorReview { await markPending($0, text: ReviewText.body) }
+}
 #Preview("editor-format-row-cursor") {
     editorReview(.formatted) {
+        await markPending($0)
         $0.selectionChanged(caret(inWord: "roadmap"))
         $0.openFormatRow()
     }
 }
 #Preview("editor-format-row-bold-cursor") {
     editorReview(.formatted) {
+        await markPending($0)
         $0.selectionChanged(caret(inWord: "roadmap", offset: 3))
         $0.openFormatRow()
     }
 }
 #Preview("editor-format-row-selection") {
     editorReview(.formatted) {
+        await markPending($0)
         $0.selectionChanged(selection(ofWord: "updated"))
         $0.openFormatRow()
     }
@@ -347,6 +369,22 @@ private func selection(ofWord word: String) -> TextSelection {
         body: ReviewText.formattedBody, bodyMarks: ReviewText.formattedMarks, access: .readOnly
     )) { $0.state.formatRowOpen = true }
 }
-#Preview("editor-formatted-body") { editorReview(.formatted) }
+#Preview("editor-formatted-body") {
+    editorReview(.formatted) { await markPending($0) }
+}
 #Preview("editor-conflict-draft-formatted") { editorReview(.conflictedFormatted()) { $0.viewDraft() } }
+
+// US-3 states: history on the formatted note (UI-24 to UI-25). The keyboard state UI-26 is verified on the device.
+#Preview("editor-history-undo") {
+    editorReview(.formatted) { await markPending($0) }
+}
+#Preview("editor-history-undo-redo") {
+    editorReview(.formatted) {
+        await markPending($0)
+        $0.selectionChanged(.caret(ReviewText.formattedBody.utf16.count))
+        $0.setBody(ReviewText.formattedBody + "  ")
+        $0.undo()
+        await waitForSaved($0)
+    }
+}
 #endif

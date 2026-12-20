@@ -14,8 +14,12 @@ struct FormattedTextView: UIViewRepresentable {
     let size: CGFloat
     let lineSpacing: CGFloat
     @Binding var focused: Bool
-    let onEdit: (String, TextSelection) -> Void
+    let onEdit: (String, TextSelection, Bool) -> Void
     let onSelection: (TextSelection) -> Void
+    let canUndo: Bool
+    let canRedo: Bool
+    let onUndo: () -> Void
+    let onRedo: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -40,6 +44,10 @@ struct FormattedTextView: UIViewRepresentable {
     func updateUIView(_ view: PlainTextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
+        view.history.undoAvailable = canUndo
+        view.history.redoAvailable = canRedo
+        view.history.undoAction = onUndo
+        view.history.redoAction = onRedo
         view.isEditable = editable
         view.isSelectable = editable
         guard !view.isComposing else { return }
@@ -113,7 +121,7 @@ struct FormattedTextView: UIViewRepresentable {
         func textViewDidChange(_ textView: UITextView) {
             changing = false
             guard let view = textView as? PlainTextView, !view.isComposing else { return }
-            parent.onEdit(view.text, Self.selection(of: view))
+            parent.onEdit(view.text, Self.selection(of: view), view.pasting)
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -128,6 +136,11 @@ struct FormattedTextView: UIViewRepresentable {
 
 /// Copy, cut and paste carry plain text only, so marks never travel through the pasteboard.
 final class PlainTextView: UITextView {
+    let history = EditorUndoManager()
+    private(set) var pasting = false
+
+    override var undoManager: UndoManager? { history }
+
     /// An input method or dictation holds text that is not yet part of the note.
     var isComposing: Bool {
         markedTextRange != nil || textInputMode?.primaryLanguage == "dictation"
@@ -156,6 +169,8 @@ final class PlainTextView: UITextView {
 
     override func paste(_ sender: Any?) {
         guard let pasted = UIPasteboard.general.string, !pasted.isEmpty else { return }
+        pasting = true
+        defer { pasting = false }
         insertText(pasted)
     }
 

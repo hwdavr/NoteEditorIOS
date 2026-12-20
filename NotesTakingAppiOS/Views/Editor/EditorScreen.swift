@@ -220,7 +220,8 @@ private struct EditorPage: View {
                 replaceToken: model.state.replaceToken, editable: model.editable, size: bodySize,
                 lineSpacing: lineSpacing,
                 focused: bodyFocused,
-                onEdit: model.bodyChanged, onSelection: model.selectionChanged
+                onEdit: model.bodyChanged, onSelection: model.selectionChanged,
+                canUndo: model.canUndo, canRedo: model.canRedo, onUndo: model.undo, onRedo: model.redo
             )
         }
         .font(.system(size: bodySize))

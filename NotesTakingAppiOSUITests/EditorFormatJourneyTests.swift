@@ -3,6 +3,44 @@ import XCTest
 /// US-2 formatting on the real keyboard, selection and format row: the toolbar and row above the keyboard, mark
 /// controls that keep focus and the selection, and the controls that stay inert.
 final class EditorFormatJourneyTests: EditorJourneyTestCase {
+    // note-editor#AC-009 note-editor#AC-010 state:UI-24 state:UI-25 state:UI-26
+    func testHistoryToolsAndHardwareShortcutsAndReopen() throws {
+        let saved = try markedItem
+        let body = try openMarkedNote(patchOutcomes: Array(repeating: "saved", count: 6), savedItem: saved)
+        let original = try XCTUnwrap(body.value as? String)
+        let undo = app.buttons["editor_tool_undo"]
+        let redo = app.buttons["editor_tool_redo"]
+        XCTAssertFalse(undo.isEnabled)
+        selectBoldWord(in: body)
+        body.typeKey("x", modifierFlags: [])
+        let edited = original.replacingOccurrences(of: Self.boldWord, with: "x")
+        XCTAssertEqual(body.value as? String, edited)
+        XCTAssertTrue(undo.isEnabled)
+
+        body.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(body.value as? String, original)
+        XCTAssertTrue(redo.isEnabled)
+        body.typeKey("z", modifierFlags: [.command, .shift])
+        XCTAssertEqual(body.value as? String, edited)
+        undo.tap()
+        XCTAssertEqual(body.value as? String, original)
+        redo.tap()
+        XCTAssertEqual(body.value as? String, edited)
+        XCTAssertTrue(waitForPatches(1))
+        let savedBeforeUndo = patchReceipts.count
+
+        undo.tap()
+        XCTAssertEqual(body.value as? String, original)
+        XCTAssertTrue(waitForPatches(savedBeforeUndo + 1))
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15))
+        openHomeNote(containing: Self.markedNoteName)
+        XCTAssertTrue(body.waitForExistence(timeout: 15))
+        XCTAssertEqual(body.value as? String, original)
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertFalse(redo.isEnabled)
+    }
+
     // note-editor#AC-029 note-editor#AC-030 note-editor#AC-058 note-editor#AC-059 note-editor#AC-060 note-editor#AC-061 state:UI-22
     /// Format opens the row in order above the keyboard with focus and the selection kept; Collapse returns the tools.
     func testFormatRowOpensAboveKeyboardKeepingFocusAndCollapses() throws {

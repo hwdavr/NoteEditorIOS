@@ -18,11 +18,9 @@ struct EditorFormatRow: View {
     ]
 
     var body: some View {
-        HStack(spacing: 0) {
+        EditorScrollableRail(height: 52) {
             ForEach(Self.controls) { button($0) }
         }
-        .frame(height: 52)
-        .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 16))
         .foregroundStyle(ThemeColors.textPrimary)
         .opacity(model.formatEnabled ? 1 : 0.38)
     }

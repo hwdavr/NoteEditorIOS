@@ -35,6 +35,72 @@ struct NoteEditorFormattingViewModelTests {
         )
     }
 
+    /// note-editor#AC-052 note-editor#AC-054 note-editor#AC-082
+    @Test func historyLeavesTitleAloneDiscardsRedoAndResetsOnReplacement() async {
+        let model = makeModel()
+        await model.load()
+        #expect(!model.canUndo && !model.canRedo)
+        model.setTitle("Renamed")
+        #expect(!model.canUndo)
+        model.setBody("First")
+        model.undo()
+        #expect(model.state.title == "Renamed")
+        #expect(model.state.body.text == "Hello world")
+        #expect(model.canRedo && !model.canUndo)
+        model.redo()
+        #expect(model.state.title == "Renamed")
+        #expect(model.state.body.text == "First")
+        model.undo()
+        model.setBody("Other")
+        #expect(!model.canRedo)
+        model.replaceBody("Newer saved body")
+        #expect(!model.canUndo && !model.canRedo)
+    }
+
+    /// note-editor#AC-082
+    @Test func switchingToTheLatestVersionAfterConflictClearsHistory() async {
+        let latest = NECovEditorNoteRepository(.success(serverNote))
+        let model = makeModel(repo: NECovSyncRepository(replies: [.conflict]), latest: latest)
+        await model.load()
+        model.setBody("Edited")
+        #expect(await settle { model.state.conflict == .dialog })
+        model.viewLatest()
+        #expect(await settle { model.state.conflict == .latest })
+        #expect(!model.canUndo && !model.canRedo)
+        model.undo()
+        #expect(model.state.body.text == "Server text")
+    }
+
+    /// note-editor#AC-053
+    @Test func undoAndRedoPersistTheResultInTheDraft() async {
+        let drafts = NECovDraftRepository()
+        let model = makeModel(drafts: drafts)
+        await model.load()
+        model.setTitle("Keeps this draft")
+        model.setBody("Edited")
+        model.undo()
+        #expect(await settle { await drafts.entries["note-1"]?.body == "Hello world" })
+        model.redo()
+        #expect(await settle { await drafts.entries["note-1"]?.body == "Edited" })
+    }
+
+    /// note-editor#AC-083
+    @Test func recoveryAndReadOnlyRefuseHistory() async {
+        let model = makeModel()
+        await model.load()
+        model.setBody("Edited")
+        model.state.conflict = .draft
+        #expect(!model.canUndo && !model.canRedo)
+        model.undo()
+        #expect(model.state.body.text == "Edited")
+
+        let readOnly = makeModel(note: existingNote(access: .readOnly))
+        await readOnly.load()
+        readOnly.setBody("Attempt")
+        #expect(!readOnly.canUndo && !readOnly.canRedo)
+        #expect(readOnly.state.body.text == "Hello world")
+    }
+
     private func settle(_ condition: () async -> Bool) async -> Bool {
         for _ in 0..<500 {
             if await condition() { return true }

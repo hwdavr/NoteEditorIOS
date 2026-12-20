@@ -119,7 +119,7 @@ extension StyledText {
         return (edit, caret)
     }
 
-    private struct Change {
+    struct Change {
         let start: Int
         let removedCount: Int
         let insertedCount: Int
@@ -134,7 +134,7 @@ extension StyledText {
         return naturalMarks(at: change.start)
     }
 
-    private static func derive(
+    static func derive(
         old: [UInt16], new: [UInt16], oldSelection: TextSelection, newSelection: TextSelection
     ) -> Change {
         if oldSelection.isCollapsed, new.count >= old.count {

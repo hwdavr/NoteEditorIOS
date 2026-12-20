@@ -714,7 +714,7 @@ class UI_CONTRACT:
         if any(call in screens for call in UI_CONTRACT._VIEW_CALL.findall(body)):
             return True
         visited = set() if visited is None else visited
-        for name in UI_CONTRACT._FUNCTION_CALL.findall(body):
+        for name in UI_CONTRACT._FUNCTION_CALL.findall(body) + re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\{", body):
             if name in visited:
                 continue
             helper = UI_CONTRACT._local_function_body(sources, name)

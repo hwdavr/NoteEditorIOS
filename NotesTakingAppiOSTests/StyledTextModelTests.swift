@@ -68,6 +68,58 @@ struct StyledTextModelTests {
         }
     }
 
+    /// note-editor#AC-080 note-editor#AC-081
+    @Test func sharedHistoryGroupsTypingAndKeepsOnlyTheLatestSteps() throws {
+        let scenario = try SharedScenario.load("note-editor-formatting-model.json")
+        let config = try #require(scenario.json["history"] as? [String: Any])
+        let mergeInterval = try #require(config["typingIntervalMilliseconds"] as? Int)
+        let separateInterval = try #require(config["separateIntervalMilliseconds"] as? Int)
+        let steps = try #require(config["recordedSteps"] as? Int)
+        let undoSteps = try #require(config["expectedUndoSteps"] as? Int)
+        var time = Duration.zero
+        var history = EditHistory { time }
+
+        history.record(old: "", before: .caret(0), new: "a", after: .caret(1))
+        time += .milliseconds(mergeInterval)
+        history.record(old: "a", before: .caret(1), new: "ab", after: .caret(2))
+        history.record(old: "ab", before: .caret(2), new: "abc", after: .caret(3), pasted: true)
+        let range = TextSelection(start: 0, end: 3)
+        let formatted = StyledText(text: "abc", spans: [MarkSpan(start: 0, end: 3, marks: .bold)])
+        history.record(old: "abc", before: range, new: formatted, after: range)
+        let undoFormat = history.undo(formatted)
+        #expect(undoFormat?.0 == "abc")
+        let undoPaste = history.undo("abc")
+        #expect(undoPaste?.0 == "ab")
+        let undoTyping = history.undo("ab")
+        #expect(undoTyping?.0 == "")
+        #expect(!history.canUndo)
+
+        history.clear()
+        history.record(old: "", before: .caret(0), new: "x", after: .caret(1))
+        history.record(old: "x", before: .caret(1), new: "", after: .caret(0))
+        let undoDelete = history.undo("")
+        #expect(undoDelete?.0 == "x")
+        let undoInsert = history.undo("x")
+        #expect(undoInsert?.0 == "")
+        #expect(!history.canUndo)
+
+        history.clear()
+        var body = StyledText.empty
+        for index in 0..<steps {
+            let next = StyledText(text: String(repeating: "x", count: index + 1))
+            history.record(old: body, before: .caret(index), new: next, after: .caret(index + 1))
+            time += .milliseconds(separateInterval)
+            body = next
+        }
+        for _ in 0..<undoSteps {
+            let result = history.undo(body)
+            let undone = try #require(result)
+            body = undone.0
+        }
+        #expect(body.text == config["expectedRemainingText"] as? String)
+        #expect(!history.canUndo)
+    }
+
     private func check(_ result: StyledEdit, _ expected: [String: Any], _ name: String) throws {
         #expect(result.text.text == expected["text"] as? String, "text of \(name)")
         #expect(result.text.spans == (try spans(expected["spans"])), "spans of \(name)")

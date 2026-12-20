@@ -75,6 +75,7 @@ final class EditorViewModel {
     @ObservationIgnored var savedRevision: UInt64 = 0
     @ObservationIgnored var writeTail: Task<Void, Never>?
     @ObservationIgnored var syncDelay: Task<Void, Never>?
+    var history = EditHistory()
     var syncing = false
     @ObservationIgnored var leaving = false
     @ObservationIgnored var left = false

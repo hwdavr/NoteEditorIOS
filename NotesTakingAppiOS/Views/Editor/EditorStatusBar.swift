@@ -64,7 +64,7 @@ struct EditorDraftBanner: View {
                 .foregroundStyle(ThemeColors.error).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("editor_draft_banner_title").font(.system(size: 14, weight: .semibold))
-                Text("editor_draft_kept").font(.system(size: 12)).foregroundStyle(ThemeColors.textSecondary)
+                Text("editor_draft_error_message").font(.system(size: 12)).foregroundStyle(ThemeColors.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

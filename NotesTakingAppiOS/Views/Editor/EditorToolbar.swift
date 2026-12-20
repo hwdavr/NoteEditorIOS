@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The nine-tool rail in equal-width tiles. Only Format acts in this change; the other tools and the history pair
-/// stay visible and disabled. While the format row is open it takes the rail's place.
+/// The nine-tool rail. While the format row is open it takes the rail's place.
 struct EditorToolbar: View {
     let model: EditorViewModel
 
@@ -48,11 +47,29 @@ struct EditorToolbar: View {
         .padding(.horizontal, 16)
     }
 
+    private func isEnabled(_ tool: Tool) -> Bool {
+        switch tool {
+        case .format: model.formatEnabled
+        case .undo: model.canUndo
+        case .redo: model.canRedo
+        default: false
+        }
+    }
+
+    private func perform(_ tool: Tool) {
+        switch tool {
+        case .format: model.openFormatRow()
+        case .undo: model.undo()
+        case .redo: model.redo()
+        default: break
+        }
+    }
+
     private var rail: some View {
-        HStack(spacing: 0) {
+        EditorScrollableRail(height: 48) {
             ForEach(Tool.allCases, id: \.self) { tool in
-                let enabled = tool == .format && model.formatEnabled
-                Button { model.openFormatRow() } label: {
+                let enabled = isEnabled(tool)
+                Button { perform(tool) } label: {
                     Group {
                         if let icon = tool.icon {
                             Image(systemName: icon).font(.system(size: 18))
@@ -70,8 +87,22 @@ struct EditorToolbar: View {
                 .accessibilityIdentifier(tool.identifier)
             }
         }
-        .frame(height: 48)
-        .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 16))
         .foregroundStyle(ThemeColors.textPrimary)
+    }
+}
+
+struct EditorScrollableRail<Content: View>: View {
+    let height: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) { content }
+                    .frame(width: max(geometry.size.width, 358), height: height)
+            }
+        }
+        .frame(height: height)
+        .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 16))
     }
 }

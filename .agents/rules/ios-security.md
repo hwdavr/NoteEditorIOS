@@ -14,6 +14,13 @@ ten-rule Rule Applicability matrix. When a change touches one of the boundaries
 above, record `SEC: Required` and the relevant evidence in the plan/review. When
 none apply, record `SEC: Not applicable — no iOS security boundary is changed`.
 
+Changing what existing sensitive storage holds (data shape, fields, size limits)
+is not by itself a security change. Record `SEC: Not applicable — existing
+<storage> used with unchanged protection and access` when the encryption, keys,
+authentication data, storage location and access are unchanged. SEC is
+`Required` when a change alters that protection or access, or reads back
+untrusted input that needs new validation.
+
 ## Trust-Boundary Invariants
 
 ### 1. Treat external input as hostile

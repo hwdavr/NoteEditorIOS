@@ -12,6 +12,7 @@ struct EditorScreen: View {
             .onChange(of: model.state.saveError) { _, failed in if failed { dismissKeyboard() } }
             .onChange(of: model.state.conflict) { _, step in if step != nil && step != .latest { dismissKeyboard() } }
             .onChange(of: model.state.leaveError) { _, failed in if failed { dismissKeyboard() } }
+            .onChange(of: model.state.formulaSheet != nil) { _, shown in if shown { dismissKeyboard() } }
             .task {
                 model.onAnnouncement = EditorAnnouncer.announce
                 await model.load()
@@ -21,6 +22,14 @@ struct EditorScreen: View {
                 if model.state.more {
                     BottomSheetOverlay(height: 546, scrim: ThemeColors.scrim, onDismiss: dismissMore) {
                         EditorMoreSheet(model: model)
+                    }
+                }
+            }
+            .overlay {
+                if let sheet = model.state.formulaSheet {
+                    BottomSheetOverlay(height: 272, scrim: ThemeColors.scrim,
+                                       topCornerRadius: 16, onDismiss: model.cancelFormula) {
+                        FormulaSheet(model: model, sheet: sheet)
                     }
                 }
             }
@@ -218,12 +227,59 @@ private struct EditorPage: View {
             FormattedTextView(
                 body: model.state.body, selection: model.state.selection, typingMarks: model.activeMarks,
                 replaceToken: model.state.replaceToken, editable: model.editable, size: bodySize,
-                lineSpacing: lineSpacing,
+                lineSpacing: lineSpacing, formulaRenderRevision: model.state.formulaRenderRevision,
+                formulaModelForSource: model.preparedFormulaRenderModel,
                 focused: bodyFocused,
                 onEdit: model.bodyChanged, onSelection: model.selectionChanged,
+                onFormulaTap: { model.openFormula(editingOffset: $0) },
                 canUndo: model.canUndo, canRedo: model.canRedo, onUndo: model.undo, onRedo: model.redo
             )
         }
         .font(.system(size: bodySize))
+    }
+}
+
+private struct FormulaSheet: View {
+    let model: EditorViewModel
+    let sheet: FormulaSheetState
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("editor_formula_title").font(.system(size: 18, weight: .semibold)).padding(.top, 26)
+                Text("editor_formula_source_label").font(.system(size: 14, weight: .semibold))
+                    .padding(.top, 12).padding(.bottom, 14)
+                TextField("editor_formula_source_hint", text: Binding(
+                    get: { model.state.formulaSheet?.source ?? "" }, set: model.formulaSourceChanged
+                ), axis: .vertical)
+                .font(.system(size: 14)).lineLimit(1...4)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(.horizontal, 12).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .overlay(RoundedRectangle(cornerRadius: 14)
+                    .stroke(sheet.validation == .invalid ? ThemeColors.error : AppColors.border))
+                .accessibilityLabel(Text("editor_formula_source_label"))
+                .accessibilityHint(sheet.validation == .invalid ? Text("editor_formula_invalid") : Text(verbatim: ""))
+                .accessibilityIdentifier("formula_source")
+                if sheet.validation == .invalid {
+                    Text("editor_formula_invalid").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(ThemeColors.error).padding(.top, 8).accessibilityIdentifier("formula_error")
+                }
+                HStack(spacing: 16) {
+                    SheetCancelButton(identifier: "formula_cancel", action: model.cancelFormula)
+                    Button(action: model.confirmFormula) {
+                        Text(sheet.editingOffset == nil
+                             ? LocalizedStringKey("editor_formula_insert") : LocalizedStringKey("item_save_label"))
+                            .fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(PrimaryFillButtonStyle(faded: sheet.validation != .valid))
+                    .disabled(sheet.validation != .valid)
+                    .accessibilityIdentifier("formula_confirm")
+                }
+                .padding(.top, sheet.validation == .invalid ? 22 : 42)
+            }
+            .padding(.horizontal, 16)
+        }
+        .accessibilityIdentifier("formula_sheet")
     }
 }

@@ -19,46 +19,53 @@ extension Logger {
     static let drafts = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.example.notesapp", category: "Drafts")
 }
 
-private enum PayloadKey: String, CodingKey { case title, body, bodyMarks, generation, sync }
+private enum PayloadKey: String, CodingKey { case title, body, bodyMarks, bodyFormulas, generation, sync }
+
+private struct EditorDraftPayload: Codable {
+    let title: String
+    let body: String
+    let bodyMarks: [MarkSpan]
+    let bodyFormulas: [FormulaElement]
+    let generation: UInt64
+    var sync: DraftSync?
+
+    init(
+        title: String, body: String, bodyMarks: [MarkSpan], bodyFormulas: [FormulaElement],
+        generation: UInt64, sync: DraftSync?
+    ) {
+        self.title = title
+        self.body = body
+        self.bodyMarks = bodyMarks
+        self.bodyFormulas = bodyFormulas
+        self.generation = generation
+        self.sync = sync
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: PayloadKey.self)
+        let text = try DraftText(from: decoder)
+        title = text.title
+        body = text.body
+        bodyMarks = text.bodyMarks
+        bodyFormulas = text.bodyFormulas
+        generation = try container.decode(UInt64.self, forKey: .generation)
+        sync = try container.decodeIfPresent(DraftSync.self, forKey: .sync)
+    }
+
+    /// Marks are written only when there are some, so an unformatted draft keeps its earlier shape.
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: PayloadKey.self)
+        try container.encode(title, forKey: .title)
+        try container.encode(body, forKey: .body)
+        try container.encode(generation, forKey: .generation)
+        try container.encodeIfPresent(sync, forKey: .sync)
+        if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
+        if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
+    }
+}
 
 /// Serializes account-container transactions across store instances in this process.
 actor EditorDraftStore: EditorDraftRepository {
-    private struct Payload: Codable {
-        let title: String
-        let body: String
-        let bodyMarks: [MarkSpan]
-        let generation: UInt64
-        var sync: DraftSync?
-
-        init(title: String, body: String, bodyMarks: [MarkSpan], generation: UInt64, sync: DraftSync?) {
-            self.title = title
-            self.body = body
-            self.bodyMarks = bodyMarks
-            self.generation = generation
-            self.sync = sync
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: PayloadKey.self)
-            let text = try DraftText(from: decoder)
-            title = text.title
-            body = text.body
-            bodyMarks = text.bodyMarks
-            generation = try container.decode(UInt64.self, forKey: .generation)
-            sync = try container.decodeIfPresent(DraftSync.self, forKey: .sync)
-        }
-
-        /// Marks are written only when there are some, so an unformatted draft keeps its earlier shape.
-        func encode(to encoder: any Encoder) throws {
-            var container = encoder.container(keyedBy: PayloadKey.self)
-            try container.encode(title, forKey: .title)
-            try container.encode(body, forKey: .body)
-            try container.encode(generation, forKey: .generation)
-            try container.encodeIfPresent(sync, forKey: .sync)
-            if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
-        }
-    }
-
     private struct Record: Codable {
         let id: String
         let sealed: Data
@@ -119,8 +126,8 @@ actor EditorDraftStore: EditorDraftRepository {
                 throw EditorDraftError.staleGeneration
             }
             let key = try secret ?? createKeyAfterPreparingDirectory(subject: subject)
-            let payload = Payload(
-                title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks,
+            let payload = EditorDraftPayload(
+                title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
                 generation: draft.generation, sync: draft.sync
             )
             let record = try seal(payload, id: id, subject: subject, key: key)
@@ -139,8 +146,8 @@ actor EditorDraftStore: EditorDraftRepository {
             let draft = try open(record, subject: subject, key: secret)
             guard var sync = draft.sync, let kept = sync.kept else { return }
             sync.kept = nil
-            let payload = Payload(
-                title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks,
+            let payload = EditorDraftPayload(
+                title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
                 generation: draft.generation, sync: sync
             )
             container.history = try (container.history ?? []) + [seal(kept, id: id, subject: subject, key: secret)]
@@ -211,12 +218,12 @@ actor EditorDraftStore: EditorDraftRepository {
             let diagnostics = DraftMarksDiagnostics()
             let decoder = JSONDecoder()
             decoder.userInfo[.draftMarksDiagnostics] = diagnostics
-            let payload = try decoder.decode(Payload.self, from: plaintext)
+            let payload = try decoder.decode(EditorDraftPayload.self, from: plaintext)
             // One content-free report per record, however many of its marks were unreadable.
             if diagnostics.dropped > 0 { report(.marksDropped) }
             return EditorDraft(
                 title: payload.title, body: payload.body, generation: payload.generation, sync: payload.sync,
-                bodyMarks: payload.bodyMarks
+                bodyMarks: payload.bodyMarks, bodyFormulas: payload.bodyFormulas
             )
         } catch { throw EditorDraftError.corrupted }
     }

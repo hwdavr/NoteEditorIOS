@@ -4,8 +4,8 @@ import XCTest
 /// `state:<State ID>`; the test drives the shipped app to the state and checks its required elements, order and
 /// bounds on the accessibility tree.
 final class EditorReviewStructureTests: EditorJourneyTestCase {
-    private static let reviewTitle = "Meeting notes"
-    private static let reviewBody =
+    static let reviewTitle = "Meeting notes"
+    static let reviewBody =
         "Discuss roadmap for the next release. Confirm priorities and share the updated timeline."
     private static let reviewFormattedBody =
         "Discuss roadmap for the next release. Confirm priorities and share the updated timeline. "
@@ -20,7 +20,7 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         ]])
     }
 
-    private func launchReviewNote(
+    func launchReviewNote(
         content: String,
         accessRole: String = "full_access",
         extraArguments: [String] = [],
@@ -72,14 +72,33 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
     }
 
     /// Waits until the keyboard finished sliding in (its frame is inside the screen), not only until it exists.
-    private func waitForKeyboardSettled(_ keyboard: XCUIElement, timeout: TimeInterval = 6) -> Bool {
+    func waitForKeyboardSettled(_ keyboard: XCUIElement, timeout: TimeInterval = 6) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
+        let screenBottom = app.windows.firstMatch.frame.maxY
+        var previousFrame: CGRect?
+        var stableSamples = 0
         while Date() < deadline {
-            if keyboard.exists, keyboard.frame.minY < app.windows.firstMatch.frame.maxY - 20,
-               keyboard.frame.height > 0 { return true }
+            if keyboard.exists {
+                let frame = keyboard.frame
+                if frame.height >= 180, frame.minY <= screenBottom - 180, frame.maxY >= screenBottom - 80 {
+                    if let previousFrame, abs(previousFrame.minY - frame.minY) < 1,
+                       abs(previousFrame.height - frame.height) < 1 {
+                        stableSamples += 1
+                    } else {
+                        stableSamples = 0
+                    }
+                    if stableSamples >= 2 { return true }
+                } else {
+                    stableSamples = 0
+                }
+                previousFrame = frame
+            } else {
+                previousFrame = nil
+                stableSamples = 0
+            }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        return keyboard.exists && keyboard.frame.minY < app.windows.firstMatch.frame.maxY - 20
+        return false
     }
 
     private func assertSkeletonState() throws {

@@ -9,11 +9,14 @@ struct NoteDocument: Equatable, Sendable {
         let text: String
         /// Marks over `text` (UTF-16 offsets, canonical); empty for an unformatted paragraph.
         let spans: [MarkSpan]
+        let formulas: [FormulaElement]
 
-        init(id: String?, text: String, spans: [MarkSpan] = []) {
+        init(id: String?, text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = []) {
             self.id = id
             self.text = text
-            self.spans = spans.isEmpty ? [] : StyledText(text: text, spans: spans).spans
+            let styled = StyledText(text: text, spans: spans, formulas: formulas)
+            self.spans = styled.spans
+            self.formulas = styled.formulas
         }
     }
 
@@ -26,13 +29,15 @@ struct NoteDocument: Equatable, Sendable {
     var styledText: StyledText {
         var offset = 0
         var spans: [MarkSpan] = []
+        var formulas: [FormulaElement] = []
         for paragraph in paragraphs {
             spans += paragraph.spans.map {
                 MarkSpan(start: $0.start + offset, end: $0.end + offset, marks: $0.marks)
             }
+            formulas += paragraph.formulas.map { $0.shifted(by: offset) }
             offset += paragraph.text.utf16.count + 1
         }
-        return StyledText(text: text, spans: spans)
+        return StyledText(text: text, spans: spans, formulas: formulas)
     }
 
     /// `nil` for rich, unknown, malformed or ambiguous content, which must stay read-only.
@@ -45,8 +50,11 @@ struct NoteDocument: Equatable, Sendable {
         guard let root = try? JSONSerialization.jsonObject(with: Data(content.utf8)) as? [String: Any],
               Set(root.keys) == ["version", "blocks"],
               let version = root["version"] as? NSNumber, !Self.isBoolean(version), version == 1,
-              let blocks = root["blocks"] as? [[String: Any]] else { return nil }
-        let parsed = blocks.compactMap(Self.paragraph)
+              let blocks = root["blocks"] as? [[String: Any]],
+              let rawBlocks = RawJSON.arrayProperty(content, key: "blocks"), rawBlocks.count == blocks.count else {
+            return nil
+        }
+        let parsed = zip(blocks, rawBlocks).compactMap { Self.paragraph($0.0, raw: $0.1) }
         guard parsed.count == blocks.count, Set(parsed.compactMap(\.id)).count == parsed.count else { return nil }
         paragraphs = parsed
     }
@@ -60,6 +68,7 @@ struct NoteDocument: Equatable, Sendable {
     /// As `saving(_:newID:)` for formatted text: children are the paragraph's runs with canonical marks, adjacent
     /// equal runs merged and empty runs dropped. A document without marks is written exactly as before.
     func saving(_ styled: StyledText, newID: () -> String = { UUID().uuidString }) throws -> String {
+        if !styled.formulas.isEmpty { return try savingFormulas(styled, newID: newID) }
         let formatted = styled.lines()
         let lines = formatted.map(\.text)
         var removed = Set<Int>()
@@ -92,24 +101,99 @@ struct NoteDocument: Equatable, Sendable {
         return document
     }
 
-    private static func paragraph(_ block: [String: Any]) -> Paragraph? {
+    /// Preserve original formula JSON verbatim, including unknown fields and numeric precision.
+    private func savingFormulas(_ styled: StyledText, newID: () -> String) throws -> String {
+        let ordinary = StyledText(text: styled.text, spans: styled.spans)
+        let template = try saving(ordinary, newID: newID)
+        guard let root = try JSONSerialization.jsonObject(with: Data(template.utf8)) as? [String: Any],
+              let blocks = root["blocks"] as? [[String: Any]] else {
+            throw CocoaError(.fileWriteInapplicableStringEncoding)
+        }
+        let lines = styled.lines()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        var offset = 0
+        var result: [String] = []
+        for index in lines.indices {
+            let line = lines[index]
+            let units = Array(line.text.utf16)
+            let formulas = styled.formulas.filter { $0.offset >= offset && $0.offset < offset + units.count }
+            var children: [String] = []
+            var start = 0
+            func appendText(_ end: Int) throws {
+                guard start < end else { return }
+                let text = String(decoding: units[start..<end], as: UTF16.self)
+                let spans = line.spans.compactMap { span -> MarkSpan? in
+                    let left = max(start, span.start)
+                    let right = min(end, span.end)
+                    return left < right ? MarkSpan(start: left - start, end: right - start, marks: span.marks) : nil
+                }
+                for child in Self.children(of: (text: text, spans: spans)) {
+                    children.append(try Self.encodedString(child, using: encoder))
+                }
+            }
+            for formula in formulas {
+                let position = formula.offset - offset
+                try appendText(position)
+                guard let payload = try? JSONSerialization.jsonObject(with: Data(formula.originalPayload.utf8))
+                    as? [String: Any], payload["type"] as? String == "formula",
+                    payload["source"] as? String == formula.source else {
+                    throw CocoaError(.fileWriteInapplicableStringEncoding)
+                }
+                children.append(formula.originalPayload)
+                start = position + 1
+            }
+            try appendText(units.count)
+            if children.isEmpty { children.append(try Self.encodedString(SavedChild(text: ""), using: encoder)) }
+            let encodedID = try Self.encodedBlockID(blocks[index], using: encoder)
+            result.append("{\"id\":\(encodedID),\"type\":\"paragraph\",\"children\":["
+                + children.joined(separator: ",") + "],\"checked\":false}")
+            offset += units.count + 1
+        }
+        return "{\"version\":1,\"blocks\":[" + result.joined(separator: ",") + "]}"
+    }
+
+    private static func encodedString<T: Encodable>(_ value: T, using encoder: JSONEncoder) throws -> String {
+        guard let text = String(bytes: try encoder.encode(value), encoding: .utf8) else {
+            throw CocoaError(.fileWriteInapplicableStringEncoding)
+        }
+        return text
+    }
+
+    private static func encodedBlockID(_ block: [String: Any], using encoder: JSONEncoder) throws -> String {
+        guard let id = block["id"] as? String else { throw CocoaError(.fileWriteInapplicableStringEncoding) }
+        return try encodedString(id, using: encoder)
+    }
+
+    private static func paragraph(_ block: [String: Any], raw: String) -> Paragraph? {
         guard Set(block.keys).isSubset(of: ["id", "type", "children", "checked"]),
               let id = block["id"] as? String, !id.isEmpty,
-              block["type"] as? String == "paragraph",
-              isUnchecked(block["checked"]),
-              let children = block["children"] as? [[String: Any]] else { return nil }
-        let runs = children.compactMap(run)
-        guard runs.count == children.count else { return nil }
-        var spans: [MarkSpan] = []
-        var offset = 0
-        for run in runs {
-            let length = run.text.utf16.count
-            if !run.marks.isEmpty && length > 0 {
-                spans.append(MarkSpan(start: offset, end: offset + length, marks: run.marks))
-            }
-            offset += length
+              block["type"] as? String == "paragraph", isUnchecked(block["checked"]),
+              let children = block["children"] as? [[String: Any]],
+              let rawChildren = RawJSON.arrayProperty(raw, key: "children"), rawChildren.count == children.count else {
+            return nil
         }
-        return Paragraph(id: id, text: runs.map(\.text).joined(), spans: spans)
+        var spans: [MarkSpan] = []
+        var formulas: [FormulaElement] = []
+        var text = ""
+        var offset = 0
+        for (index, child) in children.enumerated() {
+            if child["type"] as? String == "formula" {
+                guard let source = child["source"] as? String else { return nil }
+                formulas.append(FormulaElement(offset: offset, source: source, originalPayload: rawChildren[index]))
+                text.append("\u{FFFC}")
+                offset += 1
+            } else {
+                guard let run = run(child) else { return nil }
+                let length = run.text.utf16.count
+                if !run.marks.isEmpty && length > 0 {
+                    spans.append(MarkSpan(start: offset, end: offset + length, marks: run.marks))
+                }
+                text.append(run.text)
+                offset += length
+            }
+        }
+        return Paragraph(id: id, text: text, spans: spans, formulas: formulas)
     }
 
     /// A child with only `text` and, when present, an array of distinct known mark names; anything else fails closed.

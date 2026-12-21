@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import UIKit
+import iosMath
 @testable import NotesTakingAppiOS
 
 /// How the editor draws the model: the redraw ranges between two states and the attributes each mark produces in
@@ -142,5 +143,74 @@ struct FormattedRenderingTests {
         view.cut(nil)
         #expect(UIPasteboard.general.string == "one ")
         #expect(view.text == "two threetwo")
+    }
+}
+
+extension FormattedRenderingTests {
+    @MainActor @Test func unavailableFormulaIsAnAtomicAccessibleNativeAttachment() throws {
+        let formula = FormulaElement(offset: 1, source: String(repeating: "a \\ll b ", count: 30),
+                                     originalPayload: "payload")
+        let body = StyledText(text: "A\u{FFFC}B", formulas: [formula])
+        let view = PlainTextView.makeTextKit2()
+        #expect(!view.history.undoAvailable)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        view.textStorage.setAttributedString(MarkStyle(size: 14, lineSpacing: 7).attributedString(body))
+        let attachment = view.textStorage.attribute(.attachment, at: 1, effectiveRange: nil)
+        #expect(attachment is NSTextAttachment)
+        #expect(view.text == body.text)
+        let layout = try #require(view.textLayoutManager)
+        let content = try #require(layout.textContentManager)
+        layout.ensureLayout(for: content.documentRange)
+        view.layoutIfNeeded()
+        func descendants(_ parent: UIView) -> [UIView] {
+            parent.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let fallback = descendants(view).first { $0.accessibilityLabel == "Formula unavailable" }
+        #expect(fallback?.accessibilityValue == formula.source)
+        let sourceScroll = try #require(descendants(view).first {
+            $0.accessibilityIdentifier == "editor_formula_unavailable_source"
+        } as? UIScrollView)
+        #expect(sourceScroll.contentSize.width > sourceScroll.bounds.width)
+        sourceScroll.setContentOffset(CGPoint(x: 10, y: 0), animated: false)
+        #expect(sourceScroll.contentOffset.x == 10)
+    }
+
+    // note-editor#AC-005 note-editor#AC-118 note-editor#AC-117 intent#SC-001
+    @MainActor @Test func supportedWideFormulaUsesNativeMathAndScrollsInsideItsAttachment() async throws {
+        let source = String(repeating: "x+", count: 60) + "x"
+        let preparation = await NativeFormulaValidator.prepareForRendering(source)
+        #expect(preparation.isSupported)
+        var activatedOffset: Int?
+        let style = MarkStyle(
+            size: 14, lineSpacing: 7,
+            onFormulaTap: { activatedOffset = $0 },
+            formulaModelForSource: { $0 == source ? preparation.renderModel : nil }
+        )
+        let body = StyledText(
+            text: "A\u{FFFC}B",
+            formulas: [FormulaElement(offset: 1, source: source, originalPayload: "payload")]
+        )
+        let view = PlainTextView.makeTextKit2()
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        view.textStorage.setAttributedString(style.attributedString(body))
+        let layout = try #require(view.textLayoutManager)
+        let content = try #require(layout.textContentManager)
+        layout.ensureLayout(for: content.documentRange)
+        view.layoutIfNeeded()
+        func descendants(_ parent: UIView) -> [UIView] {
+            parent.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let math = try #require(descendants(view).first { $0 is MTMathUILabel } as? MTMathUILabel)
+        #expect(math.bounds.width > 0)
+        let scroll = try #require(descendants(view).first {
+            $0.accessibilityIdentifier == "editor_formula_render_scroll"
+        } as? UIScrollView)
+        #expect(scroll.contentSize.width > scroll.bounds.width)
+        scroll.setContentOffset(CGPoint(x: 20, y: 0), animated: false)
+        #expect(scroll.contentOffset.x == 20)
+        let formula = try #require(descendants(view).first { $0.accessibilityLabel == "Formula" })
+        #expect(formula.accessibilityValue == source)
+        #expect(formula.accessibilityActivate())
+        #expect(activatedOffset == 1)
     }
 }

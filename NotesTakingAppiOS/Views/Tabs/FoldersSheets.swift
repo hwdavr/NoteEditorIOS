@@ -153,6 +153,7 @@ private struct NameField: View {
 struct BottomSheetOverlay<Content: View>: View {
     let height: CGFloat
     var scrim = Color.black.opacity(0.4)
+    var topCornerRadius: CGFloat = 28
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
     @State private var drag: CGFloat = 0
@@ -173,7 +174,8 @@ struct BottomSheetOverlay<Content: View>: View {
             }
             .frame(height: height)
             .background(
-                UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28).fill(ThemeColors.background)
+                UnevenRoundedRectangle(topLeadingRadius: topCornerRadius, topTrailingRadius: topCornerRadius)
+                    .fill(ThemeColors.background)
             )
             .offset(y: max(drag, 0))
             .gesture(

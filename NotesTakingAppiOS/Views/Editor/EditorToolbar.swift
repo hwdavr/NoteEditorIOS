@@ -42,9 +42,14 @@ struct EditorToolbar: View {
 
     var body: some View {
         Group {
-            if model.state.formatRowOpen { EditorFormatRow(model: model) } else { rail }
+            if model.state.formatRowOpen || showsReadOnlyFormulaRow { EditorFormatRow(model: model) } else { rail }
         }
         .padding(.horizontal, 16)
+    }
+
+    private var showsReadOnlyFormulaRow: Bool {
+        guard case .readOnly = model.note.access else { return false }
+        return !model.state.body.formulas.isEmpty
     }
 
     private func isEnabled(_ tool: Tool) -> Bool {

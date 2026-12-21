@@ -20,7 +20,7 @@ struct NoteEditorFormattingViewModelTests {
         )
     }
 
-    private func makeModel(
+    func makeModel(
         note: EditorInitialNote? = nil, drafts: NECovDraftRepository = NECovDraftRepository(),
         repo: NECovSyncRepository? = nil, latest: NECovEditorNoteRepository? = nil
     ) -> EditorViewModel {
@@ -31,7 +31,7 @@ struct NoteEditorFormattingViewModelTests {
             drafts: EditorDraftUseCase(repository: drafts, identity: identity),
             send: repo.map { SyncEditorNote(repository: $0, load: reconcile, identity: identity) },
             loader: latest.map { LoadEditorNote(repository: $0, identity: identity) },
-            onBack: {}
+            formulaService: NativeFormulaService(), onBack: {}
         )
     }
 
@@ -101,7 +101,7 @@ struct NoteEditorFormattingViewModelTests {
         #expect(readOnly.state.body.text == "Hello world")
     }
 
-    private func settle(_ condition: () async -> Bool) async -> Bool {
+    func settle(_ condition: () async -> Bool) async -> Bool {
         for _ in 0..<500 {
             if await condition() { return true }
             try? await Task.sleep(for: .milliseconds(10))

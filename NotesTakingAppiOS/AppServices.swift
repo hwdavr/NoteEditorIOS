@@ -121,6 +121,7 @@ final class AppServices {
         let load = LoadEditorNote(repository: editorNotes, identity: identity)
         return EditorDependencies(
             load: load,
+            formulaService: NativeFormulaService(),
             drafts: EditorDraftUseCase(repository: editorDrafts, identity: identity),
             sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) }
         )

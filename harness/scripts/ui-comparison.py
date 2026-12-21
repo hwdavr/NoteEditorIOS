@@ -45,11 +45,17 @@ def font(size):
 
 def compose(feature_dir, evidence_root="evidence/ui"):
     contract = feature_dir / "UI_contract.md"
-    rows = CONTRACT.table(contract, "Screen States", CONTRACT.STATE_COLUMNS)
+    platform = Path(evidence_root).name
+    if platform in {"android", "ios"}:
+        CONTRACT.PLATFORM = platform
+    rows = CONTRACT.table(contract, "Screen States", CONTRACT.STATE_COLUMNS, platform_column=True)
     out_dir = feature_dir / evidence_root / "compare"
     out_dir.mkdir(parents=True, exist_ok=True)
+    has_platform = bool(rows and "Platform" in rows[0])
+    columns = "| Platform | Stage | State | Design | Render | Comparison |" if has_platform else "| Stage | State | Design | Render | Comparison |"
+    separator = "|---|---|---|---|---|---|" if has_platform else "|---|---|---|---|---|"
     index = ["# UI comparison index", "", "Design (left) and actual render (right) for each state.", "",
-             "| Stage | State | Design | Render | Comparison |", "|---|---|---|---|---|"]
+             columns, separator]
     for row in rows:
         state = row["State ID"]
         design_path = feature_dir / row["Design image"]
@@ -77,12 +83,13 @@ def compose(feature_dir, evidence_root="evidence/ui"):
             canvas.paste(render, (design.width + GUTTER, HEADER_HEIGHT))
             draw = ImageDraw.Draw(canvas)
             draw.text((16, 10), f"{row['Plan stage']}  {state}", fill=INK, font=font(34))
-            draw.text((16, 62), f"DESIGN  {Path(row['Design image']).name}  (native {native['design']})", fill=INK, font=font(24))
+            draw.text((16, 62), f"DESIGN · {native['design']} px", fill=INK, font=font(18))
             draw.text((design.width + GUTTER + 16, 62),
-                      f"ACTUAL  {state}.png  (native {native['actual']})", fill=INK, font=font(24))
+                      f"ACTUAL · {native['actual']} px ({row['Viewport']} pt)", fill=INK, font=font(18))
             canvas.save(out_dir / f"{state}.png")
-        index.append(f"| {row['Plan stage']} | {state} | `{row['Design image']}` | `evidence/ui/{state}.png` "
-                     f"| `evidence/ui/compare/{state}.png` |")
+        platform_cell = f"{row['Platform']} | " if has_platform else ""
+        index.append(f"| {platform_cell}{row['Plan stage']} | {state} | `{row['Design image']}` "
+                     f"| `{evidence_root}/{state}.png` | `{evidence_root}/compare/{state}.png` |")
     (out_dir / "index.md").write_text("\n".join(index) + "\n", encoding="utf-8")
     return len(rows)
 

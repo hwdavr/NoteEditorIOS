@@ -1,5 +1,5 @@
 {
-  "originHash" : "826322d1d6ee99103c16e2af512642d9a91d5aa54027376ed63ee9e0b9ddd641",
+  "originHash" : "1cbacfed2e521bb239bd9fa5a48041a9a7bf1e63a90a177f7d4ab493071a6e26",
   "pins" : [
     {
       "identity" : "auth0.swift",
@@ -8,6 +8,14 @@
       "state" : {
         "revision" : "aee409f35a4ed5a26f52de15d3cffcadab01d6d4",
         "version" : "3.3.1"
+      }
+    },
+    {
+      "identity" : "iosmath",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kostub/iosMath.git",
+      "state" : {
+        "revision" : "b2b19a892c54c5fd2b6cd87ee60d3339d5587550"
       }
     },
     {

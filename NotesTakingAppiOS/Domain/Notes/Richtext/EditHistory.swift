@@ -5,11 +5,13 @@ struct EditHistory {
     private struct Slice {
         var text: String
         var spans: [MarkSpan]
+        var formulas: [FormulaElement]
 
         init(_ body: StyledText, range: Range<Int>, marksOnly: Bool) {
             text = marksOnly ? "" : (body.text as NSString).substring(
                 with: NSRange(location: range.lowerBound, length: range.count)
             )
+            formulas = body.formulas.filter { range.contains($0.offset) }.map { $0.shifted(by: -range.lowerBound) }
             spans = body.spans.compactMap { span in
                 let start = max(span.start, range.lowerBound)
                 let end = min(span.end, range.upperBound)
@@ -26,6 +28,7 @@ struct EditHistory {
 
         mutating func append(_ other: Slice) {
             spans += other.shifted(by: length)
+            formulas += other.formulas.map { $0.shifted(by: length) }
             text += other.text
         }
     }
@@ -58,7 +61,12 @@ struct EditHistory {
             let text = formatLength == nil
                 ? (body.text as NSString).replacingCharacters(in: range, with: slice.text)
                 : body.text
-            return StyledText(text: text, spans: spans)
+            let formulas = body.formulas.compactMap { formula -> FormulaElement? in
+                if formula.offset < start { return formula }
+                if formula.offset >= end { return formula.shifted(by: shift) }
+                return nil
+            } + slice.formulas.map { $0.shifted(by: start) }
+            return StyledText(text: text, spans: spans, formulas: formulas)
         }
     }
 
@@ -89,18 +97,21 @@ struct EditHistory {
         guard old != new else { return }
         let selection = before.clamped(to: old.length)
         let format = old.text.utf16.elementsEqual(new.text.utf16)
+        let differences = old.formulas.filter { !new.formulas.contains($0) }
+            + new.formulas.filter { !old.formulas.contains($0) }
+        let start = min(selection.start, differences.map(\.offset).min() ?? selection.start)
+        let end = max(selection.end, differences.map { $0.offset + 1 }.max() ?? selection.end)
         let change = format
-            ? StyledText.Change(start: selection.start, removedCount: selection.end - selection.start,
-                                insertedCount: selection.end - selection.start)
+            ? StyledText.Change(start: start, removedCount: end - start, insertedCount: end - start)
             : StyledText.derive(old: Array(old.text.utf16), new: Array(new.text.utf16),
                                 oldSelection: selection, newSelection: after)
-        let start = change.start
-        let removed = Slice(old, range: start..<(start + change.removedCount), marksOnly: format)
-        let inserted = Slice(new, range: start..<(start + change.insertedCount), marksOnly: format)
+        let changeStart = change.start
+        let removed = Slice(old, range: changeStart..<(changeStart + change.removedCount), marksOnly: format)
+        let inserted = Slice(new, range: changeStart..<(changeStart + change.insertedCount), marksOnly: format)
         let now = clock()
         let typing = !pasted && !format && change.removedCount == 0
         if typing, mergeAllowed, let last = past.last,
-           before == last.after, start == last.start + last.inserted.length,
+           before == last.after, changeStart == last.start + last.inserted.length,
            now >= last.instant, now - last.instant < .seconds(1) {
             var combined = last
             combined.inserted.append(inserted)
@@ -108,7 +119,7 @@ struct EditHistory {
             combined.instant = now
             past[past.count - 1] = combined
         } else {
-            past.append(Step(start: start, removed: removed, inserted: inserted, before: before, after: after,
+            past.append(Step(start: changeStart, removed: removed, inserted: inserted, before: before, after: after,
                              formatLength: format ? change.removedCount : nil, instant: now))
             if past.count > 100 { past.removeFirst() }
         }

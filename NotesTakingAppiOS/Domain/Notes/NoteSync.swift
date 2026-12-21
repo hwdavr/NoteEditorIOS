@@ -12,28 +12,37 @@ struct DraftText: Equatable, Sendable {
     let body: String
     /// Marks over `body`; empty for unformatted text.
     var bodyMarks: [MarkSpan] = []
+    var bodyFormulas: [FormulaElement] = []
 
-    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks) }
+    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
 
-    init(title: String, body: String, bodyMarks: [MarkSpan] = []) {
+    init(title: String, body: String, bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = []) {
         self.title = title
         self.body = body
         self.bodyMarks = bodyMarks
+        self.bodyFormulas = bodyFormulas
     }
 
     init(title: String, styledBody: StyledText) {
-        self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans)
+        self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas)
     }
 }
 
 extension DraftText: Codable {
-    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks }
+    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         title = try container.decode(String.self, forKey: .title)
         body = try container.decode(String.self, forKey: .body)
         bodyMarks = DraftMarks.decode(container, .bodyMarks, text: body, decoder: decoder)
+        bodyFormulas = container.contains(.bodyFormulas)
+            ? try container.decode([FormulaElement].self, forKey: .bodyFormulas) : []
+        guard StyledText.formulasAreValid(bodyFormulas, text: body) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .bodyFormulas, in: container, debugDescription: "Invalid formula positions"
+            )
+        }
     }
 
     /// `bodyMarks` is written only when there are marks, so unformatted text keeps its earlier shape.
@@ -42,6 +51,7 @@ extension DraftText: Codable {
         try container.encode(title, forKey: .title)
         try container.encode(body, forKey: .body)
         if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
+        if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
     }
 }
 

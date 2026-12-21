@@ -30,7 +30,7 @@ private enum ReviewText {
 }
 
 /// The one local draft of a preview, or a store that cannot read or write.
-private struct EditorReviewDrafts: EditorDraftRepository {
+struct EditorReviewDrafts: EditorDraftRepository {
     enum Mode: Sendable { case ready, loadFails, writeFails }
 
     var mode = Mode.ready
@@ -75,10 +75,11 @@ private struct EditorReviewSync: NoteSyncRepository {
     }
 }
 
-private struct EditorReviewFixture {
+struct EditorReviewFixture {
     var title = ReviewText.title
     var body = ReviewText.body
     var bodyMarks: [MarkSpan] = []
+    var bodyFormulas: [FormulaElement] = []
     var access = EditorInitialNote.Access.editable
     var isNew = false
     var isFavorite = false
@@ -88,11 +89,13 @@ private struct EditorReviewFixture {
     var savesFail = false
     var changes = ReviewMode.ready
     var folders = ReviewMode.ready
+    var formulaService: any FormulaService = NativeFormulaService()
 
     var note: EditorInitialNote {
         EditorInitialNote(
             id: "review-note", title: title, body: body, access: access, isNew: isNew, isFavorite: isFavorite,
-            version: isNew ? nil : 1, content: body, parentId: parentId, bodyMarks: bodyMarks
+            version: isNew ? nil : 1, content: body, parentId: parentId, bodyMarks: bodyMarks,
+            bodyFormulas: bodyFormulas
         )
     }
 
@@ -152,7 +155,7 @@ private struct EditorReviewFixture {
                 collections: SheetReviewCollections(mode: folders),
                 onSessionEnded: { _ in }
             ),
-            onBack: {}
+            formulaService: formulaService, onBack: {}
         )
     }
 }
@@ -171,7 +174,7 @@ private struct EditorReviewStack: View {
 }
 
 /// `drive` runs once the screen has loaded the note.
-@MainActor private func editorReview(
+@MainActor func editorReview(
     _ fixture: EditorReviewFixture = EditorReviewFixture(),
     drive: (@MainActor (EditorViewModel) async -> Void)? = nil
 ) -> some View {
@@ -387,4 +390,5 @@ private func selection(ofWord word: String) -> TextSelection {
         await waitForSaved($0)
     }
 }
+
 #endif

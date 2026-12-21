@@ -97,11 +97,40 @@ extension StyledText {
             let start = max(last.start, removedEnd) + shift
             pieces.append(MarkSpan(start: start, end: last.end + shift, marks: last.marks))
         }
-        let edited = replacing(affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count)
+        let keptFormulas = formulas.compactMap { formula -> FormulaElement? in
+            if formula.offset < change.start { return formula }
+            if formula.offset >= removedEnd { return formula.shifted(by: shift) }
+            return nil
+        }
+        let edited = replacing(
+            affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count,
+            formulas: keptFormulas
+        )
         return StyledEdit(
             text: edited, typingOverride: continuesLine ? marks : nil,
             touchedSpans: (high - low) + pieces.count + (spans.count - high)
         )
+    }
+
+    /// Replaces the selection with a formula occupying a single UTF-16 unit.
+    func insertingFormula(selection: TextSelection, source: String, payload: String) -> (StyledText, TextSelection) {
+        let range = selection.clamped(to: length)
+        let next = (text as NSString).replacingCharacters(
+            in: NSRange(location: range.start, length: range.end - range.start), with: "\u{FFFC}"
+        )
+        let cursor = TextSelection.caret(range.start + 1)
+        let edited = applyingEdit(newText: next, oldSelection: range, newSelection: cursor, typingOverride: nil).text
+        let formula = FormulaElement(offset: range.start, source: source, originalPayload: payload)
+        return (StyledText(text: next, spans: edited.spans, formulas: edited.formulas + [formula]), cursor)
+    }
+
+    /// Replaces one formula while leaving its position and surrounding text unchanged.
+    func updatingFormula(offset: Int, source: String, payload: String) -> StyledText {
+        precondition(formulas.contains { $0.offset == offset })
+        let updated = formulas.map {
+            $0.offset == offset ? FormulaElement(offset: offset, source: source, originalPayload: payload) : $0
+        }
+        return StyledText(text: text, spans: spans, formulas: updated)
     }
 
     /// An edit known only as the new text: the changed range is the one left after the longest common start and end.

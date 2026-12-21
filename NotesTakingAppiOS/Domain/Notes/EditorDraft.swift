@@ -7,20 +7,25 @@ struct EditorDraft: Equatable, Sendable {
     var sync: DraftSync?
     /// Marks over `body` (UTF-16 offsets); empty for an unformatted draft.
     var bodyMarks: [MarkSpan] = []
+    var bodyFormulas: [FormulaElement] = []
 
-    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks) }
+    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
 
-    init(title: String, body: String, generation: UInt64, sync: DraftSync? = nil, bodyMarks: [MarkSpan] = []) {
+    init(
+        title: String, body: String, generation: UInt64, sync: DraftSync? = nil,
+        bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = []
+    ) {
         self.title = title
         self.body = body
         self.generation = generation
         self.sync = sync
         self.bodyMarks = bodyMarks
+        self.bodyFormulas = bodyFormulas
     }
 
     init(title: String, styledBody: StyledText, generation: UInt64, sync: DraftSync? = nil) {
         self.init(title: title, body: styledBody.text, generation: generation, sync: sync,
-                  bodyMarks: styledBody.spans)
+                  bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas)
     }
 }
 

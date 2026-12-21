@@ -68,12 +68,31 @@ final class EditorReviewCaptureTests: EditorJourneyTestCase {
     /// Waits until the keyboard finished sliding in (its frame is inside the screen), not only until it exists.
     private func waitForKeyboardSettled(_ keyboard: XCUIElement, timeout: TimeInterval = 6) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
+        let screenBottom = app.windows.firstMatch.frame.maxY
+        var previousFrame: CGRect?
+        var stableSamples = 0
         while Date() < deadline {
-            if keyboard.exists, keyboard.frame.minY < app.windows.firstMatch.frame.maxY - 20,
-               keyboard.frame.height > 0 { return true }
+            if keyboard.exists {
+                let frame = keyboard.frame
+                if frame.height >= 180, frame.minY <= screenBottom - 180, frame.maxY >= screenBottom - 80 {
+                    if let previousFrame, abs(previousFrame.minY - frame.minY) < 1,
+                       abs(previousFrame.height - frame.height) < 1 {
+                        stableSamples += 1
+                    } else {
+                        stableSamples = 0
+                    }
+                    if stableSamples >= 2 { return true }
+                } else {
+                    stableSamples = 0
+                }
+                previousFrame = frame
+            } else {
+                previousFrame = nil
+                stableSamples = 0
+            }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        return keyboard.exists && keyboard.frame.minY < app.windows.firstMatch.frame.maxY - 20
+        return false
     }
 
     private func keepScreenshot(_ name: String) {
@@ -148,6 +167,14 @@ final class EditorReviewCaptureTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_back"].isHittable, "Back is obscured by the keyboard")
     }
 
+    private func assertFormulaSheetAboveKeyboard(_ controls: [XCUIElement], keyboard: XCUIElement) {
+        for control in controls {
+            XCTAssertTrue(control.isHittable, "\(control.identifier) is not reachable above the keyboard")
+            XCTAssertLessThanOrEqual(control.frame.maxY, keyboard.frame.minY,
+                                     "\(control.identifier) overlaps the keyboard")
+        }
+    }
+
     // state:editor-format-kb-cursor
     func testEditorFormatKbCursor() throws {
         let (_, body) = try launchReviewNote(content: try formattedDocument(), routes: heldPatchRoutes(3))
@@ -206,5 +233,90 @@ final class EditorReviewCaptureTests: EditorJourneyTestCase {
         XCTAssertTrue(waitForStatusLabel("pending sync"), "The pending sync status did not appear")
         assertToolbarAboveKeyboard(keyboard)
         keepScreenshot("editor-history-kb")
+    }
+
+    // state:formula-insert-keyboard
+    // note-editor#AC-005 note-editor#AC-115
+    func testFormulaInsertKeyboard() throws {
+        let (_, body) = try launchReviewNote(content: formulaReviewBackgroundDocument())
+        XCTAssertTrue(body.exists)
+        app.buttons["editor_tool_format"].tap()
+        markControl("formula").tap()
+        let source = app.textFields["formula_source"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula sheet did not open")
+        source.tap()
+        source.typeText("x^2")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The formula keyboard did not appear")
+        XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
+        let cancel = app.buttons["formula_cancel"]
+        let confirm = app.buttons["formula_confirm"]
+        XCTAssertTrue(waitUntilEnabled(confirm), "Insert did not enable for valid input")
+        assertFormulaSheetAboveKeyboard([source, cancel, confirm], keyboard: keyboard)
+        keepScreenshot("formula-insert-keyboard")
+    }
+
+    // state:formula-invalid
+    // note-editor#AC-114 note-editor#AC-117
+    func testFormulaInvalid() throws {
+        let (_, body) = try launchReviewNote(content: formulaReviewBackgroundDocument())
+        XCTAssertTrue(body.exists)
+        app.buttons["editor_tool_format"].tap()
+        markControl("formula").tap()
+        let source = app.textFields["formula_source"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula sheet did not open")
+        source.tap()
+        source.typeText("\\frac{")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The formula keyboard did not appear")
+        XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
+        let error = app.staticTexts["formula_error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 10), "The invalid formula message is missing")
+        XCTAssertFalse(app.buttons["formula_confirm"].isEnabled)
+        assertFormulaSheetAboveKeyboard([source, error, app.buttons["formula_cancel"], app.buttons["formula_confirm"]],
+                                        keyboard: keyboard)
+        keepScreenshot("formula-invalid")
+    }
+
+    // state:formula-title-keyboard
+    // note-editor#AC-060
+    func testFormulaTitleKeyboard() throws {
+        let (title, _) = try launchReviewNote(content: formulaTitleReviewDocument())
+        title.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The title keyboard did not appear")
+        XCTAssertTrue(waitForKeyboardSettled(keyboard), "The title keyboard did not settle")
+        XCTAssertFalse(app.descendants(matching: .any)["editor_formula_rendered"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["editor_tool_format"].exists, "The bottom toolbar stayed while title was focused")
+        keepScreenshot("formula-title-keyboard")
+    }
+
+    // state:formula-body-keyboard
+    // note-editor#AC-060 note-editor#AC-061
+    func testFormulaBodyKeyboard() throws {
+        let (_, body) = try launchReviewNote(content: try formulaDocument("x^2"))
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95)).tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The body keyboard did not appear")
+        XCTAssertTrue(waitForKeyboardSettled(keyboard), "The body keyboard did not settle")
+        assertToolbarAboveKeyboard(keyboard)
+        XCTAssertTrue(app.descendants(matching: .any)["editor_formula_rendered"].firstMatch.exists)
+        keepScreenshot("formula-body-keyboard")
+    }
+
+    // state:formula-wide-scroll
+    // note-editor#AC-118
+    func testFormulaWideScrollCapture() throws {
+        let source = "\\sum_{i=1}^{n}(a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i "
+            + "+ i_i + j_i + k_i + l_i + m_i + n_i "
+            + "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i "
+            + "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i)"
+        let (_, body) = try launchReviewNote(content: formulaDocument(source, prefix: "", suffix: ""))
+        let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+        XCTAssertTrue(formula.waitForExistence(timeout: 10), "The wide formula did not appear")
+        XCTAssertLessThanOrEqual(formula.frame.width, body.frame.width)
+        XCTAssertGreaterThan(formula.frame.height, 22,
+                             "The wide formula did not reserve its 6-point horizontal scroll indicator")
+        keepScreenshot("formula-wide-scroll")
     }
 }

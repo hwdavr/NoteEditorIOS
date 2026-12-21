@@ -1,10 +1,110 @@
 import Foundation
 
+/// Returns whether a LaTeX expression contains an excluded whole control word.
+func containsExcludedFormulaCommand(_ source: String) -> Bool {
+    let bytes = Array(source.utf8)
+    var position = 0
+    while position < bytes.count {
+        guard bytes[position] == 92 else { position += 1; continue }
+        position += 1
+        guard position < bytes.count else { break }
+        let start = position
+        while position < bytes.count && ((65...90).contains(bytes[position]) || (97...122).contains(bytes[position])) {
+            position += 1
+        }
+        if start == position {
+            position += 1
+        } else {
+            let command = bytes[start..<position]
+            if command.elementsEqual([108, 108]) || command.elementsEqual([103, 103]) { return true }
+        }
+    }
+    return false
+}
+
+/// Reject literals AndroidMath silently drops or interprets differently from iosMath.
+func formulaContainsUnsupportedLiteral(_ source: String) -> Bool {
+    let units = Array(source.utf16)
+    var index = 0
+    while index < units.count {
+        let unit = units[index]
+        index += 1
+        if unit == 92, index < units.count {
+            if units[index] > 127 { return true }
+            index += 1
+        } else if unit > 127 || [36, 37, 35, 126, 39, 127].contains(unit) ||
+                    (unit < 32 && ![9, 10, 13].contains(unit)) {
+            return true
+        }
+    }
+    return false
+}
+
+/// Bound explicit grouping before passing untrusted source to either native renderer.
+func formulaExceedsNestingLimit(_ source: String) -> Bool {
+    let bytes = Array(source.utf8)
+    var depth = 0
+    var index = 0
+    while index < bytes.count {
+        let current = bytes[index]
+        index += 1
+        if current == 92, index < bytes.count,
+           !(65...90).contains(bytes[index]), !(97...122).contains(bytes[index]) {
+            index += 1
+        } else if current == 123 {
+            depth += 1
+            if depth > 64 { return true }
+        } else if current == 125, depth > 0 {
+            depth -= 1
+        }
+    }
+    return false
+}
+
+protocol FormulaService: Sendable {
+    func supports(_ source: String) async -> Bool
+    func prepareForRendering(_ source: String) async -> FormulaRenderPreparation
+    func preparedRenderModel(_ source: String) -> AnyObject?
+    func payload(source: String, original: String?) throws -> String
+}
+
+/// A validated native render model owned by one active editor document.
+/// iosMath's model is immutable after parsing, so passing its reference across the detached validation task is safe.
+struct FormulaRenderPreparation: @unchecked Sendable {
+    let isSupported: Bool
+    let renderModel: AnyObject?
+}
+
+extension FormulaService {
+    func prepareForRendering(_ source: String) async -> FormulaRenderPreparation {
+        let isSupported = await supports(source)
+        return FormulaRenderPreparation(
+            isSupported: isSupported,
+            renderModel: isSupported ? preparedRenderModel(source) : nil
+        )
+    }
+
+    func preparedRenderModel(_ source: String) -> AnyObject? { nil }
+}
+
 /// Editor text and its marks. Offsets are UTF-16 code units. The invariants hold after every construction: spans are
 /// sorted, do not overlap, are not empty, carry marks, are merged with an equal neighbour and never cover a line break.
+struct FormulaElement: Codable, Equatable, Sendable, CustomStringConvertible {
+    let offset: Int
+    let source: String
+    let originalPayload: String
+
+    var description: String { "FormulaElement(offset=\(offset))" }
+
+    func shifted(by delta: Int) -> FormulaElement {
+        FormulaElement(offset: offset + delta, source: source, originalPayload: originalPayload)
+    }
+}
+
 struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     let text: String
     let spans: [MarkSpan]
+    let formulas: [FormulaElement]
     /// UTF-16 length of `text`.
     let length: Int
 
@@ -14,18 +114,21 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
 
     /// Restores the invariants for any input: ranges are clamped, empty or unmarked spans dropped, overlaps cut
     /// back to the earlier span, equal neighbours merged and line breaks removed from spans.
-    init(text: String, spans: [MarkSpan] = []) {
+    init(text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = []) {
         self.text = text
         let units = Array(text.utf16)
         length = units.count
         self.spans = spans.isEmpty ? [] : Self.normalized(spans, units: units)
+        precondition(Self.formulasAreValid(formulas, text: text))
+        self.formulas = formulas.sorted { $0.offset < $1.offset }
     }
 
     /// Callers guarantee that `spans` already satisfy the invariants.
-    private init(trusted text: String, length: Int, spans: [MarkSpan]) {
+    private init(trusted text: String, length: Int, spans: [MarkSpan], formulas: [FormulaElement]) {
         self.text = text
         self.length = length
         self.spans = spans
+        self.formulas = formulas
     }
 
     private static let lineBreak = UInt16(0x0A)
@@ -54,6 +157,13 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
             result[result.count - 1].end = span.end
         } else {
             result.append(span)
+        }
+    }
+
+    static func formulasAreValid(_ formulas: [FormulaElement], text: String) -> Bool {
+        let units = Array(text.utf16)
+        return Set(formulas.map(\.offset)).count == formulas.count && formulas.allSatisfy {
+            $0.offset >= 0 && $0.offset < units.count && units[$0.offset] == 0xFFFC
         }
     }
 
@@ -97,12 +207,15 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     func appending(_ other: StyledText, separator: String) -> StyledText {
         let shift = length + separator.utf16.count
         let moved = other.spans.map { MarkSpan(start: $0.start + shift, end: $0.end + shift, marks: $0.marks) }
-        return StyledText(trusted: text + separator + other.text, length: shift + other.length, spans: spans + moved)
+        return StyledText(
+            trusted: text + separator + other.text, length: shift + other.length, spans: spans + moved,
+            formulas: formulas + other.formulas.map { $0.shifted(by: shift) }
+        )
     }
 
     /// The same marks over replaced text of the same length.
     func with(text newText: String) -> StyledText {
-        StyledText(trusted: newText, length: length, spans: spans)
+        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas)
     }
 
     // MARK: Lookups
@@ -203,7 +316,8 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     /// Spans with `[lower, upper)` replaced; `insert` pieces are ordered and inside the replaced area. Spans after
     /// it move by `shift`. Only the neighbourhood of the change is merged.
     func replacing(
-        affected: Range<Int>, with pieces: [MarkSpan], shift: Int, text newText: String, length newLength: Int
+        affected: Range<Int>, with pieces: [MarkSpan], shift: Int, text newText: String, length newLength: Int,
+        formulas newFormulas: [FormulaElement]? = nil
     ) -> StyledText {
         var result = spans
         result.replaceSubrange(affected, with: pieces)
@@ -225,6 +339,6 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
                 index += 1
             }
         }
-        return StyledText(trusted: newText, length: newLength, spans: result)
+        return StyledText(trusted: newText, length: newLength, spans: result, formulas: newFormulas ?? formulas)
     }
 }

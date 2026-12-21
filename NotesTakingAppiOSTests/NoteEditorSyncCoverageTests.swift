@@ -38,7 +38,7 @@ struct NoteEditorSyncCoverageTests {
             loader: loader,
             onSessionEnded: onSessionEnded,
             onSaved: onSaved,
-            onBack: onBack
+            formulaService: NativeFormulaService(), onBack: onBack
         )
     }
 
@@ -323,5 +323,30 @@ struct NoteEditorSyncCoverageTests {
         await model.load()
 
         #expect(model.state.phase == .loadError)
+    }
+}
+
+extension NoteEditorSyncCoverageTests {
+    @Test func editingAroundUnavailableFormulaPreservesItsPayloadDuringAutosave() async throws {
+        let payload = #"{"type":"formula","source":"a \\ll b","unknown":{"large":12345678901234567890}}"#
+        let raw = #"{"version":1,"blocks":[{"id":"a","type":"paragraph","children":[{"text":"Before "},"#
+            + payload + #",{"text":" after"}],"checked":false}]}"#
+        let document = try #require(NoteDocument(content: raw))
+        let body = document.styledText
+        let note = EditorInitialNote(
+            id: "note-1", title: "Plan", body: body.text, access: .editable, isNew: false, isFavorite: false,
+            version: 1, content: raw, bodyMarks: body.spans, bodyFormulas: body.formulas
+        )
+        let repo = NECovSyncRepository(replies: [.saved(2)])
+        let model = makeModel(note: note, repo: repo)
+        await model.load()
+        #expect(model.state.body == body)
+        model.setBody("Revised " + body.text)
+        #expect(await settle { model.sync.version == 2 })
+        let calls = await repo.calls
+        #expect(calls.count == 1)
+        #expect(calls[0].snapshot.content.contains(payload))
+        #expect(NoteDocument(content: calls[0].snapshot.content)?.styledText == model.state.body)
+        #expect(!model.isDirty)
     }
 }

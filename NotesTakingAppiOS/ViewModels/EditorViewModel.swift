@@ -15,14 +15,25 @@ struct EditorInitialNote: Sendable {
     var parentId: String?
     /// Marks over `body`; empty for plain text.
     var bodyMarks: [MarkSpan] = []
+    var bodyFormulas: [FormulaElement] = []
 
-    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks) }
+    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
 }
 
 struct EditorDependencies: Sendable {
     let load: LoadEditorNote
+    let formulaService: any FormulaService
     let drafts: EditorDraftUseCase
     let sync: SyncEditorNote?
+}
+
+enum FormulaValidation { case empty, checking, valid, invalid }
+
+struct FormulaSheetState {
+    var source: String
+    let selection: TextSelection
+    let editingOffset: Int?
+    var validation: FormulaValidation = .empty
 }
 
 struct EditorState {
@@ -38,6 +49,8 @@ struct EditorState {
     /// Marks for the next typing at a cursor, set by a toggle or Body; `nil` follows the text around the cursor.
     var typingOverride: MarkSet?
     var formatRowOpen = false
+    var formulaSheet: FormulaSheetState?
+    var formulaRenderRevision = 0
     var replaceToken = 0
     var status: SaveStatus = .none
     var leaveError = false
@@ -56,6 +69,8 @@ final class EditorViewModel {
     let note: EditorInitialNote
     @ObservationIgnored let drafts: EditorDraftUseCase
     @ObservationIgnored let send: SyncEditorNote?
+    @ObservationIgnored let formulaService: any FormulaService
+    @ObservationIgnored var formulaRenderModels: [String: AnyObject] = [:]
     @ObservationIgnored let loader: LoadEditorNote?
     @ObservationIgnored let onSessionEnded: () -> Void
     @ObservationIgnored let onSaved: () -> Void
@@ -77,16 +92,18 @@ final class EditorViewModel {
     @ObservationIgnored var syncDelay: Task<Void, Never>?
     var history = EditHistory()
     var syncing = false
+    var formulaValidationGeneration: UInt64 = 0
     @ObservationIgnored var leaving = false
     @ObservationIgnored var left = false
 
     init(note: EditorInitialNote, drafts: EditorDraftUseCase,
          send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
          onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
-         onBack: @escaping () -> Void) {
+         formulaService: any FormulaService, onBack: @escaping () -> Void) {
         self.note = note
         self.drafts = drafts
         self.send = send
+        self.formulaService = formulaService
         self.loader = loader
         self.onSessionEnded = onSessionEnded
         self.onSaved = onSaved

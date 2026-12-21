@@ -1,11 +1,14 @@
 import SwiftUI
 import UIKit
+import iosMath
 
 /// How the five marks are drawn: bold and italic as font traits, inline code in the monospaced face, underline and
 /// strikethrough as line decorations. Shared by the editing field and the read-only draft.
 struct MarkStyle {
     let size: CGFloat
     let lineSpacing: CGFloat
+    var onFormulaTap: ((Int) -> Void)?
+    var formulaModelForSource: ((String) -> AnyObject?)?
 
     func font(for marks: MarkSet) -> UIFont {
         let weight: UIFont.Weight = marks.contains(.bold) ? .bold : .regular
@@ -47,21 +50,267 @@ struct MarkStyle {
                 range: NSRange(location: piece.range.lowerBound, length: piece.range.count)
             )
         }
+        for formula in body.formulas where range.contains(formula.offset) {
+            storage.addAttribute(.attachment, value: FormulaFallbackAttachment(
+                source: formula.source, fontSize: size, offset: formula.offset, onTap: onFormulaTap,
+                formulaModel: formulaModelForSource?(formula.source)
+            ),
+                                 range: NSRange(location: formula.offset, length: 1))
+        }
     }
 
     /// The same drawing for a read-only SwiftUI `Text`.
     func swiftUIText(_ body: StyledText) -> AttributedString {
         let units = Array(body.text.utf16)
-        let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] }).sorted()
+        let formulaCuts = body.formulas.flatMap { [$0.offset, $0.offset + 1] }
+        let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts).sorted()
         var result = AttributedString()
         for (lower, upper) in zip(cuts, cuts.dropFirst()) {
             let marks = body.marks(at: lower)
-            var piece = AttributedString(String(decoding: units[lower..<upper], as: UTF16.self))
+            let formula = body.formulas.first { $0.offset == lower }
+            let content = formula.map { "\n\(String(localized: "editor_formula_unavailable"))\n\($0.source)\n" }
+                ?? String(decoding: units[lower..<upper], as: UTF16.self)
+            var piece = AttributedString(content)
             piece.font = Font(font(for: marks))
             if marks.contains(.underline) { piece.underlineStyle = .single }
             if marks.contains(.strikethrough) { piece.strikethroughStyle = .single }
             result.append(piece)
         }
         return result
+    }
+}
+
+/// A view-based attachment keeps the source visible and scrollable while occupying one text position.
+private final class FormulaFallbackAttachment: NSTextAttachment {
+    let source: String
+    let fontSize: CGFloat
+    let offset: Int
+    let onTap: ((Int) -> Void)?
+    let formulaModel: AnyObject?
+    fileprivate let renderedSize: CGSize?
+    fileprivate var scrollViewportWidth: CGFloat = 0
+    fileprivate var showsScrollIndicator = false
+
+    init(source: String, fontSize: CGFloat, offset: Int, onTap: ((Int) -> Void)?, formulaModel: AnyObject?) {
+        self.source = source
+        self.fontSize = fontSize
+        self.offset = offset
+        self.onTap = onTap
+        self.formulaModel = formulaModel
+        if let list = formulaModel as? MTMathList {
+            let math = MTMathUILabel()
+            math.mathList = list
+            math.mode = .text
+            math.textAlignment = .left
+            math.fontSize = fontSize
+            renderedSize = math.sizeThatFits(.zero)
+        } else {
+            renderedSize = nil
+        }
+        super.init(data: nil, ofType: nil)
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    override func viewProvider(
+        for parentView: UIView?, location: any NSTextLocation, textContainer: NSTextContainer?
+    ) -> NSTextAttachmentViewProvider? {
+        FormulaFallbackProvider(
+            textAttachment: self, parentView: parentView,
+            textLayoutManager: textContainer?.textLayoutManager, location: location
+        )
+    }
+}
+
+private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
+    override init(
+        textAttachment: NSTextAttachment, parentView: UIView?,
+        textLayoutManager: NSTextLayoutManager?, location: any NSTextLocation
+    ) {
+        super.init(textAttachment: textAttachment, parentView: parentView, textLayoutManager: textLayoutManager,
+                   location: location)
+        tracksTextAttachmentViewBounds = true
+    }
+
+    override func loadView() {
+        guard let attachment = textAttachment as? FormulaFallbackAttachment else { return }
+        let container = FormulaFallbackView()
+        installTap(on: container, attachment: attachment)
+        container.isAccessibilityElement = true
+        container.accessibilityValue = attachment.source
+        container.accessibilityIdentifier = "editor_formula_rendered"
+        let scroll = UIScrollView()
+        scroll.showsHorizontalScrollIndicator = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.isAccessibilityElement = false
+        scroll.delegate = container
+
+        if let list = attachment.formulaModel as? MTMathList {
+            container.addSubview(scroll)
+            installRenderedFormula(list, fontSize: attachment.fontSize, attachment: attachment, in: scroll,
+                                   container: container)
+            if attachment.showsScrollIndicator {
+                container.installScrollIndicator(below: scroll)
+            } else {
+                NSLayoutConstraint.activate([
+                    scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                    scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                    scroll.topAnchor.constraint(equalTo: container.topAnchor),
+                    scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+                ])
+            }
+        } else {
+            installFallbackSource(attachment.source, fontSize: attachment.fontSize, in: scroll, container: container)
+        }
+        view = container
+    }
+
+    private func installTap(on container: FormulaFallbackView, attachment: FormulaFallbackAttachment) {
+        guard let action = attachment.onTap else { return }
+        container.action = { action(attachment.offset) }
+        let gesture = UITapGestureRecognizer(target: container, action: #selector(FormulaFallbackView.activate))
+        gesture.cancelsTouchesInView = false
+        container.addGestureRecognizer(gesture)
+    }
+
+    private func installRenderedFormula(
+        _ list: MTMathList, fontSize: CGFloat, attachment: FormulaFallbackAttachment,
+        in scroll: UIScrollView, container: FormulaFallbackView
+    ) {
+        let math = MTMathUILabel()
+        math.mathList = list
+        math.mode = .text
+        math.textAlignment = .left
+        math.fontSize = fontSize
+        math.backgroundColor = .clear
+        math.isAccessibilityElement = false
+        math.sizeToFit()
+        scroll.accessibilityIdentifier = "editor_formula_render_scroll"
+        scroll.addSubview(math)
+        scroll.contentSize = math.bounds.size
+        container.accessibilityLabel = String(localized: "editor_formula_title")
+        container.formulaContentWidth = math.bounds.width
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor,
+                                           constant: attachment.showsScrollIndicator ? -6 : 0)
+        ])
+    }
+
+    private func installFallbackSource(
+        _ sourceText: String, fontSize: CGFloat, in scroll: UIScrollView, container: FormulaFallbackView
+    ) {
+        let title = String(localized: "editor_formula_unavailable")
+        container.accessibilityLabel = title
+        let label = UILabel()
+        label.text = title
+        label.font = .systemFont(ofSize: fontSize, weight: .semibold)
+        label.textColor = UIColor(ThemeColors.textSecondary)
+        let source = UILabel()
+        source.text = sourceText
+        source.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        source.textColor = UIColor(ThemeColors.textPrimary)
+        source.sizeToFit()
+        scroll.accessibilityIdentifier = "editor_formula_unavailable_source"
+        scroll.addSubview(source)
+        scroll.contentSize = source.bounds.size
+        label.translatesAutoresizingMaskIntoConstraints = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(label)
+        container.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            label.topAnchor.constraint(equalTo: container.topAnchor),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor),
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 4),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+    }
+
+    override func attachmentBounds(
+        for attributes: [NSAttributedString.Key: Any] = [:], location: any NSTextLocation,
+        textContainer: NSTextContainer?, proposedLineFragment: CGRect, position: CGPoint
+    ) -> CGRect {
+        if let attachment = textAttachment as? FormulaFallbackAttachment, let renderedSize = attachment.renderedSize {
+            let width = min(max(CGFloat(1), renderedSize.width), max(CGFloat(1), proposedLineFragment.width))
+            attachment.scrollViewportWidth = width
+            attachment.showsScrollIndicator = renderedSize.width > width + 0.5
+            let height = renderedSize.height + (attachment.showsScrollIndicator ? 6 : 0)
+            return CGRect(x: 0, y: -attachment.fontSize * 0.18, width: width, height: height)
+        }
+        let width = max(1, proposedLineFragment.width)
+        return CGRect(x: 0, y: 0, width: width, height: 52)
+    }
+}
+
+private final class FormulaFallbackView: UIView, UIScrollViewDelegate {
+    var action: (() -> Void)?
+    var formulaContentWidth: CGFloat = 0
+    private var scrollThumb: UIView?
+    private var scrollThumbLeading: NSLayoutConstraint?
+    private var scrollThumbWidth: NSLayoutConstraint?
+
+    func installScrollIndicator(below scroll: UIScrollView) {
+        let thumb = UIView()
+        thumb.backgroundColor = UIColor(ThemeColors.textSecondary)
+        thumb.layer.cornerRadius = 1
+        thumb.isAccessibilityElement = false
+        thumb.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(thumb)
+        scrollThumb = thumb
+        let leading = thumb.leadingAnchor.constraint(equalTo: leadingAnchor)
+        let width = thumb.widthAnchor.constraint(equalToConstant: 24)
+        scrollThumbLeading = leading
+        scrollThumbWidth = width
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: thumb.topAnchor, constant: -2),
+            leading,
+            thumb.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            thumb.heightAnchor.constraint(equalToConstant: 2),
+            width
+        ])
+        updateScrollIndicator(scroll)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        updateScrollIndicator(scrollView)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let scrollView = subviews.first(where: { $0 is UIScrollView }) as? UIScrollView else { return }
+        updateScrollIndicator(scrollView)
+    }
+
+    private func updateScrollIndicator(_ scrollView: UIScrollView) {
+        guard let scrollThumb else { return }
+        let viewportWidth = scrollView.bounds.width
+        let contentWidth = max(viewportWidth, formulaContentWidth)
+        guard viewportWidth > 0, contentWidth > viewportWidth else {
+            scrollThumb.isHidden = true
+            return
+        }
+        scrollThumb.isHidden = false
+        let thumbWidth = max(24, viewportWidth * viewportWidth / contentWidth)
+        let maxOffset = max(0, contentWidth - viewportWidth)
+        let progress = maxOffset > 0 ? min(1, max(0, scrollView.contentOffset.x / maxOffset)) : 0
+        let maxTravel = max(0, viewportWidth - thumbWidth)
+        scrollThumbLeading?.constant = maxTravel * progress
+        scrollThumbWidth?.constant = thumbWidth
+    }
+
+    @objc func activate() { action?() }
+
+    override func accessibilityActivate() -> Bool {
+        guard let action else { return false }
+        action()
+        return true
     }
 }

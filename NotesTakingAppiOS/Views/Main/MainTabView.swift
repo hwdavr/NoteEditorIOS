@@ -148,7 +148,8 @@ private struct EditorDestination: View {
                                          access: access, isNew: false, isFavorite: remote.isFavorite,
                                          version: remote.version, content: remote.rawContent ?? "",
                                          parentId: remote.parentId,
-                                         bodyMarks: document?.styledText.spans ?? [])
+                                         bodyMarks: document?.styledText.spans ?? [],
+                                         bodyFormulas: document?.styledText.formulas ?? [])
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
                 return
@@ -160,7 +161,8 @@ private struct EditorDestination: View {
         model = EditorViewModel(
             note: note, drafts: dependencies.drafts, send: dependencies.sync, loader: dependencies.load,
             items: makeItems(),
-            onSessionEnded: onSessionEnded, onSaved: onSaved, onBack: onBack
+            onSessionEnded: onSessionEnded, onSaved: onSaved,
+            formulaService: dependencies.formulaService, onBack: onBack
         )
     }
 }

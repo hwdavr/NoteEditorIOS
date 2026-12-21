@@ -41,6 +41,58 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         XCTAssertFalse(redo.isEnabled)
     }
 
+    func testFormulaSheetAcceptsInputAndCancelPreservesNote() throws {
+        let body = try openMarkedNote()
+        body.tap()
+        let original = body.value as? String
+        app.buttons["editor_tool_format"].tap()
+        let formula = markControl("formula")
+        XCTAssertTrue(formula.waitForExistence(timeout: 5))
+        XCTAssertTrue(formula.isEnabled)
+        formula.tap()
+        let source = app.descendants(matching: .any)["formula_source"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        let confirm = app.buttons["formula_confirm"]
+        XCTAssertFalse(confirm.isEnabled)
+        source.tap()
+        source.typeText("x^2")
+        let enabled = NSPredicate(format: "isEnabled == true")
+        expectation(for: enabled, evaluatedWith: confirm)
+        waitForExpectations(timeout: 10)
+        app.buttons["formula_cancel"].tap()
+        XCTAssertFalse(source.waitForExistence(timeout: 1))
+        XCTAssertEqual(body.value as? String, original)
+        XCTAssertTrue(patchReceipts.isEmpty)
+    }
+
+    func testInsertedFormulaCanBeUndoneInTheProductionEditor() throws {
+        let body = try openMarkedNote()
+        body.tap()
+        let original = body.value as? String
+        app.buttons["editor_tool_format"].tap()
+        markControl("formula").tap()
+        let source = app.descendants(matching: .any)["formula_source"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        source.tap()
+        source.typeText("x^2")
+        let confirm = app.buttons["formula_confirm"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: confirm)
+        waitForExpectations(timeout: 10)
+        confirm.tap()
+        XCTAssertFalse(source.waitForExistence(timeout: 2))
+        let rendered = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+        XCTAssertTrue(rendered.waitForExistence(timeout: 5))
+        XCTAssertEqual(rendered.value as? String, "x^2")
+        let collapse = markControl("collapse")
+        XCTAssertTrue(collapse.waitForExistence(timeout: 5))
+        collapse.tap()
+        let undo = app.buttons["editor_tool_undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.isEnabled)
+        undo.tap()
+        XCTAssertEqual(body.value as? String, original)
+    }
+
     // note-editor#AC-029 note-editor#AC-030 note-editor#AC-058 note-editor#AC-059 note-editor#AC-060 note-editor#AC-061 state:UI-22
     /// Format opens the row in order above the keyboard with focus and the selection kept; Collapse returns the tools.
     func testFormatRowOpensAboveKeyboardKeepingFocusAndCollapses() throws {
@@ -66,12 +118,11 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         )
         assertRowOrder()
         XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The tools stayed beside the open row")
-        for inert in ["link", "formula"] {
-            XCTAssertTrue(markControl(inert).exists, "\(inert) is not visible")
-            XCTAssertFalse(markControl(inert).isEnabled, "\(inert) is enabled")
-            markControl(inert).tap()
-        }
-        XCTAssertEqual(body.value as? String, initialText, "An inert control changed the note")
+        XCTAssertTrue(markControl("link").exists)
+        XCTAssertFalse(markControl("link").isEnabled)
+        XCTAssertTrue(markControl("formula").exists)
+        XCTAssertTrue(markControl("formula").isEnabled)
+        XCTAssertEqual(body.value as? String, initialText, "Opening the row changed the note")
 
         markControl("collapse").tap()
         XCTAssertTrue(

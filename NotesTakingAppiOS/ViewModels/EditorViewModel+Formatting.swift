@@ -1,3 +1,5 @@
+import Foundation
+
 /// The caret and typing marks that go with a changed body.
 struct BodyChange: Equatable, Sendable {
     let selection: TextSelection
@@ -32,6 +34,30 @@ extension EditorViewModel {
         state.selection = .caret(body.length)
         state.typingOverride = nil
         state.replaceToken += 1
+        prepareFormulaRendering(body)
+    }
+
+    func preparedFormulaRenderModel(_ source: String) -> AnyObject? {
+        formulaRenderModels[source]
+    }
+
+    func prepareFormulaRendering(_ body: StyledText) {
+        guard !body.formulas.isEmpty else {
+            formulaRenderModels = [:]
+            return
+        }
+        Task {
+            var models: [String: AnyObject] = [:]
+            for formula in body.formulas {
+                let preparation = await formulaService.prepareForRendering(formula.source)
+                if preparation.isSupported, let model = preparation.renderModel {
+                    models[formula.source] = model
+                }
+            }
+            guard state.body.formulas == body.formulas else { return }
+            formulaRenderModels = models
+            state.formulaRenderRevision += 1
+        }
     }
 
     /// The text field committed `text` with `selection` after a change; the marks follow the edit.
@@ -42,6 +68,72 @@ extension EditorViewModel {
             typingOverride: state.typingOverride
         )
         applyBody(result.text, selection: selection, typingOverride: result.typingOverride, pasted: pasted)
+    }
+
+    func openFormula(editingOffset: Int? = nil) {
+        guard formatEnabled, state.formulaSheet == nil else { return }
+        guard let editingOffset else {
+            state.formulaSheet = FormulaSheetState(source: "", selection: state.selection, editingOffset: nil)
+            return
+        }
+        guard let formula = state.body.formulas.first(where: { $0.offset == editingOffset }) else { return }
+        formulaValidationGeneration &+= 1
+        let generation = formulaValidationGeneration
+        Task {
+            guard await formulaService.supports(formula.source), formatEnabled, state.formulaSheet == nil,
+                  generation == formulaValidationGeneration, state.body.formulas.contains(formula) else { return }
+            state.formulaSheet = FormulaSheetState(
+                source: formula.source, selection: state.selection, editingOffset: editingOffset, validation: .valid
+            )
+        }
+    }
+
+    func formulaSourceChanged(_ source: String) {
+        guard var sheet = state.formulaSheet else { return }
+        formulaValidationGeneration &+= 1
+        let generation = formulaValidationGeneration
+        sheet.source = source
+        sheet.validation = source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .empty : .checking
+        state.formulaSheet = sheet
+        guard sheet.validation != .empty else { return }
+        Task {
+            let valid = await formulaService.supports(source)
+            guard generation == formulaValidationGeneration, var current = state.formulaSheet,
+                  current.source == source else { return }
+            current.validation = valid ? .valid : .invalid
+            state.formulaSheet = current
+        }
+    }
+
+    func cancelFormula() {
+        formulaValidationGeneration &+= 1
+        state.formulaSheet = nil
+    }
+
+    func confirmFormula() {
+        guard formatEnabled, let sheet = state.formulaSheet, sheet.validation == .valid else { return }
+        let original = sheet.editingOffset.flatMap { offset in state.body.formulas.first { $0.offset == offset } }
+        guard sheet.editingOffset == nil || original != nil else { return }
+        let payload: String
+        do { payload = try formulaService.payload(source: sheet.source, original: original?.originalPayload) }
+        catch {
+            state.formulaSheet?.validation = .invalid
+            return
+        }
+        let result: (StyledText, TextSelection)
+        if let original {
+            result = (state.body.updatingFormula(offset: original.offset, source: sheet.source, payload: payload),
+                      sheet.selection)
+        } else {
+            result = state.body.insertingFormula(selection: sheet.selection, source: sheet.source, payload: payload)
+        }
+        formulaValidationGeneration &+= 1
+        state.formulaSheet = nil
+        if result.0 != state.body {
+            applyBody(result.0, selection: result.1, typingOverride: nil)
+            state.replaceToken += 1
+            prepareFormulaRendering(result.0)
+        }
     }
 
     /// A body given as plain text only, with no selection to go by.

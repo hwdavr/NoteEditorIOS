@@ -1828,6 +1828,21 @@
         }
       }
     },
+    "editor_formula_title": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Formula" } } } },
+    "editor_formula_source_label": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "LaTeX" } } } },
+    "editor_formula_source_hint": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enter a formula" } } } },
+    "editor_formula_invalid": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Check the formula and try again" } } } },
+    "editor_formula_insert": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Insert" } } } },
+    "editor_formula_unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formula unavailable"
+          }
+        }
+      }
+    },
     "editor_format_body_label": {
       "localizations": {
         "en": {

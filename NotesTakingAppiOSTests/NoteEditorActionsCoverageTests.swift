@@ -33,7 +33,7 @@ struct NoteEditorActionsCoverageTests {
             items: items,
             onSessionEnded: onSessionEnded,
             onSaved: onSaved,
-            onBack: onBack
+            formulaService: NativeFormulaService(), onBack: onBack
         )
         return (model, items)
     }

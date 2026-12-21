@@ -5,6 +5,18 @@ import Testing
 /// The framework-free styled-text model: the shared formatting-model scenario plus the invariants the scenario
 /// cannot state (normalisation, operation counts, surrogate pairs).
 struct StyledTextModelTests {
+    /// note-editor#AC-119
+    @Test func sharedExcludedFormulaCommandsUseWholeControlWords() throws {
+        let scenario = try SharedScenario.load("note-editor-formula-excluded-commands.json")
+        let rows = try #require(scenario.json["cases"] as? [[String: Any]])
+        #expect(!rows.isEmpty)
+        for row in rows {
+            let name = try #require(row["name"] as? String)
+            let source = try #require(row["source"] as? String)
+            let excluded = try #require(row["excluded"] as? Bool)
+            #expect(containsExcludedFormulaCommand(source) == excluded, "\(name)")
+        }
+    }
     private func spans(_ raw: Any?) throws -> [MarkSpan] {
         let items = try #require(raw as? [[String: Any]])
         return try items.map { item in

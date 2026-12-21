@@ -13,9 +13,12 @@ struct FormattedTextView: UIViewRepresentable {
     let editable: Bool
     let size: CGFloat
     let lineSpacing: CGFloat
+    let formulaRenderRevision: Int
+    let formulaModelForSource: (String) -> AnyObject?
     @Binding var focused: Bool
     let onEdit: (String, TextSelection, Bool) -> Void
     let onSelection: (TextSelection) -> Void
+    let onFormulaTap: (Int) -> Void
     let canUndo: Bool
     let canRedo: Bool
     let onUndo: () -> Void
@@ -24,7 +27,7 @@ struct FormattedTextView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> PlainTextView {
-        let view = PlainTextView()
+        let view = PlainTextView.makeTextKit2()
         view.delegate = context.coordinator
         view.backgroundColor = .clear
         view.textContainerInset = .zero
@@ -68,19 +71,25 @@ struct FormattedTextView: UIViewRepresentable {
         /// What the view shows, so the next render knows which ranges to redraw.
         private var rendered = StyledText.empty
         private var renderedToken = -1
+        private var renderedFormulaRevision = -1
         private var changing = false
         private var rendering = false
 
         init(_ parent: FormattedTextView) { self.parent = parent }
 
-        private var style: MarkStyle { MarkStyle(size: parent.size, lineSpacing: parent.lineSpacing) }
+        private var style: MarkStyle {
+            MarkStyle(size: parent.size, lineSpacing: parent.lineSpacing,
+                      onFormulaTap: parent.editable ? parent.onFormulaTap : nil,
+                      formulaModelForSource: parent.formulaModelForSource)
+        }
 
         func render(in view: PlainTextView) {
             let body = parent.body
             rendering = true
             defer { rendering = false }
             let storage = view.textStorage
-            if renderedToken != parent.replaceToken || view.text != body.text {
+            if renderedToken != parent.replaceToken || renderedFormulaRevision != parent.formulaRenderRevision ||
+                view.text != body.text || rendered.formulas != body.formulas {
                 storage.setAttributedString(style.attributedString(body))
                 view.selectedRange = Self.range(parent.selection, length: body.length)
             } else if rendered != body {
@@ -93,6 +102,7 @@ struct FormattedTextView: UIViewRepresentable {
             }
             rendered = body
             renderedToken = parent.replaceToken
+            renderedFormulaRevision = parent.formulaRenderRevision
             let wanted = Self.range(parent.selection, length: body.length)
             if view.selectedRange != wanted && !changing { view.selectedRange = wanted }
             view.typingAttributes = style.attributes(for: parent.typingMarks)
@@ -137,6 +147,18 @@ struct FormattedTextView: UIViewRepresentable {
 /// Copy, cut and paste carry plain text only, so marks never travel through the pasteboard.
 final class PlainTextView: UITextView {
     let history = EditorUndoManager()
+    private var retainedContentStorage: NSTextContentStorage?
+
+    static func makeTextKit2() -> PlainTextView {
+        let storage = NSTextContentStorage()
+        let layout = NSTextLayoutManager()
+        storage.addTextLayoutManager(layout)
+        let container = NSTextContainer()
+        layout.textContainer = container
+        let view = PlainTextView(frame: .zero, textContainer: container)
+        view.retainedContentStorage = storage
+        return view
+    }
     private(set) var pasting = false
 
     override var undoManager: UndoManager? { history }

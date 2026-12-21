@@ -30,6 +30,34 @@ extension EditorJourneyTestCase {
         return String(data: data, encoding: .utf8) ?? ""
     }
 
+    func formulaDocument(
+        _ source: String, prefix: String = "Energy is ", suffix: String = " today."
+    ) throws -> String {
+        let children: [[String: Any]] = [
+            ["text": prefix, "marks": []],
+            ["type": "formula", "source": source],
+            ["text": suffix, "marks": []]
+        ]
+        let block: [String: Any] = [
+            "id": "formula-block", "type": "paragraph", "checked": false, "children": children
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["version": 1, "blocks": [block]], options: [.sortedKeys])
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    func formulaReviewBackgroundDocument() throws -> String {
+        try markedDocument([
+            [("Discuss ", []), ("roadmap", ["bold"]), (" for the next release.", [])]
+        ])
+    }
+
+    func formulaTitleReviewDocument() throws -> String {
+        try markedDocument([
+            [("Discuss roadmap for the next release.", [])],
+            [("Confirm priorities and share the updated timeline.", [])]
+        ])
+    }
+
     func openMarkedNote(
         patchOutcomes: [String] = ["saved"],
         extraItems: [[String: Any]] = [],

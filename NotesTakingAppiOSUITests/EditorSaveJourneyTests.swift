@@ -98,6 +98,13 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
                 XCTAssertTrue(body.isEnabled, "\(name): an editable note opened read-only")
                 XCTAssertEqual((body.value as? String) ?? "", lines,
                         "\(name): the editable text differs from its lines")
+                for source in entry["formulaSources"] as? [String] ?? [] {
+                    let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+                    XCTAssertTrue(formula.waitForExistence(timeout: 5),
+                                  "\(name): the rendered formula is missing")
+                    XCTAssertEqual(formula.value as? String, source,
+                                   "\(name): the formula's complete source is not accessible")
+                }
                 XCTAssertFalse(status.exists && status.label.contains("Editing unavailable"),
                         "\(name): unexpectedly locked")
             } else {

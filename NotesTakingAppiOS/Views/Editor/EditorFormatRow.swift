@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The text-format row: Body, the five marks, link and formula (visible and inert), and Collapse. Its controls take
+/// The text-format row: Body, five marks, an inert link, formula and Collapse. Its controls take
 /// no focus, so the keyboard and the selection stay as they are.
 struct EditorFormatRow: View {
     let model: EditorViewModel
@@ -13,7 +13,7 @@ struct EditorFormatRow: View {
         .glyph("strike", "editor_format_strike_label", .mark(.strikethrough), "editor_format_strike_glyph"),
         .icon("link", "editor_tool_link_label", .inert, "link"),
         .icon("code", "editor_format_code_label", .mark(.code), "chevron.left.forwardslash.chevron.right"),
-        .glyph("formula", "editor_format_formula_label", .inert, "editor_format_formula_glyph"),
+        .glyph("formula", "editor_format_formula_label", .formula, "editor_format_formula_glyph"),
         .icon("collapse", "editor_format_collapse_label", .collapse, "chevron.down")
     ]
 
@@ -33,7 +33,7 @@ struct EditorFormatRow: View {
     private func enabled(_ control: FormatControl) -> Bool {
         switch control.action {
         case .inert: false
-        case .collapse: true
+        case .collapse: model.formatEnabled
         default: model.formatEnabled
         }
     }
@@ -43,6 +43,7 @@ struct EditorFormatRow: View {
         case .body: model.clearFormatting()
         case .mark(let mark): model.toggle(mark)
         case .collapse: model.collapseFormatRow()
+        case .formula: model.openFormula()
         case .inert: break
         }
     }
@@ -85,7 +86,7 @@ struct EditorFormatRow: View {
 }
 
 enum FormatAction {
-    case body, mark(Mark), inert, collapse
+    case body, mark(Mark), formula, inert, collapse
 
     var isInert: Bool { if case .inert = self { true } else { false } }
     var isMark: Bool { if case .mark = self { true } else { false } }

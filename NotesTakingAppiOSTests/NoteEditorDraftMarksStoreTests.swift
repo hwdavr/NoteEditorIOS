@@ -302,3 +302,24 @@ struct NoteEditorDraftMarksStoreTests {
         #expect(stillStored.body == body)
     }
 }
+
+extension NoteEditorDraftMarksStoreTests {
+    @Test func formulasSurviveEncryptedDraftAndConflictRoundTrip() async throws {
+        let fixture = makeFixture()
+        defer { cleanUp(fixture) }
+        let formula = FormulaElement(offset: 1, source: "x^2", originalPayload: "original payload")
+        let text = StyledText(text: "a\u{FFFC}b", formulas: [formula])
+        let kept = DraftText(title: "Kept", styledBody: text)
+        let draft = EditorDraft(title: "Title", styledBody: text, generation: 1, sync: DraftSync(kept: kept))
+        try await fixture.store.persist(draft, id: "note-1", for: fixture.identity)
+        let loaded = try #require(try await fixture.store.load(id: "note-1", for: fixture.identity))
+        #expect(loaded.styledBody == text)
+        #expect(loaded.sync?.kept == kept)
+    }
+
+    @Test func malformedFormulaMetadataIsRejected() throws {
+        let json = #"{"title":"T","body":"abc","bodyFormulas":[{"offset":1,"source":"x","originalPayload":"p"}]}"#
+        #expect(throws: (any Error).self) { try JSONDecoder().decode(DraftText.self, from: Data(json.utf8)) }
+    }
+
+}

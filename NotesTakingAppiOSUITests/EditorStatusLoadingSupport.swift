@@ -127,20 +127,9 @@ extension EditorJourneyTestCase {
         return first == capture()
     }
 
-    /// The Reduce Motion state this run was started with, passed by the run script as
-    /// `TEST_RUNNER_EDITOR_EXPECTED_MOTION` (`animated` or `static`). The run script sets the simulator setting to
-    /// match. A missing value is BLOCKED.
-    func expectedMotionState(file: StaticString = #filePath, line: UInt = #line) -> String? {
-        let value = ProcessInfo.processInfo.environment["EDITOR_EXPECTED_MOTION"] ?? ""
-        guard value == "animated" || value == "static" else {
-            XCTFail(
-                "BLOCKED: EDITOR_EXPECTED_MOTION is not set; the Reduce Motion state is unknown. "
-                    + "Not skipped, not passing.",
-                file: file, line: line
-            )
-            return nil
-        }
-        return value
+    /// The simulator's actual Reduce Motion setting for this test run.
+    func expectedMotionState() -> String {
+        UIAccessibility.isReduceMotionEnabled ? "static" : "animated"
     }
 
     /// The Home folder-strip placeholder band: 16 pt under the "recent folders" heading, 103 pt tall, in the margins.

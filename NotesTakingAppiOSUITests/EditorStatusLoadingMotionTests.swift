@@ -1,7 +1,6 @@
 import XCTest
 
-/// Shimmer motion on the shipped app. Each test requires the Reduce Motion state its run was started with
-/// (`EDITOR_EXPECTED_MOTION`, set by the run script on the simulator); a check that cannot read it fails.
+/// Shimmer motion on the shipped app. Each test verifies the state read from the simulator's real accessibility setting.
 /// Motion is observed by two captures of the same region a pause apart: identical means nothing moved.
 final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
     /// The shipped app this file drives under Reduce Motion; each launch carries the held fixtures.
@@ -22,7 +21,7 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
     // note-editor#AC-085
     func testEditorSkeletonIsStaticWhenReduceMotionIsOn() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        guard let mode = expectedMotionState() else { return }
+        let mode = expectedMotionState()
         XCTAssertEqual(mode, "static", "This test needs the Reduce Motion run; the run started with \(mode)")
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
@@ -37,7 +36,7 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
     // note-editor#AC-104
     func testHomeFolderPlaceholdersAnimateWhenMotionIsAllowed() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        guard let mode = expectedMotionState() else { return }
+        let mode = expectedMotionState()
         XCTAssertEqual(mode, "animated", "This test needs the motion-allowed run; the run started with \(mode)")
         try openHeldHome(scenario: scenario)
         XCTAssertFalse(
@@ -54,7 +53,7 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
     /// by ignoring the setting.
     func testEditorSkeletonAnimatesWhenMotionIsAllowed() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        guard let mode = expectedMotionState() else { return }
+        let mode = expectedMotionState()
         XCTAssertEqual(mode, "animated", "This test needs the motion-allowed run; the run started with \(mode)")
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
@@ -68,7 +67,7 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
 
     // note-editor#AC-105
     func testEveryShimmerIsStaticWhenReduceMotionIsOn() throws {
-        guard let mode = expectedMotionState() else { return }
+        let mode = expectedMotionState()
         XCTAssertEqual(mode, "static", "This test needs the Reduce Motion run; the run started with \(mode)")
         // Requests are answered in order: the held Home list first, then the held editor load of the status note.
         let scenario = try SharedScenario.load("home-preview-items.json")

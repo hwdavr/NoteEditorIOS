@@ -1,8 +1,8 @@
 import XCTest
 
-/// TC-US-1-PLATFORM: the shipped app on the iOS 26.5 simulator (iPhone 16e) with Reduce Motion on. The run script sets
-/// the simulator's Reduce Motion setting and relaunches; the test requires that state (`EDITOR_EXPECTED_MOTION=static`)
-/// and proves it by the skeleton staying still. Real boundaries: the system Reduce Motion setting, the software
+/// TC-US-1-PLATFORM: the shipped app on the iOS 26.5 simulator (iPhone 16e) with Reduce Motion on. The journey runner
+/// sets the simulator's Reduce Motion setting and relaunches; the test reads that state from UIAccessibility and proves
+/// it by the skeleton staying still. Real boundaries: the system Reduce Motion setting, the software
 /// keyboard, and the status's frames while the text changes under it.
 final class EditorStatusPlatformBoundaryTests: EditorJourneyTestCase {
     // note-editor#AC-085
@@ -11,7 +11,7 @@ final class EditorStatusPlatformBoundaryTests: EditorJourneyTestCase {
     // note-editor#AC-096
     func testStatusAndSkeletonOnTheShippedAppWithReduceMotion() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        guard let mode = expectedMotionState() else { return }
+        let mode = expectedMotionState()
         XCTAssertEqual(mode, "static", "This boundary needs the Reduce Motion run; the run started with \(mode)")
         let (title, body) = try openStatusNote(scenario: scenario, hold: true, routes: [heldStatusPatch()], waitForEditor: false)
 

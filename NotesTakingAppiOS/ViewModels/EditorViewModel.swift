@@ -168,8 +168,10 @@ final class EditorViewModel {
     func edit(title: String, body: StyledText, change: BodyChange? = nil) {
         guard editable, state.phase == .ready, !leaving, title != state.title || body != state.body else { return }
         if state.conflict == .latest { adoptLatest() }
+        let bodyChanged = body != state.body
         state.title = title
         state.body = body
+        if bodyChanged { prepareFormulaRendering(body) }
         if let change {
             state.selection = change.selection
             state.typingOverride = change.typingOverride

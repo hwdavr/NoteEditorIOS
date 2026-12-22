@@ -132,7 +132,6 @@ extension EditorViewModel {
         if result.0 != state.body {
             applyBody(result.0, selection: result.1, typingOverride: nil)
             state.replaceToken += 1
-            prepareFormulaRendering(result.0)
         }
     }
 

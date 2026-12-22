@@ -41,6 +41,81 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         )
     }
 
+    // note-editor#AC-040 note-editor#AC-110 intent#SC-001
+    /// A formula created in the shipped editor is present in the saved request and reopens rendered and editable.
+    func testFormulaSavedByProductionEditorReopensRenderedAndEditable() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        let initial = try noteItem(
+            id: noteSyncID, name: "Formula", content: try paragraphDocument([("block-1", "Energy is ")]), version: 1
+        )
+        let expectedBlock: [String: Any] = [
+            "id": "block-1", "type": "paragraph", "checked": false,
+            "children": [
+                ["text": "Energy is ", "marks": []],
+                ["type": "formula", "source": "x^2"]
+            ]
+        ]
+        let expectedDocument = try JSONSerialization.data(
+            withJSONObject: ["version": 1, "blocks": [expectedBlock]], options: [.sortedKeys]
+        )
+        let savedContent = try XCTUnwrap(String(data: expectedDocument, encoding: .utf8))
+        var saved = initial
+        saved["content"] = savedContent
+        saved["version"] = 2
+        saved["lastSyncedVersion"] = 1
+        try launchSaveHome(
+            scenario: syncSave,
+            items: [initial],
+            refetches: Array(repeating: [saved], count: 6)
+        )
+
+        openHomeNote(containing: "Formula")
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        insertFormula("x^2", into: body)
+        let source = app.textFields["formula_source"]
+
+        let rendered = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+        XCTAssertTrue(rendered.waitForExistence(timeout: 10), "The inserted formula did not render")
+        XCTAssertEqual(rendered.value as? String, "x^2")
+        XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The formula was not saved")
+        XCTAssertEqual(patchReceipts.count, 1, "Formula insertion sent more than one save")
+        let sent = try jsonObject(patchReceipts[0].body)
+        let sentContent = try XCTUnwrap(sent["content"] as? String)
+        let sentData = try JSONSerialization.data(withJSONObject: try jsonObject(sentContent), options: [.sortedKeys])
+        let expectedData = try JSONSerialization.data(
+            withJSONObject: try jsonObject(savedContent), options: [.sortedKeys]
+        )
+        XCTAssertEqual(sentData, expectedData, "The saved server content does not match the production request")
+
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        openHomeNote(containing: "Formula")
+        XCTAssertTrue(rendered.waitForExistence(timeout: 15), "The saved formula did not reopen rendered")
+        XCTAssertEqual(rendered.value as? String, "x^2", "The reopened formula source changed")
+        rendered.tap()
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "The saved formula did not reopen for editing")
+        XCTAssertEqual(source.value as? String, "x^2", "The saved formula is not editable")
+        app.buttons["formula_cancel"].tap()
+    }
+
+    private func insertFormula(_ value: String, into body: XCUIElement) {
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The editor keyboard did not appear")
+        app.buttons["editor_tool_format"].tap()
+        let formulaControl = app.buttons["editor_format_formula"]
+        XCTAssertTrue(formulaControl.waitForExistence(timeout: 5), "The formula tool did not appear")
+        formulaControl.tap()
+        let source = app.textFields["formula_source"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula source editor did not appear")
+        source.tap()
+        source.typeText(value)
+        let confirm = app.buttons["formula_confirm"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: confirm)
+        waitForExpectations(timeout: 10)
+        confirm.tap()
+    }
+
     // note-editor#AC-018 intent#SC-001
     /// A blank-title draft stays a local pending draft: the status shows it and no save request is sent.
     func testBlankTitleDraftStaysPendingAndSendsNothing() throws {
@@ -71,7 +146,7 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(patchReceipts.isEmpty, "Leaving a blank-title draft sent a save request")
     }
 
-    // note-editor#AC-040
+    // note-editor#AC-040 note-editor#AC-110
     /// Each stored content class of the shared classification scenario opens editable (its text line by line, with
     /// the marks of the five supported kinds read, not dropped) or read-only with its raw content kept.
     func testStoredContentClassesOpenEditableOrReadOnly() throws {

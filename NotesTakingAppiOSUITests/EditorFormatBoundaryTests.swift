@@ -18,7 +18,7 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
 
     private func format(_ name: String) -> XCUIElement { app.buttons["editor_format_\(name)"] }
 
-    // note-editor#AC-074 intent#SC-008 state:UI-19
+    // note-editor#AC-111 note-editor#AC-074 intent#SC-008 state:UI-19
     /// Production journey: format new typing, leave, restart, reopen from the real Keychain-backed draft store, and
     /// find the same marks and text.
     func testFormattedDraftSurvivesLeavingAndRestart() throws {
@@ -34,12 +34,31 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         format("bold").tap()
         body.typeText(" plain")
         XCTAssertEqual(body.value as? String, "roadmap plain", "Typing with a mark toggled changed the text")
+        format("formula").tap()
+        let formulaSource = app.textFields["formula_source"]
+        XCTAssertTrue(formulaSource.waitForExistence(timeout: 10), "The formula editor did not appear")
+        formulaSource.tap()
+        formulaSource.typeText("x^2")
+        let formulaConfirm = app.buttons["formula_confirm"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: formulaConfirm)
+        waitForExpectations(timeout: 10)
+        formulaConfirm.tap()
+        let renderedFormula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+        XCTAssertTrue(renderedFormula.waitForExistence(timeout: 10), "The inserted formula did not render")
+        XCTAssertEqual(renderedFormula.value as? String, "x^2")
         app.buttons["editor_back"].tap()
         XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
         relaunchSameAccount()
         openHomeNote(containing: "Format draft")
         XCTAssertTrue(body.waitForExistence(timeout: 15), "The restored draft did not reopen")
-        XCTAssertEqual(body.value as? String, "roadmap plain", "The restored draft lost text")
+        XCTAssertTrue((body.value as? String)?.contains("roadmap plain") == true, "The restored draft lost text")
+        XCTAssertTrue(renderedFormula.waitForExistence(timeout: 15), "The restored formula did not render")
+        XCTAssertEqual(renderedFormula.value as? String, "x^2", "The restored formula source changed")
+        renderedFormula.tap()
+        let restoredSource = app.textFields["formula_source"]
+        XCTAssertTrue(restoredSource.waitForExistence(timeout: 10), "The restored formula did not open for editing")
+        XCTAssertEqual(restoredSource.value as? String, "x^2", "The restored formula source is not editable")
+        app.buttons["formula_cancel"].tap()
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: 10)).doubleTap()
         app.buttons["editor_tool_format"].tap()
         XCTAssertEqual(format("bold").value as? String, "active", "The restored draft lost its bold mark")

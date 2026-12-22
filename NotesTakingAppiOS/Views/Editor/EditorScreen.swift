@@ -27,10 +27,7 @@ struct EditorScreen: View {
             }
             .overlay {
                 if let sheet = model.state.formulaSheet {
-                    BottomSheetOverlay(height: 272, scrim: ThemeColors.scrim,
-                                       topCornerRadius: 16, onDismiss: model.cancelFormula) {
-                        FormulaSheet(model: model, sheet: sheet)
-                    }
+                    FormulaSheetOverlay(model: model, sheet: sheet)
                 }
             }
             .overlay { EditorActionOverlays(model: model) }
@@ -239,9 +236,26 @@ private struct EditorPage: View {
     }
 }
 
+/// The formula sheet ends just above the keyboard; without one it keeps the band the home indicator needs.
+private struct FormulaSheetOverlay: View {
+    let model: EditorViewModel
+    let sheet: FormulaSheetState
+    @State private var contentHeight: CGFloat = 230
+    @State private var keyboardShown = false
+
+    var body: some View {
+        BottomSheetOverlay(height: contentHeight + (keyboardShown ? 12 : 42), scrim: ThemeColors.scrim,
+                           topCornerRadius: 16, onDismiss: model.cancelFormula) {
+            FormulaSheet(model: model, sheet: sheet) { contentHeight = $0 }
+        }
+        .onKeyboardVisibilityChange { keyboardShown = $0 }
+    }
+}
+
 private struct FormulaSheet: View {
     let model: EditorViewModel
     let sheet: FormulaSheetState
+    let onHeightChange: (CGFloat) -> Void
 
     var body: some View {
         ScrollView {
@@ -279,6 +293,7 @@ private struct FormulaSheet: View {
                 .padding(.top, sheet.validation == .invalid ? 22 : 42)
             }
             .padding(.horizontal, 16)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeightChange($0) }
         }
         .accessibilityIdentifier("formula_sheet")
     }

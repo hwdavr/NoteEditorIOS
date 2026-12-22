@@ -253,6 +253,10 @@ final class EditorReviewCaptureTests: EditorJourneyTestCase {
         let confirm = app.buttons["formula_confirm"]
         XCTAssertTrue(waitUntilEnabled(confirm), "Insert did not enable for valid input")
         assertFormulaSheetAboveKeyboard([source, cancel, confirm], keyboard: keyboard)
+        // XCUITest's keyboard frame starts below the system's suggestion bar.
+        let suggestionBar: CGFloat = 44
+        XCTAssertLessThanOrEqual(keyboard.frame.minY - confirm.frame.maxY, suggestionBar + 16,
+                                 "Too much space between the sheet buttons and the keyboard")
         keepScreenshot("formula-insert-keyboard")
     }
 

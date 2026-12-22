@@ -26,7 +26,7 @@ extension NoteEditorFormattingViewModelTests {
         #expect(model.state.selection == TextSelection(start: 0, end: 5))
     }
 
-    @Test func supportedFormulaCanBeEditedWithoutLosingUnknownPayload() async throws {
+    @Test func editedFormulaUndoRestoresPayloadAndNativeRendering() async throws {
         let payload = #"{"type":"formula","source":"x","extra":12345678901234567890}"#
         let raw = #"{"version":1,"blocks":[{"id":"p1","type":"paragraph","children":[{"text":"a"},"#
             + payload + #",{"text":"b"}],"checked":false}]}"#
@@ -37,6 +37,7 @@ extension NoteEditorFormattingViewModelTests {
         )
         let model = makeModel(note: note)
         await model.load()
+        #expect(await settle { model.preparedFormulaRenderModel("x") != nil })
         model.openFormula(editingOffset: 1)
         #expect(await settle { model.state.formulaSheet != nil })
         model.formulaSourceChanged("y^2")
@@ -44,8 +45,24 @@ extension NoteEditorFormattingViewModelTests {
         model.confirmFormula()
         #expect(model.state.body.formulas.first?.source == "y^2")
         #expect(model.state.body.formulas.first?.originalPayload.contains("12345678901234567890") == true)
+        #expect(await settle { model.preparedFormulaRenderModel("y^2") != nil })
         model.undo()
         #expect(model.state.body.formulas.first?.originalPayload == payload)
+        #expect(await settle { model.preparedFormulaRenderModel("x") != nil })
+
+        let view = PlainTextView.makeTextKit2()
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        view.textStorage.setAttributedString(MarkStyle(
+            size: 14, lineSpacing: 7, formulaModelForSource: model.preparedFormulaRenderModel
+        ).attributedString(model.state.body))
+        let layout = try #require(view.textLayoutManager)
+        let content = try #require(layout.textContentManager)
+        layout.ensureLayout(for: content.documentRange)
+        view.layoutIfNeeded()
+        func descendants(_ parent: UIView) -> [UIView] {
+            parent.subviews.flatMap { [$0] + descendants($0) }
+        }
+        #expect(descendants(view).filter { $0 is MTMathUILabel }.count == 1)
     }
 
     @Test func cancellingFormulaSheetKeepsTextAndSelection() async {

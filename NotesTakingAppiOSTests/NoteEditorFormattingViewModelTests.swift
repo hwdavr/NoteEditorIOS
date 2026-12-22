@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import NotesTakingAppiOS
 
 /// Formatting through the production `EditorViewModel`: a format change is an edit (autosave, draft, status), a toggle
@@ -82,6 +84,44 @@ struct NoteEditorFormattingViewModelTests {
         #expect(await settle { await drafts.entries["note-1"]?.body == "Hello world" })
         model.redo()
         #expect(await settle { await drafts.entries["note-1"]?.body == "Edited" })
+    }
+
+    // note-editor#AC-049 intent#SC-010
+    /// The real text view and its delegate take the calls a Pinyin keyboard makes: the text stays marked while it is
+    /// composed, then commits whole with the mark chosen before typing. No installed keyboard is needed.
+    @Test func markedTextFromAnInputMethodCommitsWithoutLossAndKeepsTheChosenMark() async {
+        let model = makeModel()
+        await model.load()
+        model.selectionChanged(.caret(5))
+        model.toggle(.bold)
+        let field = formattedField(model)
+        let coordinator = field.makeCoordinator()
+        let view = PlainTextView.makeTextKit2()
+        view.delegate = coordinator
+        coordinator.render(in: view)
+
+        for composed in ["n", "ni", "nihao"] {
+            view.setMarkedText(composed, selectedRange: NSRange(location: composed.utf16.count, length: 0))
+        }
+        #expect(view.markedTextRange != nil)
+        #expect(model.state.body.text == "Hello world")
+
+        view.insertText("你好")
+
+        #expect(view.markedTextRange == nil)
+        #expect(view.text == "Hello你好 world")
+        #expect(model.state.body.text == "Hello你好 world")
+        #expect(model.state.body.spans == [MarkSpan(start: 5, end: 7, marks: .bold)])
+    }
+
+    private func formattedField(_ model: EditorViewModel) -> FormattedTextView {
+        FormattedTextView(
+            body: model.state.body, selection: model.state.selection, typingMarks: model.activeMarks,
+            replaceToken: model.state.replaceToken, editable: true, size: 14, lineSpacing: 0,
+            formulaRenderRevision: 0, formulaModelForSource: { _ in nil }, focused: .constant(true),
+            onEdit: model.bodyChanged, onSelection: model.selectionChanged, onFormulaTap: { _ in },
+            canUndo: false, canRedo: false, onUndo: {}, onRedo: {}
+        )
     }
 
     /// note-editor#AC-083

@@ -31,14 +31,21 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(title.value as? String, "Plan", "The reopened editor lost the saved title")
         XCTAssertEqual(body.value as? String, "First\nSecond", "The reopened editor lost the saved body")
 
-        XCTAssertEqual(patchReceipts.count, 1, "The save was not sent exactly once")
-        let sent = try jsonObject(patchReceipts.first?.body)
+        // Autosave sends what it holds after a pause in typing, so the edits may arrive as one save or as several.
+        let saves = try patchReceipts.map { try jsonObject($0.body) }
+        let sent = try XCTUnwrap(saves.last, "No save was sent")
         XCTAssertEqual(sent["name"] as? String, "Plan", "The save request lost the title")
-        XCTAssertEqual(sent["expectedVersion"] as? Int, 1, "The save request did not carry the base revision")
         XCTAssertEqual(
             try paragraphs(of: sent["content"] as? String), ["block-1=First", "block-2=Second"],
             "The save request content does not match the edited note"
         )
+        // The fixture answers every save with version 2.
+        XCTAssertEqual(
+            saves.compactMap { $0["expectedVersion"] as? Int }, [1] + Array(repeating: 2, count: saves.count - 1),
+            "A save did not carry the revision it was based on"
+        )
+        let edits = try saves.map { "\($0["name"] ?? "") \(try paragraphs(of: $0["content"] as? String))" }
+        XCTAssertEqual(Set(edits).count, edits.count, "The same edit was sent twice")
     }
 
     // note-editor#AC-040 note-editor#AC-110 intent#SC-001

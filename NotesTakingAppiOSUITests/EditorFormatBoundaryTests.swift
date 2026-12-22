@@ -1,7 +1,7 @@
 import XCTest
 
-/// US-2 platform boundary and journeys: marked-text input with the Pinyin keyboard, plain copy and paste, the
-/// formatted note and draft round trips, a read-only note and a formatted conflict draft.
+/// US-2 platform boundary and journeys: plain copy and paste, the formatted note and draft round trips, a read-only
+/// note and a formatted conflict draft.
 final class EditorFormatBoundaryTests: EditorJourneyTestCase {
     private func relaunchSameAccount() {
         app.terminate()
@@ -83,48 +83,6 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         let text = body.value as? String ?? ""
         XCTAssertEqual(text.components(separatedBy: Self.boldWord).count - 1, 2, "Paste altered the text")
         XCTAssertTrue(waitForPatches(1), "The pasted text was never saved")
-    }
-
-    // note-editor#AC-049 intent#SC-010
-    /// Marked text from the enabled Pinyin keyboard commits whole, with the marks following the committed text.
-    func testPinyinMarkedTextCommitsWithoutLossAndKeepsMarks() throws {
-        let (_, body) = try openNewNote()
-        body.tap()
-        app.buttons["editor_tool_format"].tap()
-        body.typeText("abc")
-        selectPinyinKeyboard()
-        format("bold").tap()
-        for key in ["n", "i", "h", "a", "o"] { app.keys[key].tap() }
-        let candidate = app.staticTexts["你好"].exists ? app.staticTexts["你好"] : app.buttons["你好"]
-        XCTAssertTrue(candidate.waitForExistence(timeout: 10), "The Pinyin keyboard offered no candidate for nihao")
-        candidate.tap()
-
-        let text = body.value as? String ?? ""
-        XCTAssertEqual(text, "abc你好", "Marked-text input lost or altered text")
-        XCTAssertEqual(format("bold").value as? String, "active", "Bold did not follow the committed text")
-    }
-
-    /// Switches with the globe key until the Pinyin keyboard is up; a missing keyboard fails the test.
-    private func selectPinyinKeyboard() {
-        let globe = app.buttons["Next keyboard"]
-        XCTAssertTrue(globe.waitForExistence(timeout: 5), "No Next keyboard key: the Pinyin keyboard is not enabled")
-        var seen: [String] = []
-        for _ in 0..<4 where !isPinyinKeyboard {
-            globe.tap()
-            Thread.sleep(forTimeInterval: 1.5)
-            seen.append(keyLabels)
-        }
-        XCTAssertTrue(isPinyinKeyboard, "The Pinyin keyboard is not up after switching; keyboards seen: \(seen)")
-    }
-
-    private var keyLabels: String {
-        app.keyboards.firstMatch.keys.allElementsBoundByIndex.map(\.label).joined(separator: "|")
-    }
-
-    /// The simulator's Pinyin keyboard labels its delete and numbers keys 删除 and 数字 (read from its key tree).
-    private var isPinyinKeyboard: Bool {
-        let keys = app.keyboards.firstMatch.keys
-        return keys["删除"].exists && keys["数字"].exists
     }
 
     // note-editor#AC-055 note-editor#AC-011 state:UI-18

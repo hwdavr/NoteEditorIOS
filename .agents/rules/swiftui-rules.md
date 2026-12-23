@@ -192,6 +192,11 @@ Use `@Observable` ViewModels — not `@StateObject` / `@ObservedObject` (legacy 
 - Do not add an `xmark` or other generic header close button to a bottom sheet unless the approved design or requirement explicitly calls for that control.
 - Native swipe-down and scrim dismissal are the default sheet exit affordances; any additional dismissal control requires a documented design reason and an accessibility identifier.
 
+### Bottom Buttons
+- Space under bottom buttons follows `docs/product/design_system.md` → Bottom Buttons, for sheets and screens.
+- Use the real bottom safe area, never a fixed home-indicator height; custom sheets must read it themselves.
+- Test the gap on a simulator with the keyboard open and closed, and unit-test the no-home-indicator case.
+
 ---
 
 ## SwiftUI Verification

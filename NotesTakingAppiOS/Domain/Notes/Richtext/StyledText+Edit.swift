@@ -121,7 +121,13 @@ extension StyledText {
         let cursor = TextSelection.caret(range.start + 1)
         let edited = applyingEdit(newText: next, oldSelection: range, newSelection: cursor, typingOverride: nil).text
         let formula = FormulaElement(offset: range.start, source: source, originalPayload: payload)
-        return (StyledText(text: next, spans: edited.spans, formulas: edited.formulas + [formula]), cursor)
+        // Placed from the replaced range, not from the text diff: replacing one formula leaves the text unchanged.
+        let kept = formulas.compactMap { existing -> FormulaElement? in
+            if existing.offset < range.start { return existing }
+            if existing.offset >= range.end { return existing.shifted(by: 1 - (range.end - range.start)) }
+            return nil
+        }
+        return (StyledText(text: next, spans: edited.spans, formulas: kept + [formula]), cursor)
     }
 
     /// Replaces one formula while leaving its position and surrounding text unchanged.

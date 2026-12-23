@@ -25,7 +25,7 @@ extension EditorViewModel {
     }
 
     /// The text of the conflicting draft; copied without marks.
-    var draftPlainText: String { state.draftText?.body ?? "" }
+    var draftPlainText: String { state.draftText?.copyText ?? "" }
 
     /// Puts `body` on screen as the new baseline: the field resets to it and the cursor moves to its end.
     func replaceBody(_ body: StyledText) {
@@ -35,6 +35,15 @@ extension EditorViewModel {
         state.typingOverride = nil
         state.replaceToken += 1
         prepareFormulaRendering(body)
+    }
+
+    /// The sources this app can draw.
+    func supportedFormulas(among sources: [String]) async -> Set<String> {
+        var supported: Set<String> = []
+        for source in sources where await formulaService.supports(source) {
+            supported.insert(source)
+        }
+        return supported
     }
 
     func preparedFormulaRenderModel(_ source: String) -> AnyObject? {

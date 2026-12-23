@@ -65,6 +65,52 @@ extension NoteEditorFormattingViewModelTests {
         #expect(descendants(view).filter { $0 is MTMathUILabel }.count == 1)
     }
 
+    /// note-editor#AC-026 note-editor#AC-111
+    @Test func copiedDraftTextCarriesEachFormulaSource() {
+        let draft = DraftText(
+            title: "Plan", body: "a\u{FFFC}b\u{FFFC}",
+            bodyFormulas: [
+                FormulaElement(offset: 1, source: "x^2", originalPayload: "one"),
+                FormulaElement(offset: 3, source: #"a \ll b"#, originalPayload: "two")
+            ]
+        )
+
+        #expect(draft.copyText == #"ax^2ba \ll b"#)
+    }
+
+    /// note-editor#AC-111
+    @Test func theRecoveryViewMarksOnlyTheFormulaItCannotDraw() async throws {
+        let body = StyledText(
+            text: "a\u{FFFC} \u{FFFC}",
+            spans: [],
+            formulas: [
+                FormulaElement(offset: 1, source: "x^2", originalPayload: #"{"type":"formula","source":"x^2"}"#),
+                FormulaElement(offset: 3, source: #"a \ll b"#,
+                               originalPayload: #"{"type":"formula","source":"a \\ll b"}"#)
+            ]
+        )
+        let note = EditorInitialNote(
+            id: "note-1", title: "Plan", body: body.text, access: .editable, isNew: false, isFavorite: false,
+            version: 1, content: "", bodyMarks: [], bodyFormulas: body.formulas
+        )
+        let model = makeModel(note: note, repo: NECovSyncRepository(replies: [.conflict]))
+        await model.load()
+        model.bodyChanged(text: body.text + "!", selection: .caret(5))
+        #expect(await settle { model.state.draftText != nil })
+
+        let shown = await ConflictDraftView.draftBody(of: model, size: 14)
+
+        let unavailable = String(localized: "editor_formula_unavailable")
+        #expect(String(shown.characters) == "ax^2 \n\(unavailable)\n" + #"a \ll b"# + "\n!")
+    }
+
+    /// Design system, Bottom Buttons: the space under the sheet's buttons with and without a home indicator.
+    @Test func formulaSheetBottomSpaceFollowsTheRealSafeArea() {
+        #expect(FormulaSheetLayout.bottomSpace(keyboardShown: false, safeArea: 34) == 34)
+        #expect(FormulaSheetLayout.bottomSpace(keyboardShown: false, safeArea: 0) == 12)
+        #expect(FormulaSheetLayout.bottomSpace(keyboardShown: true, safeArea: 34) == 12)
+    }
+
     @Test func cancellingFormulaSheetKeepsTextAndSelection() async {
         let model = makeModel()
         await model.load()

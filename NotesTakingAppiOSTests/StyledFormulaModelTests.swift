@@ -19,6 +19,29 @@ extension StyledTextModelTests {
         #expect(revised.formulas == [FormulaElement(offset: 1, source: "y", originalPayload: "second")])
     }
 
+    /// note-editor#AC-005 note-editor#AC-116
+    @Test func insertingOverSelectedFormulasReplacesThemWithOne() {
+        let first = FormulaElement(offset: 1, source: "x", originalPayload: "first")
+        let second = FormulaElement(offset: 3, source: "z", originalPayload: "second")
+        let text = StyledText(text: "a\u{FFFC}b\u{FFFC}", spans: [], formulas: [first, second])
+
+        let (alone, _) = text.insertingFormula(
+            selection: TextSelection(start: 1, end: 2), source: "y", payload: "new"
+        )
+        #expect(alone.text == "a\u{FFFC}b\u{FFFC}")
+        #expect(alone.formulas == [FormulaElement(offset: 1, source: "y", originalPayload: "new"), second])
+
+        let (leading, _) = text.insertingFormula(
+            selection: TextSelection(start: 1, end: 3), source: "y", payload: "new"
+        )
+        #expect(leading.text == "a\u{FFFC}\u{FFFC}")
+        #expect(leading.formulas.map(\.offset) == [1, 2])
+        #expect(leading.formulas.map(\.source) == ["y", "z"])
+
+        let (before, _) = text.insertingFormula(selection: .caret(1), source: "y", payload: "new")
+        #expect(before.formulas.map(\.source) == ["y", "x", "z"])
+    }
+
     @Test func sharedNativeFormulaParserCorpusMatchesAndroid() async throws {
         let scenario = try SharedScenario.load("note-editor-formula-validation.json")
         let cases = try #require(scenario.json["cases"] as? [[String: Any]])

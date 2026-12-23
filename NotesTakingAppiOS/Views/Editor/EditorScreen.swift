@@ -236,7 +236,14 @@ private struct EditorPage: View {
     }
 }
 
-/// The formula sheet ends just above the keyboard; without one it keeps the band the home indicator needs.
+/// The space under the formula sheet's buttons (design system, Bottom Buttons).
+enum FormulaSheetLayout {
+    static func bottomSpace(keyboardShown: Bool, safeArea: CGFloat) -> CGFloat {
+        keyboardShown ? 12 : max(safeArea, 12)
+    }
+}
+
+/// The formula sheet ends just above the keyboard; without one its buttons end at the bottom safe area.
 private struct FormulaSheetOverlay: View {
     let model: EditorViewModel
     let sheet: FormulaSheetState
@@ -244,9 +251,14 @@ private struct FormulaSheetOverlay: View {
     @State private var keyboardShown = false
 
     var body: some View {
-        BottomSheetOverlay(height: contentHeight + (keyboardShown ? 12 : 42), scrim: ThemeColors.scrim,
-                           topCornerRadius: 16, onDismiss: model.cancelFormula) {
-            FormulaSheet(model: model, sheet: sheet) { contentHeight = $0 }
+        GeometryReader { screen in
+            let bottomSpace = FormulaSheetLayout.bottomSpace(
+                keyboardShown: keyboardShown, safeArea: screen.safeAreaInsets.bottom
+            )
+            BottomSheetOverlay(height: contentHeight + bottomSpace, scrim: ThemeColors.scrim,
+                               topCornerRadius: 16, onDismiss: model.cancelFormula) {
+                FormulaSheet(model: model, sheet: sheet) { contentHeight = $0 }
+            }
         }
         .onKeyboardVisibilityChange { keyboardShown = $0 }
     }

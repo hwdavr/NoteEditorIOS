@@ -86,9 +86,13 @@ struct ConflictDraftView: View {
     let model: EditorViewModel
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 14
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 24
+    @State private var draftBody = AttributedString()
 
-    private var draftBody: AttributedString {
-        MarkStyle(size: bodySize, lineSpacing: 7).swiftUIText(model.state.draftText?.styledBody ?? .empty)
+    /// The draft's body as shown: a formula this app can draw reads as its source, any other is marked unavailable.
+    static func draftBody(of model: EditorViewModel, size: CGFloat) async -> AttributedString {
+        let body = model.state.draftText?.styledBody ?? .empty
+        let supported = await model.supportedFormulas(among: body.formulas.map(\.source))
+        return MarkStyle(size: size, lineSpacing: 7).swiftUIText(body, supported: supported)
     }
 
     var body: some View {
@@ -115,6 +119,9 @@ struct ConflictDraftView: View {
             .foregroundStyle(ThemeColors.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(EdgeInsets(top: 20, leading: 16, bottom: 16, trailing: 16))
+        }
+        .task(id: bodySize) {
+            draftBody = await Self.draftBody(of: model, size: bodySize)
         }
     }
 

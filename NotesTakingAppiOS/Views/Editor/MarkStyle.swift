@@ -60,7 +60,8 @@ struct MarkStyle {
     }
 
     /// The same drawing for a read-only SwiftUI `Text`.
-    func swiftUIText(_ body: StyledText) -> AttributedString {
+    /// A formula in `supported` reads as its source; any other is marked unavailable above its source.
+    func swiftUIText(_ body: StyledText, supported: Set<String> = []) -> AttributedString {
         let units = Array(body.text.utf16)
         let formulaCuts = body.formulas.flatMap { [$0.offset, $0.offset + 1] }
         let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts).sorted()
@@ -68,8 +69,10 @@ struct MarkStyle {
         for (lower, upper) in zip(cuts, cuts.dropFirst()) {
             let marks = body.marks(at: lower)
             let formula = body.formulas.first { $0.offset == lower }
-            let content = formula.map { "\n\(String(localized: "editor_formula_unavailable"))\n\($0.source)\n" }
-                ?? String(decoding: units[lower..<upper], as: UTF16.self)
+            let content = formula.map {
+                supported.contains($0.source)
+                    ? $0.source : "\n\(String(localized: "editor_formula_unavailable"))\n\($0.source)\n"
+            } ?? String(decoding: units[lower..<upper], as: UTF16.self)
             var piece = AttributedString(content)
             piece.font = Font(font(for: marks))
             if marks.contains(.underline) { piece.underlineStyle = .single }
@@ -88,6 +91,8 @@ private final class FormulaFallbackAttachment: NSTextAttachment {
     let onTap: ((Int) -> Void)?
     let formulaModel: AnyObject?
     fileprivate let renderedSize: CGSize?
+    /// How far the rendered formula reaches below its own baseline.
+    fileprivate let renderedDescent: CGFloat
     fileprivate var scrollViewportWidth: CGFloat = 0
     fileprivate var showsScrollIndicator = false
 
@@ -103,9 +108,15 @@ private final class FormulaFallbackAttachment: NSTextAttachment {
             math.mode = .text
             math.textAlignment = .left
             math.fontSize = fontSize
-            renderedSize = math.sizeThatFits(.zero)
+            let size = math.sizeThatFits(.zero)
+            math.frame = CGRect(origin: .zero, size: size)
+            math.layoutIfNeeded()
+            renderedSize = size
+            // The label draws with y pointing up, so the baseline's position is its height above the bottom edge.
+            renderedDescent = math.displayList?.position.y ?? 0
         } else {
             renderedSize = nil
+            renderedDescent = 0
         }
         super.init(data: nil, ofType: nil)
     }
@@ -239,8 +250,10 @@ private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
             let width = min(max(CGFloat(1), renderedSize.width), max(CGFloat(1), proposedLineFragment.width))
             attachment.scrollViewportWidth = width
             attachment.showsScrollIndicator = renderedSize.width > width + 0.5
-            let height = renderedSize.height + (attachment.showsScrollIndicator ? 6 : 0)
-            return CGRect(x: 0, y: -attachment.fontSize * 0.18, width: width, height: height)
+            let indicator: CGFloat = attachment.showsScrollIndicator ? 6 : 0
+            // Puts the formula's baseline on the text's baseline; the scroll indicator hangs below it.
+            return CGRect(x: 0, y: -(attachment.renderedDescent + indicator), width: width,
+                          height: renderedSize.height + indicator)
         }
         let width = max(1, proposedLineFragment.width)
         return CGRect(x: 0, y: 0, width: width, height: 52)

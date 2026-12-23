@@ -109,6 +109,9 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(sheet.cancel.isHittable, "Cancel is not reachable")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The empty source opened the keyboard")
         assertWindowIs390x844()
+        // The buttons end at the 34 pt home-indicator area: not under it, and with no extra band above it.
+        XCTAssertEqual(app.windows.firstMatch.frame.maxY - sheet.confirm.frame.maxY, 34, accuracy: 1,
+                       "Wrong space under the sheet buttons")
         captureFormulaState("formula-insert-empty")
     }
 

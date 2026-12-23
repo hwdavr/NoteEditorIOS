@@ -175,6 +175,47 @@ extension FormattedRenderingTests {
         #expect(sourceScroll.contentOffset.x == 10)
     }
 
+    // note-editor#AC-005 note-editor#AC-117 (UI-06)
+    @MainActor @Test func renderedFormulasSitOnTheTextBaseline() async throws {
+        let sources = ["x^2", #"\frac{a}{b}"#]
+        var models: [String: AnyObject] = [:]
+        for source in sources {
+            models[source] = await NativeFormulaValidator.prepareForRendering(source).renderModel
+        }
+        let style = MarkStyle(size: 14, lineSpacing: 7, formulaModelForSource: { models[$0] })
+        let body = StyledText(
+            text: "A\u{FFFC} \u{FFFC} B",
+            formulas: sources.enumerated().map {
+                FormulaElement(offset: 1 + $0.offset * 2, source: $0.element, originalPayload: "payload")
+            }
+        )
+        let view = PlainTextView.makeTextKit2()
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        view.textStorage.setAttributedString(style.attributedString(body))
+        let layout = try #require(view.textLayoutManager)
+        let content = try #require(layout.textContentManager)
+        layout.ensureLayout(for: content.documentRange)
+        view.layoutIfNeeded()
+        let fragment = try #require(layout.textLayoutFragment(for: content.documentRange.location))
+        let line = try #require(fragment.textLineFragments.first)
+        let textBaseline = view.textContainerInset.top + fragment.layoutFragmentFrame.minY
+            + line.typographicBounds.minY + line.glyphOrigin.y
+        func descendants(_ parent: UIView) -> [UIView] {
+            parent.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let formulas = descendants(view).compactMap { $0 as? MTMathUILabel }
+
+        #expect(formulas.count == 2)
+        for math in formulas {
+            math.layoutIfNeeded()
+            let drawn = try #require(math.displayList)
+            let top = math.convert(math.bounds, to: view).minY
+            // The label draws with y pointing up, so the baseline is that far above its bottom edge.
+            let baseline = top + math.bounds.height - drawn.position.y
+            #expect(abs(baseline - textBaseline) <= 1, "formula at \(baseline), text at \(textBaseline)")
+        }
+    }
+
     // note-editor#AC-005 note-editor#AC-118 note-editor#AC-117 intent#SC-001
     @MainActor @Test func supportedWideFormulaUsesNativeMathAndScrollsInsideItsAttachment() async throws {
         let source = String(repeating: "x+", count: 60) + "x"

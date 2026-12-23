@@ -16,6 +16,15 @@ struct DraftText: Equatable, Sendable {
 
     var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
 
+    /// What Copy draft puts on the pasteboard: plain text, never marks, with each formula as its source.
+    var copyText: String {
+        let text = NSMutableString(string: body)
+        for formula in bodyFormulas.sorted(by: { $0.offset > $1.offset }) {
+            text.replaceCharacters(in: NSRange(location: formula.offset, length: 1), with: formula.source)
+        }
+        return text as String
+    }
+
     init(title: String, body: String, bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = []) {
         self.title = title
         self.body = body

@@ -23,7 +23,7 @@ expands beyond its lane.
 - rule `ANL`
 - rule `OBS`
 - `harness/templates/rule-applicability-template.md`
-- `docs/product/design_system.md`
+- `UX/design-system/README.md`
 
 ---
 
@@ -53,7 +53,7 @@ trigger.
 3. `LocalizedStringKey` — no hardcoded strings
 4. `.accessibilityIdentifier(...)` on all interactive elements
 5. Semantic color tokens — no hardcoded colors
-6. Conform to `design_system.md`
+6. Conform to `UX/design-system/README.md`
 
 ### 4. Navigation + Strings
 1. When NAV is `Required`, update navigation destinations with enum routes.

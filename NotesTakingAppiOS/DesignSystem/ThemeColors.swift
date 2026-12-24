@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Semantic color tokens from `docs/product/design_system.md` (light values) used by the account screens.
+/// Semantic color tokens from `UX/design-system/visual-rules.md` (light values) used by the account screens.
 enum ThemeColors {
     static let primary = Color(red: 110 / 255, green: 123 / 255, blue: 1)
     static let surface = Color.white

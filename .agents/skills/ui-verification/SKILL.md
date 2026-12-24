@@ -35,7 +35,7 @@ opens a design file.
 
 ## Load
 
-- `docs/product/design_system.md` (tokens, components, iOS Component Registry) in the common harness.
+- `UX/design-system/README.md` (tokens, components, iOS Component Registry) in the common harness.
 - `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the previews
   named by state ID and the tests tagged `state:<State ID>` (`harness/scripts/lib/test_tags.py`;
   plans name no test), and `implementation-plan.md` → UI State Stages.

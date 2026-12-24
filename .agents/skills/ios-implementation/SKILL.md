@@ -19,7 +19,7 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 
 **Then load only triggered context:**
 - rule `API` when API is `Required` or excepted
-- rules `SUI`, `L10N`, `docs/product/design_system.md`, `UI_contract.md`, and mockups when the slice affects UI
+- rules `SUI`, `L10N`, `UX/design-system/README.md`, `UI_contract.md`, and mockups when the slice affects UI
 - rules `NAV`, `ANL`, and `OBS` only when their Rule Applicability decision is `Required` or excepted
 - rule `SEC` when `SEC` is Required or excepted, or the slice newly triggers Keychain, ATS, WKWebView, AI/model, SDK, or security-sensitive boundaries
 
@@ -57,7 +57,7 @@ Analytics and observability are conditional: never add events or logs only to tu
 ### Layer 3 — UI Layer
 1. **ViewModel**: `@Observable` class — one per screen. Handle all states: loading, success, empty, error, retry. Call use cases only (**never call repositories or data sources directly**). Emit one-off events via closures. Add structured logs only when OBS is `Required`.
 2. **UI Models & Mappers**: Create UI models and Domain → UI mappers in ViewModel layer when formatting is needed.
-3. **SwiftUI View**: Split into stateless `Content` + stateful `Screen` wrapper. View design mockups before writing UI. All text via `String(localized:)` (**no hardcoded strings**). Add `.accessibilityIdentifier("stable_name")` to all interactive elements. Follow `docs/product/design_system.md` semantic tokens. If the slice owns visual verification (Visual verification Yes in the plan's `## Slices`), implement capture per contract.
+3. **SwiftUI View**: Split into stateless `Content` + stateful `Screen` wrapper. View design mockups before writing UI. All text via `String(localized:)` (**no hardcoded strings**). Add `.accessibilityIdentifier("stable_name")` to all interactive elements. Follow `UX/design-system/README.md` semantic tokens. If the slice owns visual verification (Visual verification Yes in the plan's `## Slices`), implement capture per contract.
 4. **Navigation & Analytics**: Enum-based routes when NAV is `Required`. Fire analytics from ViewModel (not Views) when ANL is `Required`; otherwise keep `analytics: none`. Add strings to `Localizable.xcstrings`.
 
 ---

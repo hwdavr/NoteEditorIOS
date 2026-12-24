@@ -58,6 +58,60 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(row.isHittable, "The result is not shown")
     }
 
+    // note-editor#AC-141
+    /// A read-only note offers its link to a screen reader as a link over the label, which opens the target.
+    func testAReadOnlyNoteOffersItsLinkAsALink() throws {
+        var item = try linkedItem()
+        item["accessRole"] = "read_only"
+        let target = try noteItem(id: "link-target", name: "Groceries", content: try paragraphDocument(
+            [("block-1", "Milk")]), version: 1)
+        let home = try XCTUnwrap(homeSteps([item, target]).first)
+        fixture.registerNotesSteps(Array(repeating: home, count: 8), scenario: "editor-link")
+        let arguments = [LoopbackFixtureServer.scenarioArgument, "editor-link"]
+        fixture.configure(for: arguments)
+        app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
+        app.launch()
+        openHomeNote(containing: "Draft")
+
+        let link = app.links["Groceries"]
+        XCTAssertTrue(link.waitForExistence(timeout: 15), "The link is not exposed as a link")
+        link.tap()
+
+        XCTAssertTrue(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value == %@", "Groceries"), object: app.textFields["editor_title"]
+            )], timeout: 15) == .completed,
+            "The linked note did not open"
+        )
+    }
+
+    // note-editor#AC-141
+    /// The draft kept after a conflict offers its link to a screen reader as a link.
+    func testTheConflictDraftOffersItsLinkAsALink() throws {
+        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
+        try launchSaveHome(scenario: syncSave, items: [try linkedItem()], patchOutcomes: ["conflict"], heldPatch: 0)
+        openHomeNote(containing: "Draft")
+        editDraftAndWaitForFirstSave(answerAfterEdit: true)
+        XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15), "No conflict dialog")
+        app.buttons["editor_view_draft"].tap()
+
+        XCTAssertTrue(app.links["Groceries"].waitForExistence(timeout: 10), "The draft's link is not a link")
+    }
+
+    /// The draft note with "Groceries" on its first line linked to another note.
+    private func linkedItem() throws -> [String: Any] {
+        let blocks: [[String: Any]] = [
+            ["id": "block-1", "type": "paragraph", "checked": false, "children": [
+                ["text": "Groceries", "marks": [], "linkTargetId": "link-target", "inlineId": "link-target"]
+            ]],
+            ["id": "block-2", "type": "paragraph", "checked": false, "children": [["text": "Draft", "marks": []]]]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["version": 1, "blocks": blocks])
+        return try noteItem(
+            id: noteSyncID, name: "Draft", content: try XCTUnwrap(String(bytes: data, encoding: .utf8)), version: 1
+        )
+    }
+
     private func openPickerFromANewNote() throws -> XCUIElement {
         let scenario = try SharedScenario.load("home-preview-items.json")
         let items = try editorItems(from: scenario, id: "link-target", title: "Groceries", body: "Milk and eggs")

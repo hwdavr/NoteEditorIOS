@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import NotesTakingAppiOS
 
 extension NoteEditorFormattingViewModelTests {
@@ -81,5 +83,55 @@ extension NoteEditorFormattingViewModelTests {
     @Test func aLinkInTheRecoveredDraftCarriesItsTarget() throws {
         let url = try #require(NoteLinkURL.make("note with space"))
         #expect(NoteLinkURL.target(of: url) == "note with space")
+    }
+}
+
+@MainActor
+@Suite struct NoteLinkAccessibilityTests {
+    private let body = StyledText(
+        text: "Roadmap and dates",
+        links: [LinkSpan(start: 0, end: 7, targetId: "other"), LinkSpan(start: 12, end: 17, targetId: "second")]
+    )
+
+    /// note-editor#AC-141
+    @Test func eachLinkOfAReadOnlyBodyIsALinkThatOpensItsTarget() throws {
+        var opened: [String] = []
+        let (window, view) = try hosted(editable: false) { opened.append($0) }
+        defer { window.isHidden = true }
+
+        #expect(!view.isAccessibilityElement)
+        let elements = try #require(view.accessibilityElements as? [UIAccessibilityElement])
+        #expect(elements.first?.accessibilityValue == "Roadmap and dates")
+        let links = elements.filter { $0.accessibilityTraits.contains(.link) }
+        #expect(links.map(\.accessibilityLabel) == ["Roadmap", "dates"])
+        #expect(links.allSatisfy { !$0.accessibilityFrame.isEmpty })
+        #expect(links.allSatisfy { $0.accessibilityActivate() })
+        #expect(opened == ["other", "second"])
+    }
+
+    /// note-editor#AC-141
+    @Test func anEditableBodyStaysOneTextElement() throws {
+        let (window, view) = try hosted(editable: true, onLinkTap: nil)
+        defer { window.isHidden = true }
+
+        #expect((view.accessibilityElements ?? []).isEmpty)
+    }
+
+    private func hosted(editable: Bool, onLinkTap: ((String) -> Void)?) throws -> (UIWindow, PlainTextView) {
+        let field = FormattedTextView(
+            body: body, selection: .caret(0), typingMarks: [], replaceToken: 0, editable: editable, size: 14,
+            lineSpacing: 7, formulaRenderRevision: 0, formulaModelForSource: { _ in nil }, focused: .constant(false),
+            onEdit: { _, _, _ in }, onSelection: { _ in }, onFormulaTap: { _ in }, canUndo: false, canRedo: false,
+            onUndo: {}, onRedo: {}, onLinkTap: onLinkTap
+        )
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        window.rootViewController = UIHostingController(rootView: field)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        return (window, try #require(textView(in: window)))
+    }
+
+    private func textView(in view: UIView) -> PlainTextView? {
+        (view as? PlainTextView) ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
     }
 }

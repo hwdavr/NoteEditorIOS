@@ -61,6 +61,7 @@ struct FormattedTextView: UIViewRepresentable {
         view.isSelectable = editable
         guard !view.isComposing else { return }
         coordinator.render(in: view)
+        view.exposeLinks(body.links, open: onLinkTap)
         // UIKit handles taps and focus transfers. Only an explicit dismissal needs a bridge from SwiftUI.
         let shouldDismiss = coordinator.wasFocused && !focused
         coordinator.wasFocused = focused
@@ -204,6 +205,49 @@ final class PlainTextView: UITextView {
         return view
     }
     private(set) var pasting = false
+    /// What a screen reader is offered in place of the view, in a note that cannot be changed and has links.
+    private var linkElements: [UIAccessibilityElement] = []
+
+    /// A tap on a link is a raw gesture, which a screen reader cannot find. With `open` set, the text and each link
+    /// are offered as elements of their own.
+    func exposeLinks(_ links: [LinkSpan], open: ((String) -> Void)?) {
+        guard let open, !links.isEmpty else {
+            linkElements = []
+            return
+        }
+        let body = TextAccessibilityElement(in: self) { view in view.bounds }
+        body.accessibilityValue = text
+        body.accessibilityTraits = [.staticText, .notEnabled]
+        body.accessibilityIdentifier = "editor_body_text"
+        linkElements = [body] + links.map { link in
+            let range = NSRange(location: link.start, length: link.end - link.start)
+            let element = TextAccessibilityElement(in: self) { view in view.rect(of: range) }
+            element.accessibilityLabel = (text as NSString).substring(with: range)
+            element.accessibilityTraits = .link
+            element.activate = { open(link.targetId) }
+            return element
+        }
+    }
+
+    /// The box around the characters of `range`.
+    private func rect(of range: NSRange) -> CGRect {
+        (range.location..<NSMaxRange(range)).reduce(CGRect.null) { box, offset in
+            guard let start = position(from: beginningOfDocument, offset: offset),
+                  let end = position(from: start, offset: 1),
+                  let character = textRange(from: start, to: end) else { return box }
+            return box.union(firstRect(for: character))
+        }
+    }
+
+    override var isAccessibilityElement: Bool {
+        get { linkElements.isEmpty && super.isAccessibilityElement }
+        set { super.isAccessibilityElement = newValue }
+    }
+
+    override var accessibilityElements: [Any]? {
+        get { linkElements.isEmpty ? super.accessibilityElements : linkElements }
+        set { super.accessibilityElements = newValue }
+    }
 
     override var undoManager: UndoManager? { history }
 
@@ -243,6 +287,30 @@ final class PlainTextView: UITextView {
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(paste(_:)) { return isEditable && UIPasteboard.general.hasStrings }
         return super.canPerformAction(action, withSender: sender)
+    }
+}
+
+/// Part of a text view as a screen reader sees it. Its frame is read when asked, so it follows scrolling and layout.
+private final class TextAccessibilityElement: UIAccessibilityElement {
+    var activate: (() -> Void)?
+    private weak var view: PlainTextView?
+    private let area: (PlainTextView) -> CGRect
+
+    init(in view: PlainTextView, area: @escaping (PlainTextView) -> CGRect) {
+        self.view = view
+        self.area = area
+        super.init(accessibilityContainer: view)
+    }
+
+    override var accessibilityFrame: CGRect {
+        get { view.map { UIAccessibility.convertToScreenCoordinates(area($0), in: $0) } ?? .zero }
+        set {}
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard let activate else { return false }
+        activate()
+        return true
     }
 }
 

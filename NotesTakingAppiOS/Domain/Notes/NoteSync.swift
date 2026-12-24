@@ -7,17 +7,13 @@ struct NoteSnapshot: Codable, Equatable, Sendable {
 }
 
 /// Editor text of a draft that lost a conflict, kept so the user can copy from it.
-struct DraftText: Equatable, Sendable {
+struct DraftText: Equatable, Sendable, StyledBodyContent {
     let title: String
     let body: String
     /// Marks over `body`; empty for unformatted text.
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
-
-    var styledBody: StyledText {
-        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
-    }
 
     /// What Copy draft puts on the pasteboard: plain text, never marks, with each formula as its source.
     var copyText: String {

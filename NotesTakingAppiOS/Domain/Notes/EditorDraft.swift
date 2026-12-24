@@ -1,6 +1,6 @@
 import Foundation
 
-struct EditorDraft: Equatable, Sendable {
+struct EditorDraft: Equatable, Sendable, StyledBodyContent {
     let title: String
     let body: String
     let generation: UInt64
@@ -9,10 +9,6 @@ struct EditorDraft: Equatable, Sendable {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
-
-    var styledBody: StyledText {
-        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
-    }
 
     init(
         title: String, body: String, generation: UInt64, sync: DraftSync? = nil,
@@ -54,4 +50,18 @@ protocol EditorDraftRepository: Sendable {
     func discard(id: String, generation: UInt64, for identity: SessionIdentity) async throws -> Bool
     /// Moves the draft's kept conflict text to the account's local history in one write; history is never removed.
     func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws
+}
+
+/// A plain-text body and the marks, formulas and links over it (UTF-16 offsets).
+protocol StyledBodyContent {
+    var body: String { get }
+    var bodyMarks: [MarkSpan] { get }
+    var bodyFormulas: [FormulaElement] { get }
+    var bodyLinks: [LinkSpan] { get }
+}
+
+extension StyledBodyContent {
+    var styledBody: StyledText {
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
+    }
 }

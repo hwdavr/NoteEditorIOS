@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-struct EditorInitialNote: Sendable {
+struct EditorInitialNote: Sendable, StyledBodyContent {
     enum Access: Sendable { case editable, readOnly, unsupported }
     let id: String
     let title: String
@@ -17,10 +17,6 @@ struct EditorInitialNote: Sendable {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
-
-    var styledBody: StyledText {
-        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
-    }
 }
 
 struct EditorDependencies: Sendable {

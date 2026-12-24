@@ -1,5 +1,5 @@
-# Source this file to get the app's Xcode names from harness/platform_adapter.py (the single place
-# they are defined). Exports IOS_APP_TARGET, IOS_UNIT_TEST_TARGET, IOS_UI_TEST_TARGET,
+# Source this file to get the app's Xcode names from harness/platform_adapter.py (defined in
+# harness/app.json). Exports IOS_APP_TARGET, IOS_UNIT_TEST_TARGET, IOS_UI_TEST_TARGET,
 # IOS_XCODE_PROJECT, and IOS_XCODE_SCHEME; fails loudly if any cannot be read.
 _ios_adapter="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/platform_adapter.py"
 for _ios_name in APP_TARGET UNIT_TEST_TARGET UI_TEST_TARGET XCODE_PROJECT XCODE_SCHEME; do

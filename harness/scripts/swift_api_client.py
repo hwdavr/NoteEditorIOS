@@ -6,7 +6,9 @@ Model shape: harness/scripts/lib/openapi_contract.py in the common harness, whic
 sys.path. What cannot be read is listed under "unresolved", never skipped.
 """
 
+import json
 import re
+from pathlib import Path
 
 from source_text import closing, line_of, split_top, strip_comments
 
@@ -59,7 +61,8 @@ def _arguments(text, start):
 
 def api_client_model(app_root):
     model = {"operations": [], "dtos": {}, "unresolved": []}
-    target = app_root / "NotesTakingAppiOS"
+    config = json.loads((Path(__file__).resolve().parents[1] / "app.json").read_text(encoding="utf-8"))
+    target = app_root / config["app_target"]
     for path in sorted(target.rglob("*.swift")):
         # Review captures and the UI-test composition are not the shipped client.
         if path.relative_to(target).parts[0] in ("ReviewPreviews", "Support"):

@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ios-targets.sh"   # IOS_* Xcode names from harness/app.json
+
 usage() {
   cat >&2 <<'EOF'
 Usage: bash harness/scripts/check-coverage.sh <test-result.xcresult> [options]
@@ -50,10 +52,10 @@ EXCLUDED_TARGETS=()
 OPTIONAL_EXCLUDED_TARGETS=()
 MIN_FILES=()
 EXCLUDED_PATH_FRAGMENTS=(
-  "/NotesTakingAppiOS/Views/"
-  "/NotesTakingAppiOS/DesignSystem/"
-  "/NotesTakingAppiOS/ReviewPreviews/"
-  "/NotesTakingAppiOS/Support/UITest"
+  "/$IOS_APP_TARGET/Views/"
+  "/$IOS_APP_TARGET/DesignSystem/"
+  "/$IOS_APP_TARGET/ReviewPreviews/"
+  "/$IOS_APP_TARGET/Support/UITest"
 )
 
 while [ "$#" -gt 0 ]; do

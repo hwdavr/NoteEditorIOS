@@ -1,0 +1,14 @@
+{
+  "app_target": "NotesTakingAppiOS",
+  "simulator": "iPhone 16e",
+  "coverage_optional_excluded_targets": [
+    "Auth0"
+  ],
+  "journey_areas": {
+    "NotesTakingAppiOS/Views/Editor/": "Note editor",
+    "NotesTakingAppiOS/Views/Tabs/FoldersScreen.swift": "Folders",
+    "NotesTakingAppiOS/Views/Tabs/FoldersSheets.swift": "Folders",
+    "NotesTakingAppiOS/Views/Tabs/FoldersTree.swift": "Folders",
+    "NotesTakingAppiOS/Views/Tabs/FoldersSearchResults.swift": "Folders"
+  }
+}

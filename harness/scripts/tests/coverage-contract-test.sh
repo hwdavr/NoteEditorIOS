@@ -95,14 +95,14 @@ expect_failure "expected exactly one coverage file matching 'StatusProgressView.
 fixture_without_views=$(jq -c --arg target "${IOS_APP_TARGET}.app" '
   .targets |= map(if .name == $target then .files |= map(select(.name != "HomeScreen.swift")) else . end)
 ' <<< "$fixture_json")
-expect_failure "default unit-coverage exclusion matched no source files: /NotesTakingAppiOS/Views/" \
+expect_failure "default unit-coverage exclusion matched no source files: /$IOS_APP_TARGET/Views/" \
   env PATH="$fake_bin:$PATH" COVERAGE_FIXTURE_JSON="$fixture_without_views" \
   bash "$CHECKER" "$result_bundle" --exclude-target SwiftMath --min-overall 70
 
 fixture_without_design_system=$(jq -c --arg target "${IOS_APP_TARGET}.app" '
   .targets |= map(if .name == $target then .files |= map(select(.name != "StatusProgressView.swift")) else . end)
 ' <<< "$fixture_json")
-expect_failure "default unit-coverage exclusion matched no source files: /NotesTakingAppiOS/DesignSystem/" \
+expect_failure "default unit-coverage exclusion matched no source files: /$IOS_APP_TARGET/DesignSystem/" \
   env PATH="$fake_bin:$PATH" COVERAGE_FIXTURE_JSON="$fixture_without_design_system" \
   bash "$CHECKER" "$result_bundle" --exclude-target SwiftMath --min-overall 70
 

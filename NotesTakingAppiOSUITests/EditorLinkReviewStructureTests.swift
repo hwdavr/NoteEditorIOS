@@ -37,6 +37,10 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         try openPicker(.notes([]))
         assertStacked(["link_picker_back", "link_picker_search", "link_picker_message"])
         XCTAssertEqual(rows.count, 0)
+        let search = app.textFields["link_picker_search"].frame
+        let middle = (search.maxY + app.windows.firstMatch.frame.maxY) / 2
+        XCTAssertEqual(app.staticTexts["link_picker_message"].frame.midY, middle, accuracy: 12,
+                       "The message is not centered below the search field")
     }
 
     // state:link-picker-failed note-editor#AC-126

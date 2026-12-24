@@ -90,21 +90,27 @@ struct LinkPickerContent: View {
     @ViewBuilder private var content: some View {
         switch candidates {
         case .loading:
-            VStack(spacing: 12) {
-                StatusProgressView(diameter: 18, identifier: "link_picker_loading",
-                                   label: "link_picker_loading_label")
-                message("link_picker_loading_label", color: AppColors.secondary)
+            centered {
+                VStack(spacing: 12) {
+                    StatusProgressView(diameter: 18, identifier: "link_picker_loading",
+                                       label: "link_picker_loading_label")
+                    message("link_picker_loading_label", color: AppColors.secondary)
+                }
             }
-            .padding(.top, 127)
         case .failed:
-            message("link_picker_error_message", color: ThemeColors.error).padding(.top, 91)
+            centered { message("link_picker_error_message", color: ThemeColors.error) }
         case .ready(_, true):
-            message("link_picker_empty_message", color: AppColors.secondary).padding(.top, 91)
+            centered { message("link_picker_empty_message", color: AppColors.secondary) }
         case .ready(let matches, false) where matches.isEmpty:
-            message("link_picker_no_matches_message", color: AppColors.secondary).padding(.top, 91)
+            centered { message("link_picker_no_matches_message", color: AppColors.secondary) }
         case .ready(let matches, false):
             list(matches)
         }
+    }
+
+    /// A state message sits in the middle of the space left below the search field and above Retry or the keyboard.
+    private func centered(@ViewBuilder _ state: () -> some View) -> some View {
+        state().frame(maxHeight: .infinity)
     }
 
     private func list(_ notes: [NoteTitle]) -> some View {

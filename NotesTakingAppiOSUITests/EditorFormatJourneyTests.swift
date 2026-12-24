@@ -104,7 +104,8 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         assertToolbarAboveKeyboard(keyboard)
         let initialText = body.value as? String
         XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "The link control is disabled")
-        for tool in ["add", "checklist", "mention", "comment", "smile", "undo", "redo"] {
+        XCTAssertTrue(app.buttons["editor_tool_checklist"].isEnabled, "The checklist control is disabled")
+        for tool in ["add", "mention", "comment", "smile", "undo", "redo"] {
             let button = app.buttons["editor_tool_\(tool)"]
             XCTAssertTrue(button.exists, "The \(tool) control is missing")
             XCTAssertFalse(button.isEnabled, "The \(tool) control is enabled")

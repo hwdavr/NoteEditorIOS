@@ -9,10 +9,12 @@ struct EditorDraft: Equatable, Sendable, StyledBodyContent {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
+    var bodyItems: [ChecklistItem] = []
 
     init(
         title: String, body: String, generation: UInt64, sync: DraftSync? = nil,
-        bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [], bodyLinks: [LinkSpan] = []
+        bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [], bodyLinks: [LinkSpan] = [],
+        bodyItems: [ChecklistItem] = []
     ) {
         self.title = title
         self.body = body
@@ -21,11 +23,13 @@ struct EditorDraft: Equatable, Sendable, StyledBodyContent {
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
         self.bodyLinks = bodyLinks
+        self.bodyItems = bodyItems
     }
 
     init(title: String, styledBody: StyledText, generation: UInt64, sync: DraftSync? = nil) {
         self.init(title: title, body: styledBody.text, generation: generation, sync: sync,
-                  bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas, bodyLinks: styledBody.links)
+                  bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas, bodyLinks: styledBody.links,
+                  bodyItems: styledBody.items)
     }
 }
 
@@ -52,16 +56,17 @@ protocol EditorDraftRepository: Sendable {
     func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws
 }
 
-/// A plain-text body and the marks, formulas and links over it (UTF-16 offsets).
+/// A plain-text body and the marks, formulas, links and checklist items over it (UTF-16 offsets).
 protocol StyledBodyContent {
     var body: String { get }
     var bodyMarks: [MarkSpan] { get }
     var bodyFormulas: [FormulaElement] { get }
     var bodyLinks: [LinkSpan] { get }
+    var bodyItems: [ChecklistItem] { get }
 }
 
 extension StyledBodyContent {
     var styledBody: StyledText {
-        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks, items: bodyItems)
     }
 }

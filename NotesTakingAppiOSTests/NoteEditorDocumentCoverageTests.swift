@@ -40,6 +40,13 @@ struct NoteEditorDocumentCoverageTests {
             if let lines = entry["lines"] as? [String] {
                 #expect(parsed?.paragraphs.map(\.text) == lines, "lines of \(name)")
             }
+            if let checked = entry["checked"] as? [Any] {
+                let expected = checked.map { $0 as? Bool }
+                #expect(parsed?.paragraphs.map(\.checked) == expected, "ticks of \(name)")
+                let document = try #require(parsed)
+                let reread = NoteDocument(content: try document.saving(document.styledText))
+                #expect(reread?.paragraphs.map(\.checked) == expected, "saved ticks of \(name)")
+            }
             if let links = entry["links"] as? [[[String: String]]] {
                 #expect(parsed?.paragraphs.map(Self.links) == links.map(Self.expectedLinks), "links of \(name)")
                 let document = try #require(parsed)

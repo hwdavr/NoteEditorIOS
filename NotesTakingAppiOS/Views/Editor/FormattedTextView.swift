@@ -25,10 +25,14 @@ struct FormattedTextView: UIViewRepresentable {
     let onRedo: () -> Void
     /// Set when a tap on a link opens its note; otherwise a tap only places the cursor.
     var onLinkTap: ((String) -> Void)?
+    /// Ticks or unticks the item whose line starts at the offset; `nil` when checkboxes cannot be changed.
+    var onTick: ((Int) -> Void)?
+    /// Backspace before the first character; `true` when it ended an item.
+    var onBackspaceAtStart: () -> Bool = { false }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIView(context: Context) -> PlainTextView {
+    func makeUIView(context: Context) -> EditorBodyView {
         let view = PlainTextView.makeTextKit2()
         view.delegate = context.coordinator
         view.backgroundColor = .clear
@@ -43,16 +47,25 @@ struct FormattedTextView: UIViewRepresentable {
         tap.cancelsTouchesInView = false
         tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
-        return view
+        let container = EditorBodyView(textView: view)
+        container.shownBody = { [weak view, weak coordinator = context.coordinator] in
+            guard let view, let coordinator else { return .empty }
+            return coordinator.shownBody(in: view)
+        }
+        return container
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: PlainTextView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: EditorBodyView, context: Context) -> CGSize? {
         CGSize(width: proposal.width ?? 100, height: proposal.height ?? 44)
     }
 
-    func updateUIView(_ view: PlainTextView, context: Context) {
+    func updateUIView(_ container: EditorBodyView, context: Context) {
+        let view = container.textView
         let coordinator = context.coordinator
         coordinator.parent = self
+        container.ticksEnabled = onTick != nil
+        container.onTick = { [weak coordinator] in coordinator?.parent.onTick?($0) }
+        view.onBackspaceAtStart = onBackspaceAtStart
         view.history.undoAvailable = canUndo
         view.history.redoAvailable = canRedo
         view.history.undoAction = onUndo
@@ -61,6 +74,7 @@ struct FormattedTextView: UIViewRepresentable {
         view.isSelectable = editable
         guard !view.isComposing else { return }
         coordinator.render(in: view)
+        container.setNeedsLayout()
         view.exposeLinks(body.links, open: onLinkTap)
         // UIKit handles taps and focus transfers. Only an explicit dismissal needs a bridge from SwiftUI.
         let shouldDismiss = coordinator.wasFocused && !focused
@@ -107,12 +121,24 @@ struct FormattedTextView: UIViewRepresentable {
                     storage.endEditing()
                 }
             }
+            if !body.items.isEmpty || !rendered.items.isEmpty { style.applyLines(body, to: storage) }
+            // Room above the first line's checkbox; between lines the paragraph spacing leaves it.
+            let top = body.items.first?.start == 0 ? style.itemPadding : 0
+            if view.textContainerInset.top != top { view.textContainerInset.top = top }
             rendered = body
             renderedToken = parent.replaceToken
             renderedFormulaRevision = parent.formulaRenderRevision
             let wanted = Self.range(parent.selection, length: body.length)
             if view.selectedRange != wanted && !changing { view.selectedRange = wanted }
-            view.typingAttributes = style.attributes(for: parent.typingMarks)
+            view.typingAttributes = style.typingAttributes(parent.typingMarks, in: body, at: wanted.location)
+        }
+
+        /// The note's text and items as the view has them, with any word the input method still holds.
+        func shownBody(in view: PlainTextView) -> StyledText {
+            let body = parent.body
+            guard !body.items.isEmpty, view.text != body.text else { return body }
+            return body.applyingEdit(newText: view.text, oldSelection: parent.selection,
+                                     newSelection: Self.selection(of: view), typingOverride: nil).text
         }
 
         private static func range(_ selection: TextSelection, length: Int) -> NSRange {
@@ -205,6 +231,22 @@ final class PlainTextView: UITextView {
         return view
     }
     private(set) var pasting = false
+    var onBackspaceAtStart: () -> Bool = { false }
+    var onLayout: (() -> Void)?
+
+    /// Called on scrolling too.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+    }
+
+    override func deleteBackward() {
+        if isEditable, markedTextRange == nil, selectedRange == NSRange(location: 0, length: 0), onBackspaceAtStart() {
+            return
+        }
+        super.deleteBackward()
+    }
+
     /// What a screen reader is offered in place of the view, in a note that cannot be changed and has links.
     private var linkElements: [UIAccessibilityElement] = []
 

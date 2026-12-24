@@ -52,8 +52,7 @@ struct EditorFormatRow: View {
         let active = isActive(control)
         Button { perform(control) } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(active ? AppColors.purple : Color.clear)
-                    .frame(width: 36, height: 36)
+                if active { ActiveToolTile() }
                 glyph(control, active: active)
             }
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -65,14 +64,14 @@ struct EditorFormatRow: View {
         .opacity(control.action.isLink && model.formatEnabled && !model.linkEnabled ? 0.38 : 1)
         .accessibilityLabel(Text(control.label))
         .accessibilityValue(stateText(control, active: active))
-        .accessibilityAddTraits(active ? .isSelected : [])
+        .selectedTrait(active)
         .accessibilityIdentifier(control.id)
     }
 
     /// Mark controls announce whether they are active; the others have no state to give.
     private func stateText(_ control: FormatControl, active: Bool) -> Text {
         guard control.action.isMark else { return Text(verbatim: "") }
-        return Text(active ? "editor_format_active" : "editor_format_inactive")
+        return activeStateText(active)
     }
 
     @ViewBuilder private func glyph(_ control: FormatControl, active: Bool) -> some View {

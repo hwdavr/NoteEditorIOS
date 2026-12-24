@@ -39,6 +39,56 @@ struct MarkStyle {
         [.foregroundColor: UIColor(ThemeColors.primary), .underlineStyle: NSUnderlineStyle.single.rawValue]
     }
 
+    /// A ticked item is dimmed and struck through, whatever its text already wears.
+    private var tickedAttributes: [NSAttributedString.Key: Any] {
+        [.foregroundColor: UIColor(ThemeColors.textSecondary), .strikethroughStyle: NSUnderlineStyle.single.rawValue]
+    }
+
+    /// Room above and below an item's text, so a one-line item is a full row.
+    var itemPadding: CGFloat { max((ChecklistBox.rowHeight - font(for: []).lineHeight) / 2, lineSpacing / 2) }
+
+    /// The spacing of one line. The room between two lines hangs below the first of them, so that a blank last line,
+    /// which has no attributes of its own, is placed like any other.
+    private func paragraph(item: Bool, nextIsItem: Bool) -> NSParagraphStyle {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = lineSpacing
+        paragraph.headIndent = item ? ChecklistBox.indent : 0
+        paragraph.firstLineHeadIndent = paragraph.headIndent
+        let room = (item ? itemPadding : lineSpacing / 2) + (nextIsItem ? itemPadding : lineSpacing / 2)
+        paragraph.paragraphSpacing = max(room - lineSpacing, 0)
+        return paragraph
+    }
+
+    /// Sets the lines of items in and spaces them, touching only the lines that change.
+    func applyLines(_ body: StyledText, to storage: NSMutableAttributedString) {
+        let starts = Set(body.items.map(\.start))
+        var start = 0
+        while start < body.length {
+            let next = min(body.lineRange(from: start).upperBound + 1, body.length)
+            let line = NSRange(location: start, length: next - start)
+            let wanted = paragraph(item: starts.contains(start), nextIsItem: starts.contains(next))
+            var same = NSRange()
+            let current = storage.attribute(.paragraphStyle, at: start, longestEffectiveRange: &same, in: line)
+            if same != line || current as? NSParagraphStyle != wanted {
+                storage.addAttribute(.paragraphStyle, value: wanted, range: line)
+            }
+            start = next
+        }
+    }
+
+    /// What typing at `offset` looks like, in an item included.
+    func typingAttributes(_ marks: MarkSet, in body: StyledText, at offset: Int) -> [NSAttributedString.Key: Any] {
+        var result = attributes(for: marks)
+        guard !body.items.isEmpty else { return result }
+        let item = body.item(containing: offset)
+        let next = body.lineRange(from: body.lineStart(of: offset)).upperBound + 1
+        result[.paragraphStyle] = paragraph(
+            item: item != nil, nextIsItem: next <= body.length && body.items.contains { $0.start == next }
+        )
+        if item?.checked == true { result.merge(tickedAttributes) { $1 } }
+        return result
+    }
+
     func attributedString(_ body: StyledText) -> NSAttributedString {
         let result = NSMutableAttributedString(string: body.text, attributes: attributes(for: []))
         apply(body, in: 0..<body.length, to: result)
@@ -60,10 +110,16 @@ struct MarkStyle {
                 linkAttributes, range: NSRange(location: range.lowerBound + link.start, length: link.end - link.start)
             )
         }
+        for ticked in body.tickedRanges {
+            let shown = ticked.clamped(to: range)
+            guard !shown.isEmpty else { continue }
+            storage.addAttributes(tickedAttributes, range: NSRange(location: shown.lowerBound, length: shown.count))
+        }
         for formula in body.formulas where range.contains(formula.offset) {
             storage.addAttribute(.attachment, value: FormulaFallbackAttachment(
                 source: formula.source, fontSize: size, offset: formula.offset, onTap: onFormulaTap,
-                formulaModel: formulaModelForSource?(formula.source)
+                formulaModel: formulaModelForSource?(formula.source),
+                dimmed: body.item(containing: formula.offset)?.checked == true
             ),
                                  range: NSRange(location: formula.offset, length: 1))
         }
@@ -75,7 +131,8 @@ struct MarkStyle {
         let units = Array(body.text.utf16)
         let formulaCuts = body.formulas.flatMap { [$0.offset, $0.offset + 1] }
         let linkCuts = body.links.flatMap { [$0.start, $0.end] }
-        let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts + linkCuts).sorted()
+        let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts + linkCuts
+            + body.tickedRanges.flatMap { [$0.lowerBound, $0.upperBound] }).sorted()
         var result = AttributedString()
         for (lower, upper) in zip(cuts, cuts.dropFirst()) {
             let marks = body.marks(at: lower)
@@ -92,6 +149,10 @@ struct MarkStyle {
                 piece.link = NoteLinkURL.make(link.targetId)
                 piece.foregroundColor = ThemeColors.primary
                 piece.underlineStyle = .single
+            }
+            if body.item(containing: lower)?.checked == true {
+                piece.foregroundColor = ThemeColors.textSecondary
+                piece.strikethroughStyle = .single
             }
             result.append(piece)
         }
@@ -123,18 +184,22 @@ private final class FormulaFallbackAttachment: NSTextAttachment {
     let offset: Int
     let onTap: ((Int) -> Void)?
     let formulaModel: AnyObject?
+    /// In a ticked item.
+    let dimmed: Bool
     fileprivate let renderedSize: CGSize?
     /// How far the rendered formula reaches below its own baseline.
     fileprivate let renderedDescent: CGFloat
     fileprivate var scrollViewportWidth: CGFloat = 0
     fileprivate var showsScrollIndicator = false
 
-    init(source: String, fontSize: CGFloat, offset: Int, onTap: ((Int) -> Void)?, formulaModel: AnyObject?) {
+    init(source: String, fontSize: CGFloat, offset: Int, onTap: ((Int) -> Void)?, formulaModel: AnyObject?,
+         dimmed: Bool) {
         self.source = source
         self.fontSize = fontSize
         self.offset = offset
         self.onTap = onTap
         self.formulaModel = formulaModel
+        self.dimmed = dimmed
         if let list = formulaModel as? MTMathList {
             let math = MTMathUILabel()
             math.mathList = list
@@ -204,7 +269,7 @@ private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
                 ])
             }
         } else {
-            installFallbackSource(attachment.source, fontSize: attachment.fontSize, in: scroll, container: container)
+            installFallbackSource(attachment, in: scroll, container: container)
         }
         view = container
     }
@@ -227,6 +292,7 @@ private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
         math.textAlignment = .left
         math.fontSize = fontSize
         math.backgroundColor = .clear
+        if attachment.dimmed { math.textColor = UIColor(ThemeColors.textSecondary) }
         math.isAccessibilityElement = false
         math.sizeToFit()
         scroll.accessibilityIdentifier = "editor_formula_render_scroll"
@@ -244,8 +310,9 @@ private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
     }
 
     private func installFallbackSource(
-        _ sourceText: String, fontSize: CGFloat, in scroll: UIScrollView, container: FormulaFallbackView
+        _ attachment: FormulaFallbackAttachment, in scroll: UIScrollView, container: FormulaFallbackView
     ) {
+        let fontSize = attachment.fontSize
         let title = String(localized: "editor_formula_unavailable")
         container.accessibilityLabel = title
         let label = UILabel()
@@ -253,9 +320,9 @@ private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
         label.font = .systemFont(ofSize: fontSize, weight: .semibold)
         label.textColor = UIColor(ThemeColors.textSecondary)
         let source = UILabel()
-        source.text = sourceText
+        source.text = attachment.source
         source.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        source.textColor = UIColor(ThemeColors.textPrimary)
+        source.textColor = UIColor(attachment.dimmed ? ThemeColors.textSecondary : ThemeColors.textPrimary)
         source.sizeToFit()
         scroll.accessibilityIdentifier = "editor_formula_unavailable_source"
         scroll.addSubview(source)

@@ -3,8 +3,8 @@ import Foundation
 extension StyledText {
     /// The ranges of this text, in UTF-16 units of this text, whose drawing may differ from a view that shows `old`
     /// after the text change alone: the part between the common prefix and suffix of both texts, and every position
-    /// outside it whose marks differ once the old marks are moved along with the text. The ranges are ordered, do not
-    /// touch and are never empty, so a view redraws only them.
+    /// outside it whose marks, link or tick differ once the old marks are moved along with the text. The ranges are
+    /// ordered, do not touch and are never empty, so a view redraws only them.
     func changedRanges(from old: StyledText) -> [Range<Int>] {
         let oldUnits = Array(old.text.utf16)
         let newUnits = Array(text.utf16)
@@ -36,12 +36,16 @@ extension StyledText {
         // Every edge of a mark or a link, before and after the change.
         let edges = spans.flatMap { [$0.start, $0.end] } + links.flatMap { [$0.start, $0.end] }
         let oldEdges = old.spans.flatMap { [$0.start, $0.end] } + old.links.flatMap { [$0.start, $0.end] }
+        let ticked = tickedRanges.flatMap { [$0.lowerBound, $0.upperBound] }
+        let oldTicked = old.tickedRanges.flatMap { [$0.lowerBound + shift, $0.upperBound + shift] }
+        points.formUnion((ticked + oldTicked).filter(zone.contains))
         points.formUnion((edges + oldEdges.map { $0 + shift }).filter(zone.contains))
         let ordered = points.sorted()
         var result: [Range<Int>] = []
         for (lower, upper) in zip(ordered, ordered.dropFirst())
         where marks(at: lower) != old.marks(at: lower - shift)
-            || (link(on: lower) == nil) != (old.link(on: lower - shift) == nil) {
+            || (link(on: lower) == nil) != (old.link(on: lower - shift) == nil)
+            || (item(containing: lower)?.checked == true) != (old.item(containing: lower - shift)?.checked == true) {
             result.append(lower..<upper)
         }
         return result

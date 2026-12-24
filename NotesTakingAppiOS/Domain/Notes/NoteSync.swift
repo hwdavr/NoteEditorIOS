@@ -14,6 +14,7 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
+    var bodyItems: [ChecklistItem] = []
 
     /// What Copy draft puts on the pasteboard: plain text, never marks, with each formula as its source.
     var copyText: String {
@@ -26,23 +27,24 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
 
     init(
         title: String, body: String, bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [],
-        bodyLinks: [LinkSpan] = []
+        bodyLinks: [LinkSpan] = [], bodyItems: [ChecklistItem] = []
     ) {
         self.title = title
         self.body = body
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
         self.bodyLinks = bodyLinks
+        self.bodyItems = bodyItems
     }
 
     init(title: String, styledBody: StyledText) {
         self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas,
-                  bodyLinks: styledBody.links)
+                  bodyLinks: styledBody.links, bodyItems: styledBody.items)
     }
 }
 
 extension DraftText: Codable {
-    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks }
+    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks, bodyItems }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -66,6 +68,13 @@ extension DraftText: Codable {
                 forKey: .bodyLinks, in: container, debugDescription: "Invalid link positions"
             )
         }
+        bodyItems = container.contains(.bodyItems)
+            ? try container.decode([ChecklistItem].self, forKey: .bodyItems) : []
+        guard StyledText.itemsAreValid(bodyItems, text: body) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .bodyItems, in: container, debugDescription: "Invalid checklist item positions"
+            )
+        }
     }
 
     /// `bodyMarks` is written only when there are marks, so unformatted text keeps its earlier shape.
@@ -76,6 +85,7 @@ extension DraftText: Codable {
         if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
         if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
         if !bodyLinks.isEmpty { try container.encode(bodyLinks, forKey: .bodyLinks) }
+        if !bodyItems.isEmpty { try container.encode(bodyItems, forKey: .bodyItems) }
     }
 }
 

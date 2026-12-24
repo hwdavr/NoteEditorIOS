@@ -108,13 +108,14 @@ extension StyledText {
         }
         let link = LinkSpan(start: range.start, end: end, targetId: targetId)
         let linked = StyledText(text: labelled.text, spans: labelled.spans, formulas: labelled.formulas,
-                                links: labelled.links + [link])
+                                links: labelled.links + [link], items: labelled.items)
         return (linked, .caret(end))
     }
 
     /// Removes the link that starts at `start`; its text and marks stay.
     func removingLink(at start: Int) -> StyledText {
-        StyledText(text: text, spans: spans, formulas: formulas, links: links.filter { $0.start != start })
+        StyledText(text: text, spans: spans, formulas: formulas, links: links.filter { $0.start != start },
+                   items: items)
     }
 
     /// Links clipped to `range`, relative to its start.

@@ -15,14 +15,17 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+# The app's own names: the one file to change for another app.
+APP_CONFIG = json.loads(Path(__file__).with_name("app.json").read_text(encoding="utf-8"))
+
 NAME = "ios"
 LANGUAGE = "Swift"
 # Source checker in harness/scripts/ (journey, rendered-output, ime-boundary subcommands).
 SOURCE_CHECKER = "swift_contract_checker.py"
 UI_COMPARISON_SCRIPT = "ui-comparison.py"
-# The one place this app's Xcode names are written down. Every iOS harness script (here and in the
+# This app's Xcode names, from app.json. Every iOS harness script (here and in the
 # common harness) reads them from this module; run `python3 harness/platform_adapter.py <NAME>`.
-APP_TARGET = "NotesTakingAppiOS"
+APP_TARGET = APP_CONFIG["app_target"]
 UNIT_TEST_TARGET = f"{APP_TARGET}Tests"
 UI_TEST_TARGET = f"{APP_TARGET}UITests"
 XCODE_PROJECT = f"{APP_TARGET}.xcodeproj"
@@ -36,9 +39,11 @@ ASSET_URL_PREFIX = "file:///android_asset/"
 # No single routes file yet: --check-coverage needs --destinations-file.
 DESTINATIONS_FILE = ""
 XCODEBUILD_DESTINATION = ["-project", XCODE_PROJECT, "-scheme", XCODE_SCHEME,
-                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", "platform=iOS Simulator,name=iPhone 16e")]
+                          "-destination", os.environ.get("HARNESS_IOS_DESTINATION", f"platform=iOS Simulator,name={APP_CONFIG['simulator']}")]
 # Third-party targets are excluded only if present in the fresh coverage result.
-COVERAGE_OPTIONAL_EXCLUDED_TARGETS = ["Auth0"]
+COVERAGE_OPTIONAL_EXCLUDED_TARGETS = APP_CONFIG["coverage_optional_excluded_targets"]
+# Feature-owned paths (from the app root) -> journey destination; see lib/journey_impact.py.
+JOURNEY_AREAS = APP_CONFIG["journey_areas"]
 
 _GOLDEN = re.compile(r"record(?:ing)?Snapshot|isRecording\s*=\s*true|SNAPSHOT_RECORD")
 _FUNC = re.compile(r"^\s*(?:@[A-Za-z]+[^ ]*\s+)*(?:(?:public|private|internal|fileprivate|final|override|static)\s+)*"
@@ -370,17 +375,19 @@ class TEST_TAGS:
 
     @staticmethod
     def results(folder):
+        # Swift Testing names a test with its argument labels: `pin()`, or `pin(_:_:)` when it takes arguments.
+        labels = re.compile(r"\([^()]*\)$")
         found = []
         for bundle in sorted(Path(folder).rglob("*.xcresult")):
             for _target, identifier, result in _xcresult_cases(bundle):
-                parts = identifier.removesuffix("()").split("/")
+                parts = labels.sub("", identifier).split("/")
                 found.append((f"{parts[-2] if len(parts) > 1 else ''}#{parts[-1]}", result == "Passed"))
         for path in sorted(Path(folder).rglob("*.xml")):
             if any(part.endswith(".xcresult") for part in path.parts):
                 continue
             for case in ET.parse(path).getroot().iter("testcase"):
                 failed = any(case.find(tag) is not None for tag in ("failure", "error", "skipped"))
-                found.append((f'{case.get("classname", "").split(".")[-1]}#{case.get("name", "").removesuffix("()")}',
+                found.append((f'{case.get("classname", "").split(".")[-1]}#{labels.sub("", case.get("name", ""))}',
                               not failed))
         return found
 

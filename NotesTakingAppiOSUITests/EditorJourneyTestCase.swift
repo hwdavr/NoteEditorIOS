@@ -94,6 +94,22 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
         heldPatch: Int? = nil,
         extraArguments: [String] = []
     ) throws {
+        try prepareSaveHome(scenario: scenario, items: items, refetches: refetches, patchOutcomes: patchOutcomes,
+                            afterEditor: afterEditor, heldPatch: heldPatch, extraArguments: extraArguments)
+        app.launch()
+        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+    }
+
+    /// Everything `launchSaveHome` does before the app starts.
+    func prepareSaveHome(
+        scenario: SharedScenario,
+        items: [[String: Any]],
+        refetches: [[[String: Any]]] = [],
+        patchOutcomes: [String] = ["saved"],
+        afterEditor: [NotesStep] = [],
+        heldPatch: Int? = nil,
+        extraArguments: [String] = []
+    ) throws {
         var steps = try homeSteps(items) + homeSteps(items) + afterEditor
         for refetch in refetches { steps += try homeSteps(refetch) }
         fixture.registerNotesSteps(steps, scenario: Self.saveScenario)
@@ -111,8 +127,6 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
         app.terminate()
         app.launchArguments = ["-UITesting", "-UITestAPIBaseURL", fixture.baseURL.absoluteString]
             + (try seededSession("authorizationCodeGrant")) + arguments + extraArguments
-        app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
     }
 
     /// Opens the Home note whose card label contains `text` and returns once its card was tapped.

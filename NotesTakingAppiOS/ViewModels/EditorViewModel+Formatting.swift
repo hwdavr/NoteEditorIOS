@@ -15,7 +15,7 @@ extension EditorViewModel {
     }
 
     /// Text may still be typed over the shown latest version after a conflict; the first edit adopts it.
-    private var bodyEditingEnabled: Bool {
+    var bodyEditingEnabled: Bool {
         editable && state.phase == .ready && (state.conflict == nil || state.conflict == .latest) && !leaving
     }
 
@@ -71,10 +71,10 @@ extension EditorViewModel {
 
     /// The text field committed `text` with `selection` after a change; the marks follow the edit.
     func bodyChanged(text: String, selection: TextSelection, pasted: Bool = false) {
-        guard bodyEditingEnabled else { return }
+        guard bodyEditingEnabled, pasted || !endItem(text: text, selection: selection) else { return }
         let result = state.body.applyingEdit(
             newText: text, oldSelection: state.selection, newSelection: selection,
-            typingOverride: state.typingOverride
+            typingOverride: state.typingOverride, pasted: pasted
         )
         applyBody(result.text, selection: selection, typingOverride: result.typingOverride, pasted: pasted)
     }

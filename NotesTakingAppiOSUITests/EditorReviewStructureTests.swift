@@ -251,7 +251,8 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         let (title, body) = try launchReviewNote(content: Self.reviewBody)
         XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled on an editable note")
         XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "Link is disabled on an editable note")
-        for tool in ["add", "checklist", "mention", "comment", "smile", "undo", "redo"] {
+        XCTAssertTrue(app.buttons["editor_tool_checklist"].isEnabled, "Checklist is disabled on an editable note")
+        for tool in ["add", "mention", "comment", "smile", "undo", "redo"] {
             XCTAssertFalse(app.buttons["editor_tool_\(tool)"].isEnabled, "editor_tool_\(tool) is enabled")
         }
         assertTopBar(app.buttons["editor_back"])

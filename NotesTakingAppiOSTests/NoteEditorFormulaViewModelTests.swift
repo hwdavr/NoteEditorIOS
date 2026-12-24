@@ -169,7 +169,9 @@ extension NoteEditorFormattingViewModelTests {
         model.bodyChanged(text: body.text + "!", selection: .caret(5))
         #expect(await settle { model.state.draftText != nil })
 
-        let shown = await ConflictDraftView.draftBody(of: model, size: 14)
+        let draft = try #require(model.state.draftText?.styledBody)
+        let supported = await model.supportedFormulas(among: draft.formulas.map(\.source))
+        let shown = MarkStyle(size: 14, lineSpacing: 7).swiftUIText(draft, supported: supported)
 
         let unavailable = String(localized: "editor_formula_unavailable")
         #expect(String(shown.characters) == "ax^2 \n\(unavailable)\n" + #"a \ll b"# + "\n!")

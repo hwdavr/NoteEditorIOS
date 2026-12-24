@@ -185,7 +185,9 @@ private struct EditorContent: View {
             title: unavailable ? "editor_link_unavailable_title" : "editor_link_unreachable_title",
             message: unavailable ? "editor_link_unavailable_message" : "editor_link_unreachable_message",
             identifier: "editor_link_unavailable_dialog",
-            actions: [.init("editor_link_ok_label", "editor_link_unavailable_ok", model.dismissLinkNotice)]
+            actions: [
+                .init("editor_link_ok_label", "editor_link_unavailable_ok", secondary: true, model.dismissLinkNotice)
+            ]
         )
     }
 }

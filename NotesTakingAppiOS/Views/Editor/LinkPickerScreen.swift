@@ -91,7 +91,8 @@ struct LinkPickerContent: View {
         switch candidates {
         case .loading:
             VStack(spacing: 12) {
-                ProgressView().tint(ThemeColors.primary).accessibilityIdentifier("link_picker_loading")
+                StatusProgressView(diameter: 18, identifier: "link_picker_loading",
+                                   label: "link_picker_loading_label")
                 message("link_picker_loading_label", color: AppColors.secondary)
             }
             .padding(.top, 127)

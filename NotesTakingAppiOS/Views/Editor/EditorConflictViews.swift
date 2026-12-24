@@ -8,12 +8,16 @@ struct EditorDialog: View {
         let label: LocalizedStringKey
         let id: String
         var destructive = false
+        /// A lone action that only closes the dialog is not drawn as the main one.
+        var secondary = false
         let run: () -> Void
 
-        init(_ label: LocalizedStringKey, _ id: String, destructive: Bool = false, _ run: @escaping () -> Void) {
+        init(_ label: LocalizedStringKey, _ id: String, destructive: Bool = false, secondary: Bool = false,
+             _ run: @escaping () -> Void) {
             self.label = label
             self.id = id
             self.destructive = destructive
+            self.secondary = secondary
             self.run = run
         }
     }
@@ -68,7 +72,7 @@ struct EditorDialog: View {
     }
 
     private func button(_ action: Action) -> some View {
-        let primary = action.id == actions.last?.id
+        let primary = action.id == actions.last?.id && !action.secondary
         return Button(action: action.run) {
             Text(action.label)
                 .font(.system(size: 14, weight: primary ? .bold : .regular))

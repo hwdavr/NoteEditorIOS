@@ -55,9 +55,10 @@ struct EditorReviewDrafts: EditorDraftRepository {
 /// The latest saved version of a conflicted note; `nil` fails to load.
 private struct EditorReviewNotes: EditorNoteRepository {
     let latest: EditorNote?
+    var failure = EditorNoteError.unavailable
 
     func load(id: String, for identity: SessionIdentity) async throws -> EditorNote {
-        guard let latest else { throw EditorNoteError.unavailable }
+        guard let latest else { throw failure }
         return latest
     }
 }
@@ -80,6 +81,8 @@ struct EditorReviewFixture {
     var body = ReviewText.body
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
+    var bodyLinks: [LinkSpan] = []
+    var loadFailure = EditorNoteError.unavailable
     var access = EditorInitialNote.Access.editable
     var isNew = false
     var isFavorite = false
@@ -95,7 +98,7 @@ struct EditorReviewFixture {
         EditorInitialNote(
             id: "review-note", title: title, body: body, access: access, isNew: isNew, isFavorite: isFavorite,
             version: isNew ? nil : 1, content: body, parentId: parentId, bodyMarks: bodyMarks,
-            bodyFormulas: bodyFormulas
+            bodyFormulas: bodyFormulas, bodyLinks: bodyLinks
         )
     }
 
@@ -142,7 +145,8 @@ struct EditorReviewFixture {
 
     @MainActor func model() -> EditorViewModel {
         let identity = SessionIdentity(subject: "review", generation: UUID())
-        let loader = LoadEditorNote(repository: EditorReviewNotes(latest: latest), identity: identity)
+        let notes = EditorReviewNotes(latest: latest, failure: loadFailure)
+        let loader = LoadEditorNote(repository: notes, identity: identity)
         return EditorViewModel(
             note: note,
             drafts: EditorDraftUseCase(repository: drafts, identity: identity),

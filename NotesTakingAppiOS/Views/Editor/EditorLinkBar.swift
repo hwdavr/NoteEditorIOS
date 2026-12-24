@@ -19,7 +19,8 @@ struct EditorLinkBar: View {
             }
             .accessibilityIdentifier("editor_link_open")
         }
-        .padding(EdgeInsets(top: 6, leading: 16, bottom: 0, trailing: 16))
+        .padding(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .background(ThemeColors.background)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor_link_bar")
     }

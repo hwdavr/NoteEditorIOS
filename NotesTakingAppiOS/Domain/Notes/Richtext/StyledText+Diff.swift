@@ -33,18 +33,10 @@ extension StyledText {
     private func marksDifferences(old: StyledText, zone: Range<Int>, shift: Int) -> [Range<Int>] {
         guard !zone.isEmpty else { return [] }
         var points: Set<Int> = [zone.lowerBound, zone.upperBound]
-        for span in spans {
-            for point in [span.start, span.end] where zone.contains(point) { points.insert(point) }
-        }
-        for span in old.spans {
-            for point in [span.start + shift, span.end + shift] where zone.contains(point) { points.insert(point) }
-        }
-        for link in links {
-            for point in [link.start, link.end] where zone.contains(point) { points.insert(point) }
-        }
-        for link in old.links {
-            for point in [link.start + shift, link.end + shift] where zone.contains(point) { points.insert(point) }
-        }
+        // Every edge of a mark or a link, before and after the change.
+        let edges = spans.flatMap { [$0.start, $0.end] } + links.flatMap { [$0.start, $0.end] }
+        let oldEdges = old.spans.flatMap { [$0.start, $0.end] } + old.links.flatMap { [$0.start, $0.end] }
+        points.formUnion((edges + oldEdges.map { $0 + shift }).filter(zone.contains))
         let ordered = points.sorted()
         var result: [Range<Int>] = []
         for (lower, upper) in zip(ordered, ordered.dropFirst())

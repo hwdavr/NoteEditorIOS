@@ -145,12 +145,6 @@ struct FormattedTextView: UIViewRepresentable {
             }
         }
 
-        struct LinkHit {
-            let link: LinkSpan
-            /// The caret position nearest the tapped point.
-            let caret: Int
-        }
-
         /// The link drawn under a point, found by the boxes of the characters beside it.
         static func link(at point: CGPoint, in view: UITextView, body: StyledText) -> LinkHit? {
             guard let position = view.closestPosition(to: point) else { return nil }
@@ -250,4 +244,11 @@ final class PlainTextView: UITextView {
         if action == #selector(paste(_:)) { return isEditable && UIPasteboard.general.hasStrings }
         return super.canPerformAction(action, withSender: sender)
     }
+}
+
+/// A link under a tapped point.
+struct LinkHit {
+    let link: LinkSpan
+    /// The caret position nearest the tapped point.
+    let caret: Int
 }

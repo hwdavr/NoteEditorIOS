@@ -4,14 +4,32 @@ import XCTest
 final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
     private enum Picker { case notes([(String, String)]), failing, held }
 
-    // state:link-picker-results state:link-picker-search-keyboard state:link-picker-no-matches
-    // note-editor#AC-124 note-editor#AC-125 note-editor#AC-127 note-editor#AC-131
-    func testResultsSearchNoMatchesAndCancel() throws {
-        try openPicker(.notes([("Groceries", "Milk and eggs"), ("", "Call the clinic")]))
+    private static let twoNotes = [("Groceries", "Milk and eggs"), ("", "Call the clinic")]
+
+    // state:link-picker-results note-editor#AC-124 note-editor#AC-127
+    func testResults() throws {
+        try openPicker(.notes(Self.twoNotes))
         assertStacked(["link_picker_back", "link_picker_search", "link_picker_note"])
         XCTAssertEqual(rows.count, 2)
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Untitled note"))
             .firstMatch.exists, "A note without a title is not named")
+    }
+
+    // state:link-picker-search-keyboard note-editor#AC-125
+    func testSearchWithTheKeyboardOpen() throws {
+        try openPicker(.notes(Self.twoNotes))
+        let search = app.textFields["link_picker_search"]
+        search.tap()
+        search.typeText("groc")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard is not open")
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.frame.maxY <= app.keyboards.firstMatch.frame.minY, "The match is covered")
+        XCTAssertTrue(app.buttons["link_picker_search_clear"].isHittable)
+    }
+
+    // state:link-picker-no-matches note-editor#AC-125 note-editor#AC-131
+    func testNoMatchesAndCancel() throws {
+        try openPicker(.notes(Self.twoNotes))
         let search = app.textFields["link_picker_search"]
         search.tap()
         search.typeText("zebra")
@@ -50,29 +68,49 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         assertStacked(["link_picker_back", "link_picker_search", "link_picker_message", "link_picker_retry"])
     }
 
-    // state:editor-link-ready state:editor-link-cursor state:editor-link-unavailable
-    // note-editor#AC-135 note-editor#AC-139
-    func testLinkedNoteActionsAndLostTarget() throws {
-        try openPicker(.notes([("Groceries", "Milk and eggs")]), thenLost: true)
-        rows.firstMatch.tap()
-        let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 10))
+    // state:editor-link-ready note-editor#AC-135
+    func testLinkedNoteShowsNoActions() throws {
+        let body = try linkANote()
+        XCTAssertEqual(body.value as? String, "See Groceries")
         XCTAssertTrue(app.buttons["editor_tool_link"].exists)
         XCTAssertFalse(app.otherElements["editor_link_bar"].exists)
-        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 8)).tap()
+    }
+
+    // state:editor-link-cursor note-editor#AC-135
+    func testCursorInsideALinkOffersItsActions() throws {
+        let body = try linkANote()
+        let open = tapInsideTheLink(body)
         let remove = app.buttons["editor_link_remove"]
-        let open = app.buttons["editor_link_open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "The link actions did not appear")
         XCTAssertLessThan(remove.frame.maxX, open.frame.minX, "Remove link is not left of Open note")
         let gap = app.buttons["editor_tool_link"].frame.minY - open.frame.maxY
         XCTAssertEqual(gap, 6, accuracy: 4, "The link actions do not sit 6 pt above the toolbar")
         XCTAssertGreaterThanOrEqual(open.frame.height, 44)
         XCTAssertGreaterThanOrEqual(remove.frame.height, 44)
-        open.tap()
+    }
+
+    // state:editor-link-unavailable note-editor#AC-139
+    func testLostTargetKeepsTheNote() throws {
+        let body = try linkANote(thenLost: true)
+        tapInsideTheLink(body).tap()
         XCTAssertTrue(app.buttons["editor_link_unavailable_ok"].waitForExistence(timeout: 10))
         app.buttons["editor_link_unavailable_ok"].tap()
         XCTAssertTrue(body.waitForExistence(timeout: 5))
         XCTAssertEqual(body.value as? String, "See Groceries", "A lost target changed the note")
+    }
+
+    private func linkANote(thenLost: Bool = false) throws -> XCUIElement {
+        try openPicker(.notes([("Groceries", "Milk and eggs")]), thenLost: thenLost)
+        rows.firstMatch.tap()
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        return body
+    }
+
+    private func tapInsideTheLink(_ body: XCUIElement) -> XCUIElement {
+        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 8)).tap()
+        let open = app.buttons["editor_link_open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "The link actions did not appear")
+        return open
     }
 
     private var rows: XCUIElementQuery { app.buttons.matching(identifier: "link_picker_note") }

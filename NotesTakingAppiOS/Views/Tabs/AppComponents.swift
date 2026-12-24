@@ -41,9 +41,10 @@ struct AppSearch: View {
 }
 
 /// The search key only closes the keyboard: results already follow every edit.
-private struct SearchField: View {
+struct SearchField: View {
     let input: SearchInput
     let minHeight: CGFloat
+    var placeholder: LocalizedStringKey = "search_notes_field_placeholder"
     @ScaledMetric private var textSize: CGFloat = 14
 
     var body: some View {
@@ -55,9 +56,9 @@ private struct SearchField: View {
                 .accessibilityHidden(true)
             TextField(
                 text: input.text,
-                prompt: Text("search_notes_field_placeholder").foregroundStyle(ThemeColors.textSecondary)
+                prompt: Text(placeholder).foregroundStyle(ThemeColors.textSecondary)
             ) {
-                Text("search_notes_field_placeholder")
+                Text(placeholder)
             }
             .font(.system(size: textSize))
             .foregroundStyle(ThemeColors.textPrimary)
@@ -66,7 +67,7 @@ private struct SearchField: View {
             .focused(input.focus)
             .onSubmit { input.focus.wrappedValue = false }
             .padding(.vertical, 10)
-            .accessibilityLabel(Text("search_notes_field_placeholder"))
+            .accessibilityLabel(Text(placeholder))
             .accessibilityIdentifier(input.fieldIdentifier)
             if !input.text.wrappedValue.isEmpty { clearButton }
         }

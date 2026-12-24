@@ -1,6 +1,86 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "link_picker_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to note"
+          }
+        }
+      }
+    },
+    "link_picker_search_placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search notes"
+          }
+        }
+      }
+    },
+    "link_picker_back_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "link_picker_loading_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading notes…"
+          }
+        }
+      }
+    },
+    "link_picker_empty_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No notes to link to yet"
+          }
+        }
+      }
+    },
+    "link_picker_no_matches_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching notes"
+          }
+        }
+      }
+    },
+    "link_picker_error_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load notes. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "link_picker_retry_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
     "folders_add_create_error_label": {
       "localizations": {
         "en": {

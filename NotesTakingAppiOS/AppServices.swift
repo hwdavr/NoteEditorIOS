@@ -123,7 +123,8 @@ final class AppServices {
             load: load,
             formulaService: NativeFormulaService(),
             drafts: EditorDraftUseCase(repository: editorDrafts, identity: identity),
-            sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) }
+            sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) },
+            linkCandidates: LoadLinkCandidates(repository: noteTitleRepository, identity: identity)
         )
     }
 

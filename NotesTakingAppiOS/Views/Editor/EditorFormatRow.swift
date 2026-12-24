@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The text-format row: Body, five marks, an inert link, formula and Collapse. Its controls take
+/// The text-format row: Body, five marks, link, formula and Collapse. Its controls take
 /// no focus, so the keyboard and the selection stay as they are.
 struct EditorFormatRow: View {
     let model: EditorViewModel
@@ -11,7 +11,7 @@ struct EditorFormatRow: View {
         .glyph("italic", "editor_format_italic_label", .mark(.italic), "editor_format_italic_glyph"),
         .glyph("underline", "editor_format_underline_label", .mark(.underline), "editor_format_underline_glyph"),
         .glyph("strike", "editor_format_strike_label", .mark(.strikethrough), "editor_format_strike_glyph"),
-        .icon("link", "editor_tool_link_label", .inert, "link"),
+        .icon("link", "editor_tool_link_label", .link, "link"),
         .icon("code", "editor_format_code_label", .mark(.code), "chevron.left.forwardslash.chevron.right"),
         .glyph("formula", "editor_format_formula_label", .formula, "editor_format_formula_glyph"),
         .icon("collapse", "editor_format_collapse_label", .collapse, "chevron.down")
@@ -32,7 +32,7 @@ struct EditorFormatRow: View {
 
     private func enabled(_ control: FormatControl) -> Bool {
         switch control.action {
-        case .inert: false
+        case .link: model.linkEnabled
         case .collapse: model.formatEnabled
         default: model.formatEnabled
         }
@@ -44,7 +44,7 @@ struct EditorFormatRow: View {
         case .mark(let mark): model.toggle(mark)
         case .collapse: model.collapseFormatRow()
         case .formula: model.openFormula()
-        case .inert: break
+        case .link: model.openLinkPicker()
         }
     }
 
@@ -61,7 +61,8 @@ struct EditorFormatRow: View {
         }
         .buttonStyle(UndimmedButtonStyle())
         .disabled(!enabled(control))
-        .opacity(control.action.isInert ? 0.38 : 1)
+        // The whole row is already dimmed when nothing can be formatted.
+        .opacity(control.action.isLink && model.formatEnabled && !model.linkEnabled ? 0.38 : 1)
         .accessibilityLabel(Text(control.label))
         .accessibilityValue(stateText(control, active: active))
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -86,9 +87,9 @@ struct EditorFormatRow: View {
 }
 
 enum FormatAction {
-    case body, mark(Mark), formula, inert, collapse
+    case body, mark(Mark), formula, link, collapse
 
-    var isInert: Bool { if case .inert = self { true } else { false } }
+    var isLink: Bool { if case .link = self { true } else { false } }
     var isMark: Bool { if case .mark = self { true } else { false } }
 }
 

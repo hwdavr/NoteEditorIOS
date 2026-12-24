@@ -28,6 +28,7 @@ struct EditorDependencies: Sendable {
     let formulaService: any FormulaService
     let drafts: EditorDraftUseCase
     let sync: SyncEditorNote?
+    var linkCandidates: LoadLinkCandidates?
 }
 
 enum FormulaValidation { case empty, checking, valid, invalid }
@@ -73,6 +74,7 @@ struct EditorState {
     var typingOverride: MarkSet?
     var formatRowOpen = false
     var formulaSheet: FormulaSheetState?
+    var linkPicker: LinkPickerViewModel?
     var formulaRenderRevision = 0
     var replaceToken = 0
     var status: SaveStatus = .none
@@ -95,6 +97,7 @@ final class EditorViewModel {
     @ObservationIgnored let formulaService: any FormulaService
     @ObservationIgnored var formulaRenderModels: [String: AnyObject] = [:]
     @ObservationIgnored let loader: LoadEditorNote?
+    @ObservationIgnored let linkCandidates: LoadLinkCandidates?
     @ObservationIgnored let onSessionEnded: () -> Void
     @ObservationIgnored let onSaved: () -> Void
     @ObservationIgnored let onBack: () -> Void
@@ -122,12 +125,14 @@ final class EditorViewModel {
     init(note: EditorInitialNote, drafts: EditorDraftUseCase,
          send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
          onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
-         formulaService: any FormulaService, onBack: @escaping () -> Void) {
+         formulaService: any FormulaService, linkCandidates: LoadLinkCandidates? = nil,
+         onBack: @escaping () -> Void) {
         self.note = note
         self.drafts = drafts
         self.send = send
         self.formulaService = formulaService
         self.loader = loader
+        self.linkCandidates = linkCandidates
         self.onSessionEnded = onSessionEnded
         self.onSaved = onSaved
         self.onBack = onBack

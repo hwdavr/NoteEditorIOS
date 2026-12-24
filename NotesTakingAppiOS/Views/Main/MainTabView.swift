@@ -163,7 +163,8 @@ private struct EditorDestination: View {
             note: note, drafts: dependencies.drafts, send: dependencies.sync, loader: dependencies.load,
             items: makeItems(),
             onSessionEnded: onSessionEnded, onSaved: onSaved,
-            formulaService: dependencies.formulaService, onBack: onBack
+            formulaService: dependencies.formulaService, linkCandidates: dependencies.linkCandidates,
+            onBack: onBack
         )
     }
 }

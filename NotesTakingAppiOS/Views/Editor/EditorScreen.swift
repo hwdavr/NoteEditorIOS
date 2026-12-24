@@ -13,6 +13,7 @@ struct EditorScreen: View {
             .onChange(of: model.state.conflict) { _, step in if step != nil && step != .latest { dismissKeyboard() } }
             .onChange(of: model.state.leaveError) { _, failed in if failed { dismissKeyboard() } }
             .onChange(of: model.state.formulaSheet != nil) { _, shown in if shown { dismissKeyboard() } }
+            .onChange(of: model.state.linkPicker != nil) { _, shown in if shown { dismissKeyboard() } }
             .task {
                 model.onAnnouncement = EditorAnnouncer.announce
                 await model.load()
@@ -31,6 +32,17 @@ struct EditorScreen: View {
                 }
             }
             .overlay { EditorActionOverlays(model: model) }
+            // Over the editor rather than pushed from it, so the editor keeps its text and history.
+            .accessibilityHidden(model.state.linkPicker != nil)
+            .overlay {
+                if let picker = model.state.linkPicker {
+                    LinkPickerScreen(model: picker, onBack: model.closeLinkPicker) { note in
+                        model.insertLink(
+                            targetId: note.id, title: note.title ?? String(localized: "home_untitled_note_label")
+                        )
+                    }
+                }
+            }
     }
 
     private func dismissKeyboard() {

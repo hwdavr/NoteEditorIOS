@@ -55,6 +55,7 @@ struct EditorToolbar: View {
     private func isEnabled(_ tool: Tool) -> Bool {
         switch tool {
         case .format: model.formatEnabled
+        case .link: model.linkEnabled
         case .undo: model.canUndo
         case .redo: model.canRedo
         default: false
@@ -64,6 +65,7 @@ struct EditorToolbar: View {
     private func perform(_ tool: Tool) {
         switch tool {
         case .format: model.openFormatRow()
+        case .link: model.openLinkPicker()
         case .undo: model.undo()
         case .redo: model.redo()
         default: break

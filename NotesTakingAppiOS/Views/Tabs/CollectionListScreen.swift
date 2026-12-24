@@ -67,42 +67,18 @@ struct CollectionListScreen: View {
         switch item.kind {
         case .note(let preview):
             Button { onOpenNote(item.id) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                heading(item.name ?? String(localized: "home_untitled_note_label"), symbol: "doc.text")
-                if let preview {
-                    Text(preview)
-                        .font(.caption)
-                        .foregroundStyle(AppColors.secondary)
-                        .lineLimit(2, reservesSpace: true)
-                        .padding(.leading, 28)
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(AppColors.border, lineWidth: 1))
-            .accessibilityElement(children: .combine)
+                NoteCard(title: item.name, preview: preview)
             }
             .buttonStyle(.plain)
             .disabled(kind == .archive)
             .accessibilityIdentifier("collection_note_card")
         case .folder:
-            heading(item.name ?? String(localized: "folders_untitled_folder_label"), symbol: "folder")
+            CardHeading(name: item.name ?? String(localized: "folders_untitled_folder_label"), symbol: "folder")
                 .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 .background(AppColors.purple, in: RoundedRectangle(cornerRadius: 18))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("collection_folder_row")
-        }
-    }
-
-    private func heading(_ name: String, symbol: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol)
-                .foregroundStyle(AppColors.primary)
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            Text(name).font(.subheadline.weight(.medium)).lineLimit(1)
         }
     }
 }

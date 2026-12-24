@@ -86,3 +86,35 @@ extension EditorJourneyTestCase {
     func markControl(_ name: String) -> XCUIElement { app.buttons["editor_format_\(name)"] }
 
 }
+
+extension EditorJourneyTestCase {
+    /// Waits until the keyboard finished sliding in (its frame is inside the screen), not only until it exists.
+    func waitForKeyboardSettled(_ keyboard: XCUIElement, timeout: TimeInterval = 6) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        let screenBottom = app.windows.firstMatch.frame.maxY
+        var previousFrame: CGRect?
+        var stableSamples = 0
+        while Date() < deadline {
+            if keyboard.exists {
+                let frame = keyboard.frame
+                if frame.height >= 180, frame.minY <= screenBottom - 180, frame.maxY >= screenBottom - 80 {
+                    if let previousFrame, abs(previousFrame.minY - frame.minY) < 1,
+                       abs(previousFrame.height - frame.height) < 1 {
+                        stableSamples += 1
+                    } else {
+                        stableSamples = 0
+                    }
+                    if stableSamples >= 2 { return true }
+                } else {
+                    stableSamples = 0
+                }
+                previousFrame = frame
+            } else {
+                previousFrame = nil
+                stableSamples = 0
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return false
+    }
+}

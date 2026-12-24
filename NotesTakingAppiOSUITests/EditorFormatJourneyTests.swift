@@ -100,9 +100,11 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         body.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear")
+        XCTAssertTrue(waitForKeyboardSettled(keyboard), "The keyboard did not slide in")
         assertToolbarAboveKeyboard(keyboard)
         let initialText = body.value as? String
-        for tool in ["add", "checklist", "link", "mention", "comment", "smile", "undo", "redo"] {
+        XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "The link control is disabled")
+        for tool in ["add", "checklist", "mention", "comment", "smile", "undo", "redo"] {
             let button = app.buttons["editor_tool_\(tool)"]
             XCTAssertTrue(button.exists, "The \(tool) control is missing")
             XCTAssertFalse(button.isEnabled, "The \(tool) control is enabled")
@@ -119,7 +121,7 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         assertRowOrder()
         XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The tools stayed beside the open row")
         XCTAssertTrue(markControl("link").exists)
-        XCTAssertFalse(markControl("link").isEnabled)
+        XCTAssertTrue(markControl("link").isEnabled)
         XCTAssertTrue(markControl("formula").exists)
         XCTAssertTrue(markControl("formula").isEnabled)
         XCTAssertEqual(body.value as? String, initialText, "Opening the row changed the note")

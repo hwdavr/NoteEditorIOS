@@ -21,3 +21,13 @@ struct TabSelectionViewModelTests {
         #expect(model.selectedTab == .home)
     }
 }
+
+struct UITestAnimationTests {
+    @Test func animationsAreOffOnlyForUITestsThatDoNotObserveMotion() {
+        #expect(UITestLaunchConfiguration.disablesAnimations(arguments: ["app", "-UITesting"]))
+        #expect(!UITestLaunchConfiguration.disablesAnimations(
+            arguments: ["app", "-UITesting", "-UITestKeepAnimations"]
+        ))
+        #expect(!UITestLaunchConfiguration.disablesAnimations(arguments: ["app"]))
+    }
+}

@@ -131,9 +131,11 @@ change record in `$CHANGE_DIR` lives in the common harness.
 ### UI tests (when UI or navigation changed)
 ```bash
 python3 harness/scripts/check-test-simulator.py 'platform=iOS Simulator,name=iPhone 16e'   # fails unless the simulator is 390 x 844 pt
-xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -only-testing:NotesTakingAppiOSUITests
-bash harness/scripts/check-journey-registry.sh --platform ios --run-all   # from the common harness root
+xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -only-testing:NotesTakingAppiOSUITests/<TestClass>
 ```
+Run the classes for the changed screens and the affected journeys. Run a full UI suite only when there is a need, and only after the user approves that run.
+The full run selects `-only-testing:NotesTakingAppiOSUITests`, or `check-journey-registry.sh --platform ios --run-all`
+for every journey.
 
 ### Visual runtime preflight (when a feature uses a visual target)
 ```bash

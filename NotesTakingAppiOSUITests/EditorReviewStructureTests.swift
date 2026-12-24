@@ -71,36 +71,6 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         XCTAssertLessThanOrEqual(element.frame.maxY, window.maxY + 0.5, "\(name) runs past the bottom edge")
     }
 
-    /// Waits until the keyboard finished sliding in (its frame is inside the screen), not only until it exists.
-    func waitForKeyboardSettled(_ keyboard: XCUIElement, timeout: TimeInterval = 6) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        let screenBottom = app.windows.firstMatch.frame.maxY
-        var previousFrame: CGRect?
-        var stableSamples = 0
-        while Date() < deadline {
-            if keyboard.exists {
-                let frame = keyboard.frame
-                if frame.height >= 180, frame.minY <= screenBottom - 180, frame.maxY >= screenBottom - 80 {
-                    if let previousFrame, abs(previousFrame.minY - frame.minY) < 1,
-                       abs(previousFrame.height - frame.height) < 1 {
-                        stableSamples += 1
-                    } else {
-                        stableSamples = 0
-                    }
-                    if stableSamples >= 2 { return true }
-                } else {
-                    stableSamples = 0
-                }
-                previousFrame = frame
-            } else {
-                previousFrame = nil
-                stableSamples = 0
-            }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-        return false
-    }
-
     private func assertSkeletonState() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
@@ -280,7 +250,8 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
     func testEditorToolbarFormat() throws {
         let (title, body) = try launchReviewNote(content: Self.reviewBody)
         XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled on an editable note")
-        for tool in ["add", "checklist", "link", "mention", "comment", "smile", "undo", "redo"] {
+        XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "Link is disabled on an editable note")
+        for tool in ["add", "checklist", "mention", "comment", "smile", "undo", "redo"] {
             XCTAssertFalse(app.buttons["editor_tool_\(tool)"].isEnabled, "editor_tool_\(tool) is enabled")
         }
         assertTopBar(app.buttons["editor_back"])
@@ -292,7 +263,6 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         let tool = app.buttons["editor_tool_format"]
         XCTAssertTrue(Self.bottomBarCentreBand.contains(tool.frame.midY), "Format is outside the bottom bar")
     }
-
 }
 
 extension EditorReviewStructureTests {

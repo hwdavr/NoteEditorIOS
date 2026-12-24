@@ -6,6 +6,9 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
     /// The shipped app this file drives under Reduce Motion; each launch carries the held fixtures.
     private var shippedApp: XCUIApplication { app }
 
+    /// These tests observe motion, so the app keeps its animations.
+    override var launchArguments: [String] { ["-UITestKeepAnimations"] }
+
     /// A Home list held on its first answer, so the folder-strip placeholders stay on screen.
     private func openHeldHome(scenario: SharedScenario) throws {
         let steps = try NotesFixture.homePreviewSteps(scenario: scenario, holdFirst: true)

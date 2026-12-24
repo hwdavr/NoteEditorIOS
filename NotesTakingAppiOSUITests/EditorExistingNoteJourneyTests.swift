@@ -110,19 +110,20 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
     }
 
     // note-editor#AC-029 state:UI-14
-    /// Only Format acts: the other six tools and Undo and Redo are visible but disabled and cannot change the draft.
-    func testOnlyFormatActsAndTheOtherToolsStayDisabled() throws {
+    /// Only Format and Link act: the other five tools and Undo and Redo are visible, disabled and change nothing.
+    func testOnlyFormatAndLinkActAndTheOtherToolsStayDisabled() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
         let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "always")
         let initialTitle = title.value as? String
         let initialBody = body.value as? String
         let disabled = [
-            "editor_tool_add", "editor_tool_checklist", "editor_tool_link", "editor_tool_mention",
+            "editor_tool_add", "editor_tool_checklist", "editor_tool_mention",
             "editor_tool_comment", "editor_tool_smile", "editor_tool_undo", "editor_tool_redo"
         ]
 
         XCTAssertTrue(app.buttons["editor_tool_format"].waitForExistence(timeout: 5), "Format is missing")
         XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled")
+        XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "Link is disabled")
         for identifier in disabled {
             let control = app.buttons[identifier]
             XCTAssertTrue(control.waitForExistence(timeout: 5), "Toolbar action \(identifier) is missing")

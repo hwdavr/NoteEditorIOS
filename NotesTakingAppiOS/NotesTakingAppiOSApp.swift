@@ -6,6 +6,7 @@ struct NotesTakingAppiOSApp: App {
     @State private var authViewModel: AuthViewModel
 
     init() {
+        if UITestLaunchConfiguration.disablesAnimations() { UIView.setAnimationsEnabled(false) }
         let services = AppServices.live()
         _services = State(initialValue: services)
         _authViewModel = State(initialValue: services.makeAuthViewModel())

@@ -32,6 +32,12 @@ struct NotesAPIConfiguration: Equatable, Sendable {
 enum UITestLaunchConfiguration {
     static let uiTestingArgument = "-UITesting"
     static let apiBaseURLArgument = "-UITestAPIBaseURL"
+    static let keepAnimationsArgument = "-UITestKeepAnimations"
+
+    /// UI tests run without animations to save time, unless the test observes motion.
+    static func disablesAnimations(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        arguments.contains(uiTestingArgument) && !arguments.contains(keepAnimationsArgument)
+    }
 
     static var isUITesting: Bool {
         ProcessInfo.processInfo.arguments.contains(uiTestingArgument)

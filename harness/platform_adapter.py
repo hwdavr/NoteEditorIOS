@@ -375,17 +375,19 @@ class TEST_TAGS:
 
     @staticmethod
     def results(folder):
+        # Swift Testing names a test with its argument labels: `pin()`, or `pin(_:_:)` when it takes arguments.
+        labels = re.compile(r"\([^()]*\)$")
         found = []
         for bundle in sorted(Path(folder).rglob("*.xcresult")):
             for _target, identifier, result in _xcresult_cases(bundle):
-                parts = identifier.removesuffix("()").split("/")
+                parts = labels.sub("", identifier).split("/")
                 found.append((f"{parts[-2] if len(parts) > 1 else ''}#{parts[-1]}", result == "Passed"))
         for path in sorted(Path(folder).rglob("*.xml")):
             if any(part.endswith(".xcresult") for part in path.parts):
                 continue
             for case in ET.parse(path).getroot().iter("testcase"):
                 failed = any(case.find(tag) is not None for tag in ("failure", "error", "skipped"))
-                found.append((f'{case.get("classname", "").split(".")[-1]}#{case.get("name", "").removesuffix("()")}',
+                found.append((f'{case.get("classname", "").split(".")[-1]}#{labels.sub("", case.get("name", ""))}',
                               not failed))
         return found
 

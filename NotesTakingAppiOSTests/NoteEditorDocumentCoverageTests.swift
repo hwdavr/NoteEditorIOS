@@ -26,7 +26,7 @@ struct NoteEditorDocumentCoverageTests {
         return block
     }
 
-    /// note-editor#AC-040
+    /// note-editor#AC-040 note-editor#AC-133
     @Test func storedContentClassificationMatchesTheSharedScenario() throws {
         let scenario = try SharedScenario.load("note-editor-content-classification.json")
         let cases = try #require(scenario.json["cases"] as? [[String: Any]])

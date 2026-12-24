@@ -90,14 +90,10 @@ struct ConflictDraftView: View {
     let model: EditorViewModel
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 14
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 24
-    @State private var draftBody = AttributedString()
+    /// The formulas this app can draw read as their source; any other is marked unavailable.
+    @State private var supported: Set<String> = []
 
-    /// The draft's body as shown: a formula this app can draw reads as its source, any other is marked unavailable.
-    static func draftBody(of model: EditorViewModel, size: CGFloat) async -> AttributedString {
-        let body = model.state.draftText?.styledBody ?? .empty
-        let supported = await model.supportedFormulas(among: body.formulas.map(\.source))
-        return MarkStyle(size: size, lineSpacing: 7).swiftUIText(body, supported: supported)
-    }
+    private var draftBody: StyledText { model.state.draftText?.styledBody ?? .empty }
 
     var body: some View {
         ScrollView {
@@ -107,10 +103,8 @@ struct ConflictDraftView: View {
                         .foregroundStyle(ThemeColors.textSecondary)
                     Text(model.state.draftText?.title ?? "").font(.system(size: titleSize, weight: .bold))
                         .accessibilityIdentifier("editor_draft_title")
-                    Text(draftBody).font(.system(size: bodySize)).lineSpacing(7)
-                        // 24 pt lines as in the frame: 7 pt spacing, 3.5 pt above and below.
-                        .padding(.vertical, 3.5)
-                        .accessibilityIdentifier("editor_draft_body")
+                    ChecklistText(text: draftBody, style: MarkStyle(size: bodySize, lineSpacing: 7),
+                                  supported: supported, identifier: "editor_draft_body")
                         .tint(ThemeColors.primary)
                         .environment(\.openURL, OpenURLAction { url in
                             guard let target = NoteLinkURL.target(of: url) else { return .discarded }
@@ -130,8 +124,8 @@ struct ConflictDraftView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(EdgeInsets(top: 20, leading: 16, bottom: 16, trailing: 16))
         }
-        .task(id: bodySize) {
-            draftBody = await Self.draftBody(of: model, size: bodySize)
+        .task(id: draftBody.formulas) {
+            supported = await model.supportedFormulas(among: draftBody.formulas.map(\.source))
         }
     }
 

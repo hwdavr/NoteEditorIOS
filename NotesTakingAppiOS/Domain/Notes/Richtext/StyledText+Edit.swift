@@ -60,7 +60,8 @@ extension StyledText {
     /// The edit the platform reported as `(newText, newSelection)`: derives what was inserted and removed, moves
     /// the spans, and marks inserted text (see data-model.md section 2).
     func applyingEdit(
-        newText: String, oldSelection: TextSelection, newSelection: TextSelection, typingOverride: MarkSet?
+        newText: String, oldSelection: TextSelection, newSelection: TextSelection, typingOverride: MarkSet?,
+        pasted: Bool = false
     ) -> StyledEdit {
         let old = Array(text.utf16)
         let new = Array(newText.utf16)
@@ -105,7 +106,8 @@ extension StyledText {
         let edited = replacing(
             affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count,
             formulas: keptFormulas,
-            links: Self.normalizedLinks(Self.shiftedLinks(links, by: change), units: new)
+            links: Self.normalizedLinks(Self.shiftedLinks(links, by: change), units: new),
+            items: Self.normalizedItems(shiftedItems(by: change, inserted: new[inserted], pasted: pasted), units: new)
         )
         return StyledEdit(
             text: edited, typingOverride: continuesLine ? marks : nil,
@@ -128,7 +130,9 @@ extension StyledText {
             if existing.offset >= range.end { return existing.shifted(by: 1 - (range.end - range.start)) }
             return nil
         }
-        return (StyledText(text: next, spans: edited.spans, formulas: kept + [formula], links: edited.links), cursor)
+        let result = StyledText(text: next, spans: edited.spans, formulas: kept + [formula], links: edited.links,
+                                items: edited.items)
+        return (result, cursor)
     }
 
     /// Replaces one formula while leaving its position and surrounding text unchanged.
@@ -137,7 +141,7 @@ extension StyledText {
         let updated = formulas.map {
             $0.offset == offset ? FormulaElement(offset: offset, source: source, originalPayload: payload) : $0
         }
-        return StyledText(text: text, spans: spans, formulas: updated, links: links)
+        return StyledText(text: text, spans: spans, formulas: updated, links: links, items: items)
     }
 
     /// An edit known only as the new text: the changed range is the one left after the longest common start and end.

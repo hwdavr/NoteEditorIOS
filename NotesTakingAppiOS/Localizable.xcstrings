@@ -1468,6 +1468,26 @@
         }
       }
     },
+    "editor_checkbox_ticked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checkbox, ticked"
+          }
+        }
+      }
+    },
+    "editor_checkbox_unticked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checkbox, not ticked"
+          }
+        }
+      }
+    },
     "editor_back_label": {
       "localizations": {
         "en": {

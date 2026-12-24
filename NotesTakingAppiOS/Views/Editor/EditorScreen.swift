@@ -233,8 +233,7 @@ private struct EditorPage: View {
             if recovering {
                 // As tall as its text, so View draft follows it.
                 // The recovery frames set the body in 24 pt lines (7 pt spacing, 3.5 pt above and below).
-                Text(model.state.body.text + " ").font(.system(size: bodySize)).lineSpacing(7).hidden()
-                    .padding(.vertical, 3.5)
+                hiddenBody.hidden()
                     .accessibilityHidden(true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay { editor(lineSpacing: 7).padding(.top, 3.5) }
@@ -247,9 +246,17 @@ private struct EditorPage: View {
         .padding(EdgeInsets(top: 20, leading: 16, bottom: 0, trailing: 16))
     }
 
+    @ViewBuilder private var hiddenBody: some View {
+        if model.state.body.items.isEmpty {
+            Text(model.state.body.text + " ").font(.system(size: bodySize)).lineSpacing(7).padding(.vertical, 3.5)
+        } else {
+            ChecklistText(text: model.state.body, style: MarkStyle(size: bodySize, lineSpacing: 7))
+        }
+    }
+
     private func editor(lineSpacing: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            if model.state.body.isEmpty {
+            if model.state.body.isEmpty && model.state.body.items.isEmpty {
                 Text("editor_body_placeholder").foregroundStyle(ThemeColors.textSecondary)
                     .allowsHitTesting(false)
             }
@@ -263,7 +270,9 @@ private struct EditorPage: View {
                 onFormulaTap: { model.openFormula(editingOffset: $0) },
                 canUndo: model.canUndo, canRedo: model.canRedo, onUndo: model.undo, onRedo: model.redo,
                 // A note that cannot be changed, or one being recovered, opens a tapped link.
-                onLinkTap: model.formatEnabled ? nil : { target in Task { await model.openLink(target) } }
+                onLinkTap: model.formatEnabled ? nil : { target in Task { await model.openLink(target) } },
+                onTick: model.formatEnabled ? { model.toggleTick(at: $0) } : nil,
+                onBackspaceAtStart: model.backspaceAtStart
             )
         }
         .font(.system(size: bodySize))

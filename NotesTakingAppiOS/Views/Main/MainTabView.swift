@@ -157,7 +157,8 @@ private struct EditorDestination: View {
                                          parentId: remote.parentId,
                                          bodyMarks: document?.styledText.spans ?? [],
                                          bodyFormulas: document?.styledText.formulas ?? [],
-                                         bodyLinks: document?.styledText.links ?? [])
+                                         bodyLinks: document?.styledText.links ?? [],
+                                         bodyItems: document?.styledText.items ?? [])
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
                 return

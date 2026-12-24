@@ -55,6 +55,7 @@ struct EditorToolbar: View {
     private func isEnabled(_ tool: Tool) -> Bool {
         switch tool {
         case .format: model.formatEnabled
+        case .checklist: model.formatEnabled
         case .link: model.linkEnabled
         case .undo: model.canUndo
         case .redo: model.canRedo
@@ -65,6 +66,7 @@ struct EditorToolbar: View {
     private func perform(_ tool: Tool) {
         switch tool {
         case .format: model.openFormatRow()
+        case .checklist: model.toggleChecklist()
         case .link: model.openLinkPicker()
         case .undo: model.undo()
         case .redo: model.redo()
@@ -76,8 +78,10 @@ struct EditorToolbar: View {
         EditorScrollableRail(height: 48) {
             ForEach(Tool.allCases, id: \.self) { tool in
                 let enabled = isEnabled(tool)
+                let active = tool == .checklist && model.checklistActive
                 Button { perform(tool) } label: {
-                    Group {
+                    ZStack {
+                        if active { ActiveToolTile() }
                         if let icon = tool.icon {
                             Image(systemName: icon).font(.system(size: 18))
                         } else {
@@ -91,11 +95,29 @@ struct EditorToolbar: View {
                 .disabled(!enabled)
                 .opacity(enabled ? 1 : 0.38)
                 .accessibilityLabel(Text(tool.label))
+                .accessibilityValue(tool == .checklist ? activeStateText(active) : Text(verbatim: ""))
+                .selectedTrait(active)
                 .accessibilityIdentifier(tool.identifier)
             }
         }
         .foregroundStyle(ThemeColors.textPrimary)
     }
+}
+
+/// The active tile behind a glyph: a fill, so the state is not told by colour alone.
+struct ActiveToolTile: View {
+    var body: some View { RoundedRectangle(cornerRadius: 8).fill(AppColors.purple).frame(width: 36, height: 36) }
+}
+
+extension View {
+    /// An added trait stays on the element after the state is over, unless it is removed.
+    func selectedTrait(_ selected: Bool) -> some View {
+        accessibilityAddTraits(selected ? .isSelected : []).accessibilityRemoveTraits(selected ? [] : .isSelected)
+    }
+}
+
+func activeStateText(_ active: Bool) -> Text {
+    Text(active ? "editor_format_active" : "editor_format_inactive")
 }
 
 struct EditorScrollableRail<Content: View>: View {

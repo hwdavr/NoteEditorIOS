@@ -82,6 +82,7 @@ struct EditorReviewFixture {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
+    var bodyItems: [ChecklistItem] = []
     var loadFailure = EditorNoteError.unavailable
     var access = EditorInitialNote.Access.editable
     var isNew = false
@@ -98,7 +99,7 @@ struct EditorReviewFixture {
         EditorInitialNote(
             id: "review-note", title: title, body: body, access: access, isNew: isNew, isFavorite: isFavorite,
             version: isNew ? nil : 1, content: body, parentId: parentId, bodyMarks: bodyMarks,
-            bodyFormulas: bodyFormulas, bodyLinks: bodyLinks
+            bodyFormulas: bodyFormulas, bodyLinks: bodyLinks, bodyItems: bodyItems
         )
     }
 

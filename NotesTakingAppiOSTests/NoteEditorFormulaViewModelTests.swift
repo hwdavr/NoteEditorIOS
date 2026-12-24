@@ -5,6 +5,77 @@ import iosMath
 @testable import NotesTakingAppiOS
 
 extension NoteEditorFormattingViewModelTests {
+    /// note-editor#AC-121
+    @Test func formulaPreviewFollowsAnEmptyInvalidAndValidSource() async {
+        let model = makeModel()
+        await model.load()
+        model.openFormula()
+        #expect(isEmptyPreview(model))
+        model.formulaSourceChanged(#"\frac{"#)
+        #expect(await settle { model.state.formulaSheet?.validation == .invalid })
+        #expect(previewSource(model) == #"\frac{"#)
+        model.formulaSourceChanged("x^2")
+        #expect(await settle { previewModel(model) != nil })
+        model.formulaSourceChanged("")
+        #expect(isEmptyPreview(model))
+    }
+
+    /// note-editor#AC-120
+    @Test func formulaPreviewKeepsTheLastDrawingWhileCheckingAndThenFollowsTheSource() async {
+        let model = makeModel()
+        await model.load()
+        model.openFormula()
+        model.formulaSourceChanged("x^2")
+        #expect(await settle { previewModel(model) != nil })
+        let first = previewModel(model)
+        model.formulaSourceChanged("x^3")
+        #expect(previewModel(model) === first)
+        #expect(await settle { model.state.formulaSheet?.validation == .valid })
+        #expect(previewModel(model) !== first)
+    }
+
+    /// note-editor#AC-121
+    @Test func formulaPreviewSaysWhenAnAcceptedSourceCannotBeDrawn() async {
+        let model = makeModel(formulaService: UndrawableFormulaService())
+        await model.load()
+        model.openFormula()
+        model.formulaSourceChanged("x")
+        #expect(await settle { model.state.formulaSheet?.validation == .valid })
+        guard case .unavailable = model.state.formulaSheet?.preview else {
+            Issue.record("An accepted source without a render model was not reported as unavailable")
+            return
+        }
+    }
+
+    /// note-editor#AC-122
+    @Test func matricesHoldingSumsIntegralsAndFractionsAreAcceptedAndDrawn() async throws {
+        let matrices = [
+            #"\begin{pmatrix}\sum_{i=1}^{n}x_i\\\int_{0}^{1}f(x)\,dx\\\frac{a}{b}\end{pmatrix}"#,
+            #"\begin{bmatrix}1&0\\0&1\end{bmatrix}"#
+        ]
+        for source in matrices {
+            let preparation = await NativeFormulaValidator.prepareForRendering(source)
+            #expect(preparation.isSupported)
+            let label = MTMathUILabel()
+            label.mathList = try #require(preparation.renderModel as? MTMathList)
+            #expect(label.sizeThatFits(.zero).height > label.fontSize * 1.5)
+        }
+    }
+
+    /// note-editor#AC-120
+    @Test func editingAnExistingFormulaOpensWithItsPreview() async throws {
+        let raw = #"{"version":1,"blocks":[{"id":"p1","type":"paragraph","children":[{"text":"a"},"#
+            + #"{"type":"formula","source":"x^2"}],"checked":false}]}"#
+        let body = try #require(NoteDocument(content: raw)?.styledText)
+        let model = makeModel(note: EditorInitialNote(
+            id: "note-1", title: "Plan", body: body.text, access: .editable, isNew: false, isFavorite: false,
+            version: 1, content: raw, bodyMarks: body.spans, bodyFormulas: body.formulas
+        ))
+        await model.load()
+        model.openFormula(editingOffset: 1)
+        #expect(await settle { previewModel(model) != nil })
+    }
+
     @Test func formulaSheetValidatesInsertsAndUndoRestoresSelection() async {
         let model = makeModel()
         await model.load()
@@ -155,4 +226,28 @@ extension NoteEditorFormattingViewModelTests {
         }
         #expect(descendants(view).filter { $0 is MTMathUILabel }.count == sources.count)
     }
+}
+
+@MainActor private func previewModel(_ model: EditorViewModel) -> AnyObject? {
+    guard case .rendered(let renderModel) = model.state.formulaSheet?.preview else { return nil }
+    return renderModel
+}
+
+@MainActor private func previewSource(_ model: EditorViewModel) -> String? {
+    guard case .source(let source) = model.state.formulaSheet?.preview else { return nil }
+    return source
+}
+
+@MainActor private func isEmptyPreview(_ model: EditorViewModel) -> Bool {
+    guard case .empty = model.state.formulaSheet?.preview else { return false }
+    return true
+}
+
+private struct UndrawableFormulaService: FormulaService {
+    func supports(_ source: String) async -> Bool { true }
+    func prepareForRendering(_ source: String) async -> FormulaRenderPreparation {
+        FormulaRenderPreparation(isSupported: true, renderModel: nil)
+    }
+    func preparedRenderModel(_ source: String) -> AnyObject? { nil }
+    func payload(source: String, original: String?) throws -> String { source }
 }

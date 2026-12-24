@@ -24,7 +24,8 @@ struct NoteEditorFormattingViewModelTests {
 
     func makeModel(
         note: EditorInitialNote? = nil, drafts: NECovDraftRepository = NECovDraftRepository(),
-        repo: NECovSyncRepository? = nil, latest: NECovEditorNoteRepository? = nil
+        repo: NECovSyncRepository? = nil, latest: NECovEditorNoteRepository? = nil,
+        formulaService: any FormulaService = NativeFormulaService()
     ) -> EditorViewModel {
         let stored = latest ?? NECovEditorNoteRepository(.failure(.notFound))
         let reconcile = LoadEditorNote(repository: stored, identity: identity)
@@ -33,7 +34,7 @@ struct NoteEditorFormattingViewModelTests {
             drafts: EditorDraftUseCase(repository: drafts, identity: identity),
             send: repo.map { SyncEditorNote(repository: $0, load: reconcile, identity: identity) },
             loader: latest.map { LoadEditorNote(repository: $0, identity: identity) },
-            formulaService: NativeFormulaService(), onBack: {}
+            formulaService: formulaService, onBack: {}
         )
     }
 

@@ -89,10 +89,12 @@ extension EditorViewModel {
         formulaValidationGeneration &+= 1
         let generation = formulaValidationGeneration
         Task {
-            guard await formulaService.supports(formula.source), formatEnabled, state.formulaSheet == nil,
+            let preparation = await formulaService.prepareForRendering(formula.source)
+            guard preparation.isSupported, formatEnabled, state.formulaSheet == nil,
                   generation == formulaValidationGeneration, state.body.formulas.contains(formula) else { return }
             state.formulaSheet = FormulaSheetState(
-                source: formula.source, selection: state.selection, editingOffset: editingOffset, validation: .valid
+                source: formula.source, selection: state.selection, editingOffset: editingOffset, validation: .valid,
+                preview: FormulaPreview(preparation, source: formula.source)
             )
         }
     }
@@ -103,13 +105,20 @@ extension EditorViewModel {
         let generation = formulaValidationGeneration
         sheet.source = source
         sheet.validation = source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .empty : .checking
+        // While the check runs the last preview stays, so typing does not make it flicker.
+        if sheet.validation == .empty {
+            sheet.preview = .empty
+        } else if case .empty = sheet.preview {
+            sheet.preview = .pending
+        }
         state.formulaSheet = sheet
         guard sheet.validation != .empty else { return }
         Task {
-            let valid = await formulaService.supports(source)
+            let preparation = await formulaService.prepareForRendering(source)
             guard generation == formulaValidationGeneration, var current = state.formulaSheet,
                   current.source == source else { return }
-            current.validation = valid ? .valid : .invalid
+            current.validation = preparation.isSupported ? .valid : .invalid
+            current.preview = FormulaPreview(preparation, source: source)
             state.formulaSheet = current
         }
     }
@@ -127,6 +136,7 @@ extension EditorViewModel {
         do { payload = try formulaService.payload(source: sheet.source, original: original?.originalPayload) }
         catch {
             state.formulaSheet?.validation = .invalid
+            state.formulaSheet?.preview = .source(sheet.source)
             return
         }
         let result: (StyledText, TextSelection)

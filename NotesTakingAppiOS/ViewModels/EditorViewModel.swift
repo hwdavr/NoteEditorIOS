@@ -29,11 +29,31 @@ struct EditorDependencies: Sendable {
 
 enum FormulaValidation { case empty, checking, valid, invalid }
 
+/// What the formula sheet's Preview section shows.
+enum FormulaPreview {
+    case empty
+    case pending
+    case source(String)
+    case rendered(AnyObject)
+    case unavailable
+
+    init(_ preparation: FormulaRenderPreparation, source: String) {
+        if !preparation.isSupported {
+            self = .source(source)
+        } else if let model = preparation.renderModel {
+            self = .rendered(model)
+        } else {
+            self = .unavailable
+        }
+    }
+}
+
 struct FormulaSheetState {
     var source: String
     let selection: TextSelection
     let editingOffset: Int?
     var validation: FormulaValidation = .empty
+    var preview: FormulaPreview = .empty
 }
 
 struct EditorState {

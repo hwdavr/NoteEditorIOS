@@ -1829,9 +1829,15 @@
       }
     },
     "editor_formula_title": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Formula" } } } },
-    "editor_formula_source_label": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "LaTeX" } } } },
+    "editor_formula_input_label": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "LaTeX formula" } } } },
     "editor_formula_source_hint": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enter a formula" } } } },
-    "editor_formula_invalid": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Check the formula and try again" } } } },
+    "editor_formula_validation_error": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enter a valid formula before inserting." } } } },
+    "editor_formula_sheet_title": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Insert formula" } } } },
+    "editor_formula_sheet_edit_title": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Edit formula" } } } },
+    "editor_formula_preview": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Preview" } } } },
+    "editor_formula_preview_empty": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enter a formula to preview it." } } } },
+    "editor_formula_preview_unavailable": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Preview unavailable" } } } },
+    "editor_formula_update": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Update" } } } },
     "editor_formula_insert": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Insert" } } } },
     "editor_formula_unavailable": {
       "localizations": {

@@ -101,13 +101,15 @@ extension EditorReviewStructureTests {
     }
 
     // state:formula-insert-empty
-    // note-editor#AC-114
+    // note-editor#AC-114 note-editor#AC-121 note-editor#AC-123
     func testFormulaInsertEmpty() throws {
         let sheet = try openFormulaInsertionSheet()
         XCTAssertEqual(sheet.source.value as? String, "Enter a formula", "The empty source placeholder is missing")
         XCTAssertFalse(sheet.confirm.isEnabled, "Insert is enabled for an empty formula")
         XCTAssertTrue(sheet.cancel.isHittable, "Cancel is not reachable")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The empty source opened the keyboard")
+        XCTAssertTrue(app.staticTexts["Insert formula"].exists, "The insert title is missing")
+        XCTAssertTrue(app.staticTexts["Enter a formula to preview it."].exists, "The preview hint is missing")
         assertWindowIs390x844()
         // The buttons end at the 34 pt home-indicator area: not under it, and with no extra band above it.
         XCTAssertEqual(app.windows.firstMatch.frame.maxY - sheet.confirm.frame.maxY, 34, accuracy: 1,
@@ -116,19 +118,75 @@ extension EditorReviewStructureTests {
     }
 
     // state:formula-insert-keyboard
-    // note-editor#AC-005 note-editor#AC-115
+    // note-editor#AC-005 note-editor#AC-115 note-editor#AC-120 note-editor#AC-122
     // keyboard-open:formula_source
     func testFormulaInsertKeyboard() throws {
         let sheet = try openFormulaInsertionSheet()
         sheet.source.tap()
-        sheet.source.typeText("x^2")
+        sheet.source.typeText(#"\begin{pmatrix}\sum_{i=1}^{n}x_i\\\int_{0}^{1}f(x)\,dx\\\frac{a}{b}\end{pmatrix}"#)
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The formula keyboard did not appear")
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
-        XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a valid formula")
+        XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a valid matrix")
+        let preview = app.descendants(matching: .any)["formula_preview_image"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10), "The matrix preview is missing")
+        XCTAssertGreaterThan(preview.frame.height, 60, "The matrix preview is not drawn over three rows")
         assertFormulaSheetAboveKeyboard([sheet.source, sheet.cancel, sheet.confirm], keyboard: keyboard)
         XCTAssertTrue(sheet.source.frame.maxY <= keyboard.frame.minY, "The formula source overlaps the keyboard")
         assertWindowIs390x844()
+        captureFormulaState("formula-insert-keyboard")
+
+        sheet.confirm.tap()
+        let inNote = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+        XCTAssertTrue(inNote.waitForExistence(timeout: 10), "The matrix is missing from the note")
+        XCTAssertGreaterThan(inNote.frame.height, 44, "The note does not draw the matrix over three rows")
+    }
+
+    // note-editor#AC-120
+    func testFormulaWidePreviewScrolls() throws {
+        let sheet = try openFormulaInsertionSheet()
+        sheet.source.tap()
+        sheet.source.typeText(String(repeating: "a+b+c+d+", count: 8) + "e")
+        XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a valid formula")
+        let preview = app.descendants(matching: .any)["formula_preview_image"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10), "The wide preview is missing")
+        let start = preview.frame.minX
+
+        preview.swipeLeft()
+
+        XCTAssertLessThan(preview.frame.minX, start, "The wide preview did not scroll")
+    }
+
+    // note-editor#AC-120
+    func testFormulaTallPreviewScrolls() throws {
+        let sheet = try openFormulaInsertionSheet()
+        sheet.source.tap()
+        sheet.source.typeText("x")
+        XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a short formula")
+        XCTAssertTrue(waitForKeyboardSettled(app.keyboards.firstMatch), "The formula keyboard did not settle")
+        let shortFormulaButtonsBottom = sheet.confirm.frame.maxY
+        let rows = Array(repeating: #"\frac{a}{b}"#, count: 14).joined(separator: #"\\"#)
+        sheet.source.typeText(XCUIKeyboardKey.delete.rawValue + #"\begin{pmatrix}"# + rows + #"\end{pmatrix}"#)
+        XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a tall matrix")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
+        let preview = app.descendants(matching: .any)["formula_preview_image"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10), "The tall preview is missing")
+        XCTAssertGreaterThan(preview.frame.maxY, sheet.confirm.frame.minY, "The matrix is not taller than the sheet")
+
+        captureFormulaState("tall-before")
+        for _ in 0..<4 where preview.frame.maxY > sheet.confirm.frame.minY {
+            // Drag the sheet content upwards, starting just above the buttons.
+            let from = sheet.confirm.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: -0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -250)))
+            print("TALL preview \(preview.frame) confirm \(sheet.confirm.frame)")
+        }
+        captureFormulaState("tall-after")
+
+        XCTAssertLessThanOrEqual(preview.frame.maxY, sheet.confirm.frame.minY, "The preview end is not reachable")
+        assertFormulaSheetAboveKeyboard([sheet.cancel, sheet.confirm], keyboard: keyboard)
+        XCTAssertEqual(sheet.confirm.frame.maxY, shortFormulaButtonsBottom, accuracy: 1,
+                       "The buttons moved down to the keyboard with a tall formula")
     }
 
     // keyboard-dismiss:formula_source
@@ -152,7 +210,7 @@ extension EditorReviewStructureTests {
     }
 
     // state:formula-invalid
-    // note-editor#AC-114 note-editor#AC-117
+    // note-editor#AC-114 note-editor#AC-117 note-editor#AC-121
     func testFormulaInvalid() throws {
         let sheet = try openFormulaInsertionSheet()
         sheet.source.tap()
@@ -163,12 +221,15 @@ extension EditorReviewStructureTests {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The formula keyboard did not appear")
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
+        XCTAssertEqual(app.staticTexts["formula_preview_source"].label, "\\frac{",
+                       "The preview does not show the raw source")
         assertFormulaSheetAboveKeyboard([sheet.source, error, sheet.cancel, sheet.confirm], keyboard: keyboard)
         assertWindowIs390x844()
+        captureFormulaState("formula-invalid")
     }
 
     // state:formula-edit-existing
-    // note-editor#AC-115 note-editor#AC-116
+    // note-editor#AC-115 note-editor#AC-116 note-editor#AC-123
     func testFormulaEditExisting() throws {
         let (_, body) = try openFormulaReviewNote()
         let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
@@ -178,6 +239,8 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula editor did not open")
         XCTAssertEqual(source.value as? String, "x^2")
         XCTAssertTrue(app.buttons["formula_confirm"].isEnabled)
+        XCTAssertTrue(app.staticTexts["Edit formula"].exists, "The edit title is missing")
+        XCTAssertEqual(app.buttons["formula_confirm"].label, "Update")
         XCTAssertTrue(body.exists)
         assertWindowIs390x844()
         captureFormulaState("formula-edit-existing")

@@ -190,6 +190,7 @@
 		8E62F0B0FF2933CFE972DAC6 /* FormattedTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85B93BDFC3183F142F15FFE9 /* FormattedTextView.swift */; };
 		50E9AF5754CF43CC86F5A207 /* EditorUndoManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D974D30CA14547B3A93C96 /* EditorUndoManager.swift */; };
 		346A12CC013EB8955CAF8114 /* EditorFormatRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C8A84007338C95B5737588F /* EditorFormatRow.swift */; };
+		F5EE7000000000000000B001 /* FormulaSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EE7000000000000000F001 /* FormulaSheet.swift */; };
 		DF794099288F03DB2C020F74 /* EditorFormatJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28AD05FDE5EB8522572D06D0 /* EditorFormatJourneyTests.swift */; };
 		ED7AAE6566ABDE27B53BE8D2 /* EditorFormatBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B625CB0462354B3068C7FC30 /* EditorFormatBoundaryTests.swift */; };
 		ED170B2C3D4E5F6071828311 /* EditorReviewCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED170B2C3D4E5F6071828312 /* EditorReviewCaptureTests.swift */; };
@@ -371,6 +372,7 @@
 		85B93BDFC3183F142F15FFE9 /* FormattedTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/FormattedTextView.swift; sourceTree = "<group>"; };
 		04D974D30CA14547B3A93C96 /* EditorUndoManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/EditorUndoManager.swift; sourceTree = "<group>"; };
 		7C8A84007338C95B5737588F /* EditorFormatRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/EditorFormatRow.swift; sourceTree = "<group>"; };
+		F5EE7000000000000000F001 /* FormulaSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/FormulaSheet.swift; sourceTree = "<group>"; };
 		28AD05FDE5EB8522572D06D0 /* EditorFormatJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/EditorFormatJourneyTests.swift"; sourceTree = "<group>"; };
 		B625CB0462354B3068C7FC30 /* EditorFormatBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/EditorFormatBoundaryTests.swift"; sourceTree = "<group>"; };
 		ED170B2C3D4E5F6071828312 /* EditorReviewCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotesTakingAppiOSUITests/EditorReviewCaptureTests.swift"; sourceTree = "<group>"; };
@@ -536,6 +538,7 @@
 				2670392E181B46768BEE8B70 /* EditHistory.swift */,
 				4AA078B72BC6FC6CAB875E8D /* StyledText.swift */,
 				7C8A84007338C95B5737588F /* EditorFormatRow.swift */,
+				F5EE7000000000000000F001 /* FormulaSheet.swift */,
 				85B93BDFC3183F142F15FFE9 /* FormattedTextView.swift */,
 				04D974D30CA14547B3A93C96 /* EditorUndoManager.swift */,
 				36D6423D368814890CD852A4 /* MarkStyle.swift */,
@@ -717,6 +720,7 @@
 				F0489D6A147D4B87B12A250B /* EditHistory.swift in Sources */,
 				2BC6FC6CAB875E8D74F66330 /* StyledText.swift in Sources */,
 				346A12CC013EB8955CAF8114 /* EditorFormatRow.swift in Sources */,
+				F5EE7000000000000000B001 /* FormulaSheet.swift in Sources */,
 				8E62F0B0FF2933CFE972DAC6 /* FormattedTextView.swift in Sources */,
 				50E9AF5754CF43CC86F5A207 /* EditorUndoManager.swift in Sources */,
 				3CCEC05D770FB85713D3F5B2 /* MarkStyle.swift in Sources */,

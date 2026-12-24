@@ -6,6 +6,7 @@ private enum FormulaReviewText {
     static let unavailablePrefix = "The result is: "
     static let unavailableSuffix = " for the next review."
     static let backgroundBody = "Discuss roadmap for the next release."
+    static let matrixSource = #"\begin{pmatrix}\sum_{i=1}^{n}x_i\\\int_{0}^{1}f(x)\,dx\\\frac{a}{b}\end{pmatrix}"#
     static let wideSource = "\\sum_{i=1}^{n}(a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i "
         + "+ i_i + j_i + k_i + l_i + m_i + n_i "
         + "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i "
@@ -51,6 +52,18 @@ extension EditorReviewFixture {
     editorReview(.formulaBackground) { $0.openFormatRow() }
 }
 #Preview("formula-insert-empty") { editorReview(.formulaBackground) { $0.openFormula() } }
+#Preview("formula-insert-keyboard") {
+    editorReview(.formulaBackground) {
+        $0.openFormula()
+        $0.formulaSourceChanged(FormulaReviewText.matrixSource)
+    }
+}
+#Preview("formula-invalid") {
+    editorReview(.formulaBackground) {
+        $0.openFormula()
+        $0.formulaSourceChanged("\\frac{")
+    }
+}
 #Preview("formula-edit-existing") {
     editorReview(.formula("x^2")) {
         $0.openFormula(editingOffset: FormulaReviewText.prefix.utf16.count)

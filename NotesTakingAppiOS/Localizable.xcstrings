@@ -1,6 +1,76 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "note_link_remove_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove link"
+          }
+        }
+      }
+    },
+    "editor_link_open_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open note"
+          }
+        }
+      }
+    },
+    "editor_link_unavailable_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note unavailable"
+          }
+        }
+      }
+    },
+    "editor_link_unavailable_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It was archived, deleted or is no longer shared with you."
+          }
+        }
+      }
+    },
+    "editor_link_unreachable_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open note"
+          }
+        }
+      }
+    },
+    "editor_link_unreachable_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your connection and try again."
+          }
+        }
+      }
+    },
+    "editor_link_ok_label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "link_picker_title": {
       "localizations": {
         "en": {

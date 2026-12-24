@@ -107,6 +107,12 @@ struct ConflictDraftView: View {
                         // 24 pt lines as in the frame: 7 pt spacing, 3.5 pt above and below.
                         .padding(.vertical, 3.5)
                         .accessibilityIdentifier("editor_draft_body")
+                        .tint(ThemeColors.primary)
+                        .environment(\.openURL, OpenURLAction { url in
+                            guard let target = NoteLinkURL.target(of: url) else { return .discarded }
+                            Task { await model.openLink(target) }
+                            return .handled
+                        })
                 }
                 .textSelection(.enabled)
                 HStack(spacing: 16) {

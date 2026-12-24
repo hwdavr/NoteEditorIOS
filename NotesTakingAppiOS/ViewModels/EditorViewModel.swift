@@ -75,6 +75,7 @@ struct EditorState {
     var formatRowOpen = false
     var formulaSheet: FormulaSheetState?
     var linkPicker: LinkPickerViewModel?
+    var linkNotice: LinkNotice?
     var formulaRenderRevision = 0
     var replaceToken = 0
     var status: SaveStatus = .none
@@ -98,6 +99,8 @@ final class EditorViewModel {
     @ObservationIgnored var formulaRenderModels: [String: AnyObject] = [:]
     @ObservationIgnored let loader: LoadEditorNote?
     @ObservationIgnored let linkCandidates: LoadLinkCandidates?
+    @ObservationIgnored let onOpenNote: (String) -> Void
+    @ObservationIgnored var openingLink = false
     @ObservationIgnored let onSessionEnded: () -> Void
     @ObservationIgnored let onSaved: () -> Void
     @ObservationIgnored let onBack: () -> Void
@@ -126,13 +129,14 @@ final class EditorViewModel {
          send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
          onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
          formulaService: any FormulaService, linkCandidates: LoadLinkCandidates? = nil,
-         onBack: @escaping () -> Void) {
+         onOpenNote: @escaping (String) -> Void = { _ in }, onBack: @escaping () -> Void) {
         self.note = note
         self.drafts = drafts
         self.send = send
         self.formulaService = formulaService
         self.loader = loader
         self.linkCandidates = linkCandidates
+        self.onOpenNote = onOpenNote
         self.onSessionEnded = onSessionEnded
         self.onSaved = onSaved
         self.onBack = onBack

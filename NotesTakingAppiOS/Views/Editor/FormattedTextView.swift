@@ -23,6 +23,8 @@ struct FormattedTextView: UIViewRepresentable {
     let canRedo: Bool
     let onUndo: () -> Void
     let onRedo: () -> Void
+    /// Set when a tap on a link opens its note; otherwise a tap only places the cursor.
+    var onLinkTap: ((String) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -37,6 +39,10 @@ struct FormattedTextView: UIViewRepresentable {
         view.allowsEditingTextAttributes = false
         view.adjustsFontForContentSizeCategory = false
         view.accessibilityIdentifier = "editor_body"
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        view.addGestureRecognizer(tap)
         return view
     }
 
@@ -65,7 +71,7 @@ struct FormattedTextView: UIViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var parent: FormattedTextView
         var wasFocused = false
         /// What the view shows, so the next render knows which ranges to redraw.
@@ -117,6 +123,29 @@ struct FormattedTextView: UIViewRepresentable {
             let range = view.selectedRange
             return TextSelection(start: range.location, end: range.location + range.length)
         }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard let view = gesture.view as? PlainTextView, let open = parent.onLinkTap,
+                  let link = Self.link(at: gesture.location(in: view), in: view, body: parent.body) else { return }
+            open(link.targetId)
+        }
+
+        /// The link drawn under a point, found by the boxes of the characters beside it.
+        static func link(at point: CGPoint, in view: UITextView, body: StyledText) -> LinkSpan? {
+            guard let position = view.closestPosition(to: point) else { return nil }
+            let nearest = view.offset(from: view.beginningOfDocument, to: position)
+            for index in [nearest - 1, nearest] where index >= 0 && index < body.length {
+                guard let start = view.position(from: view.beginningOfDocument, offset: index),
+                      let end = view.position(from: start, offset: 1),
+                      let range = view.textRange(from: start, to: end),
+                      view.firstRect(for: range).contains(point) else { continue }
+                return body.link(on: index)
+            }
+            return nil
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
         func textViewDidBeginEditing(_ textView: UITextView) { parent.focused = true }
 

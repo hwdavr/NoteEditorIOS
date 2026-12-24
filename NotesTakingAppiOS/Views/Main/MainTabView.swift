@@ -70,6 +70,8 @@ private struct EditorDestination: View {
     @State private var failed = false
     @State private var attempt = 0
     @State private var moreShown = false
+    /// A note opened from a link; Back returns here.
+    @State private var linked: EditorRoute?
 
     var body: some View {
         Group {
@@ -125,7 +127,12 @@ private struct EditorDestination: View {
             }
         }
         .navigationBarBackButtonHidden()
-        .task(id: attempt) { await load() }
+        // Coming back from a linked note keeps the editor already on screen.
+        .task(id: attempt) { if model == nil { await load() } }
+        .navigationDestination(item: $linked) { route in
+            EditorDestination(route: route, dependencies: dependencies, makeItems: makeItems,
+                              onSessionEnded: onSessionEnded, onSaved: onSaved, onBack: { linked = nil })
+        }
     }
 
     private func load() async {
@@ -164,7 +171,7 @@ private struct EditorDestination: View {
             items: makeItems(),
             onSessionEnded: onSessionEnded, onSaved: onSaved,
             formulaService: dependencies.formulaService, linkCandidates: dependencies.linkCandidates,
-            onBack: onBack
+            onOpenNote: { linked = .existing($0, false) }, onBack: onBack
         )
     }
 }

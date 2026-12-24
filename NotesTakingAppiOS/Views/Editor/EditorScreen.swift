@@ -16,7 +16,8 @@ struct EditorScreen: View {
             .onChange(of: model.state.linkPicker != nil) { _, shown in if shown { dismissKeyboard() } }
             .task {
                 model.onAnnouncement = EditorAnnouncer.announce
-                await model.load()
+                // Coming back from a linked note keeps what is on screen.
+                if model.state.phase == .loading { await model.load() }
             }
             .navigationBarBackButtonHidden()
             .overlay {
@@ -129,7 +130,13 @@ private struct EditorContent: View {
             if focused.wrappedValue != .title {
                 let typing = bodyFocused.wrappedValue
                 VStack(spacing: 0) {
-                    if toolbar { EditorToolbar(model: model) }
+                    if toolbar {
+                        if typing, let link = model.linkAtCursor {
+                            EditorLinkBar(open: { Task { await model.openLink(link.targetId) } },
+                                          remove: model.removeLink)
+                        }
+                        EditorToolbar(model: model)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: typing ? 0 : 54, alignment: .top)
                 .padding(.top, typing ? 4 : 7)
@@ -167,8 +174,19 @@ private struct EditorContent: View {
                 .init("editor_view_draft", "editor_view_draft", model.viewDraft),
                 .init("editor_retry_label", "editor_latest_retry", model.viewLatest)
             ])
-        default: return nil
+        default: return linkDialog
         }
+    }
+
+    private var linkDialog: EditorDialog? {
+        guard let notice = model.state.linkNotice else { return nil }
+        let unavailable = notice == .unavailable
+        return EditorDialog(
+            title: unavailable ? "editor_link_unavailable_title" : "editor_link_unreachable_title",
+            message: unavailable ? "editor_link_unavailable_message" : "editor_link_unreachable_message",
+            identifier: "editor_link_unavailable_dialog",
+            actions: [.init("editor_link_ok_label", "editor_link_unavailable_ok", model.dismissLinkNotice)]
+        )
     }
 }
 
@@ -241,7 +259,9 @@ private struct EditorPage: View {
                 focused: bodyFocused,
                 onEdit: model.bodyChanged, onSelection: model.selectionChanged,
                 onFormulaTap: { model.openFormula(editingOffset: $0) },
-                canUndo: model.canUndo, canRedo: model.canRedo, onUndo: model.undo, onRedo: model.redo
+                canUndo: model.canUndo, canRedo: model.canRedo, onUndo: model.undo, onRedo: model.redo,
+                // A note that cannot be changed, or one being recovered, opens a tapped link.
+                onLinkTap: model.formatEnabled ? nil : { target in Task { await model.openLink(target) } }
             )
         }
         .font(.system(size: bodySize))

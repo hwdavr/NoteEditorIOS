@@ -88,13 +88,31 @@ struct MarkStyle {
             piece.font = Font(font(for: marks))
             if marks.contains(.underline) { piece.underlineStyle = .single }
             if marks.contains(.strikethrough) { piece.strikethroughStyle = .single }
-            if body.link(on: lower) != nil {
+            if let link = body.link(on: lower) {
+                piece.link = NoteLinkURL.make(link.targetId)
                 piece.foregroundColor = ThemeColors.primary
                 piece.underlineStyle = .single
             }
             result.append(piece)
         }
         return result
+    }
+}
+
+/// Carries a link's target through a tappable SwiftUI `Text`.
+enum NoteLinkURL {
+    private static let scheme = "notelink"
+
+    static func make(_ targetId: String) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = scheme
+        parts.path = targetId
+        return parts.url
+    }
+
+    static func target(of url: URL) -> String? {
+        guard url.scheme == scheme else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.path
     }
 }
 

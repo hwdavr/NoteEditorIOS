@@ -34,6 +34,11 @@ struct MarkStyle {
         return result
     }
 
+    /// A link is drawn in the accent colour and underlined.
+    private var linkAttributes: [NSAttributedString.Key: Any] {
+        [.foregroundColor: UIColor(ThemeColors.primary), .underlineStyle: NSUnderlineStyle.single.rawValue]
+    }
+
     func attributedString(_ body: StyledText) -> NSAttributedString {
         let result = NSMutableAttributedString(string: body.text, attributes: attributes(for: []))
         apply(body, in: 0..<body.length, to: result)
@@ -50,6 +55,11 @@ struct MarkStyle {
                 range: NSRange(location: piece.range.lowerBound, length: piece.range.count)
             )
         }
+        for link in body.links(in: range) {
+            storage.addAttributes(
+                linkAttributes, range: NSRange(location: range.lowerBound + link.start, length: link.end - link.start)
+            )
+        }
         for formula in body.formulas where range.contains(formula.offset) {
             storage.addAttribute(.attachment, value: FormulaFallbackAttachment(
                 source: formula.source, fontSize: size, offset: formula.offset, onTap: onFormulaTap,
@@ -64,7 +74,8 @@ struct MarkStyle {
     func swiftUIText(_ body: StyledText, supported: Set<String> = []) -> AttributedString {
         let units = Array(body.text.utf16)
         let formulaCuts = body.formulas.flatMap { [$0.offset, $0.offset + 1] }
-        let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts).sorted()
+        let linkCuts = body.links.flatMap { [$0.start, $0.end] }
+        let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts + linkCuts).sorted()
         var result = AttributedString()
         for (lower, upper) in zip(cuts, cuts.dropFirst()) {
             let marks = body.marks(at: lower)
@@ -77,6 +88,10 @@ struct MarkStyle {
             piece.font = Font(font(for: marks))
             if marks.contains(.underline) { piece.underlineStyle = .single }
             if marks.contains(.strikethrough) { piece.strikethroughStyle = .single }
+            if body.link(on: lower) != nil {
+                piece.foregroundColor = ThemeColors.primary
+                piece.underlineStyle = .single
+            }
             result.append(piece)
         }
         return result

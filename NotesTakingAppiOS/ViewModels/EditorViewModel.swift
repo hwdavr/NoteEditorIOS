@@ -16,8 +16,11 @@ struct EditorInitialNote: Sendable {
     /// Marks over `body`; empty for plain text.
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
+    var bodyLinks: [LinkSpan] = []
 
-    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
+    var styledBody: StyledText {
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
+    }
 }
 
 struct EditorDependencies: Sendable {

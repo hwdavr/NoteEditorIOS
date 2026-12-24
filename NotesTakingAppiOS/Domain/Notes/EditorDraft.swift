@@ -8,12 +8,15 @@ struct EditorDraft: Equatable, Sendable {
     /// Marks over `body` (UTF-16 offsets); empty for an unformatted draft.
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
+    var bodyLinks: [LinkSpan] = []
 
-    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
+    var styledBody: StyledText {
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
+    }
 
     init(
         title: String, body: String, generation: UInt64, sync: DraftSync? = nil,
-        bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = []
+        bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [], bodyLinks: [LinkSpan] = []
     ) {
         self.title = title
         self.body = body
@@ -21,11 +24,12 @@ struct EditorDraft: Equatable, Sendable {
         self.sync = sync
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
+        self.bodyLinks = bodyLinks
     }
 
     init(title: String, styledBody: StyledText, generation: UInt64, sync: DraftSync? = nil) {
         self.init(title: title, body: styledBody.text, generation: generation, sync: sync,
-                  bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas)
+                  bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas, bodyLinks: styledBody.links)
     }
 }
 

@@ -104,7 +104,8 @@ extension StyledText {
         }
         let edited = replacing(
             affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count,
-            formulas: keptFormulas
+            formulas: keptFormulas,
+            links: Self.normalizedLinks(Self.shiftedLinks(links, by: change), units: new)
         )
         return StyledEdit(
             text: edited, typingOverride: continuesLine ? marks : nil,
@@ -127,7 +128,7 @@ extension StyledText {
             if existing.offset >= range.end { return existing.shifted(by: 1 - (range.end - range.start)) }
             return nil
         }
-        return (StyledText(text: next, spans: edited.spans, formulas: kept + [formula]), cursor)
+        return (StyledText(text: next, spans: edited.spans, formulas: kept + [formula], links: edited.links), cursor)
     }
 
     /// Replaces one formula while leaving its position and surrounding text unchanged.
@@ -136,7 +137,7 @@ extension StyledText {
         let updated = formulas.map {
             $0.offset == offset ? FormulaElement(offset: offset, source: source, originalPayload: payload) : $0
         }
-        return StyledText(text: text, spans: spans, formulas: updated)
+        return StyledText(text: text, spans: spans, formulas: updated, links: links)
     }
 
     /// An edit known only as the new text: the changed range is the one left after the longest common start and end.

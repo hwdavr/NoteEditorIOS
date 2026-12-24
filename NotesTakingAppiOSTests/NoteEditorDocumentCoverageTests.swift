@@ -40,12 +40,30 @@ struct NoteEditorDocumentCoverageTests {
             if let lines = entry["lines"] as? [String] {
                 #expect(parsed?.paragraphs.map(\.text) == lines, "lines of \(name)")
             }
+            if let links = entry["links"] as? [[[String: String]]] {
+                #expect(parsed?.paragraphs.map(Self.links) == links.map(Self.expectedLinks), "links of \(name)")
+                let document = try #require(parsed)
+                let reread = NoteDocument(content: try document.saving(document.styledText))
+                #expect(reread?.paragraphs.map(Self.links) == links.map(Self.expectedLinks), "saved \(name)")
+            }
             if let runs = entry["runs"] as? [[[String: Any]]] {
                 #expect(parsed?.paragraphs.map(Self.runs) == runs.map(Self.expectedRuns), "runs of \(name)")
             } else if let parsed {
                 #expect(parsed.paragraphs.allSatisfy { $0.spans.isEmpty }, "unmarked \(name)")
             }
         }
+    }
+
+    /// The paragraph's links as `label>target`.
+    private static func links(_ paragraph: NoteDocument.Paragraph) -> [String] {
+        let units = Array(paragraph.text.utf16)
+        return paragraph.links.map {
+            "\(String(decoding: units[$0.start..<$0.end], as: UTF16.self))>\($0.targetId)"
+        }
+    }
+
+    private static func expectedLinks(_ raw: [[String: String]]) -> [String] {
+        raw.map { "\($0["text"] ?? "")>\($0["target"] ?? "")" }
     }
 
     /// The paragraph as `(text, marks)` runs: canonical order, adjacent equal runs merged, no empty run.

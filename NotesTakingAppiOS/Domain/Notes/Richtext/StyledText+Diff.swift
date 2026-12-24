@@ -39,9 +39,17 @@ extension StyledText {
         for span in old.spans {
             for point in [span.start + shift, span.end + shift] where zone.contains(point) { points.insert(point) }
         }
+        for link in links {
+            for point in [link.start, link.end] where zone.contains(point) { points.insert(point) }
+        }
+        for link in old.links {
+            for point in [link.start + shift, link.end + shift] where zone.contains(point) { points.insert(point) }
+        }
         let ordered = points.sorted()
         var result: [Range<Int>] = []
-        for (lower, upper) in zip(ordered, ordered.dropFirst()) where marks(at: lower) != old.marks(at: lower - shift) {
+        for (lower, upper) in zip(ordered, ordered.dropFirst())
+        where marks(at: lower) != old.marks(at: lower - shift)
+            || (link(on: lower) == nil) != (old.link(on: lower - shift) == nil) {
             result.append(lower..<upper)
         }
         return result

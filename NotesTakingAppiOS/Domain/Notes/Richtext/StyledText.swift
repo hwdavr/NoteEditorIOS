@@ -101,10 +101,18 @@ struct FormulaElement: Codable, Equatable, Sendable, CustomStringConvertible {
     }
 }
 
+/// One line of a `StyledText`, with offsets relative to the line.
+struct StyledLine: Sendable {
+    let text: String
+    let spans: [MarkSpan]
+    let links: [LinkSpan]
+}
+
 struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     let text: String
     let spans: [MarkSpan]
     let formulas: [FormulaElement]
+    let links: [LinkSpan]
     /// UTF-16 length of `text`.
     let length: Int
 
@@ -114,21 +122,25 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
 
     /// Restores the invariants for any input: ranges are clamped, empty or unmarked spans dropped, overlaps cut
     /// back to the earlier span, equal neighbours merged and line breaks removed from spans.
-    init(text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = []) {
+    init(text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = [], links: [LinkSpan] = []) {
         self.text = text
         let units = Array(text.utf16)
         length = units.count
         self.spans = spans.isEmpty ? [] : Self.normalized(spans, units: units)
         precondition(Self.formulasAreValid(formulas, text: text))
         self.formulas = formulas.sorted { $0.offset < $1.offset }
+        self.links = links.isEmpty ? [] : Self.normalizedLinks(links, units: units)
     }
 
     /// Callers guarantee that `spans` already satisfy the invariants.
-    private init(trusted text: String, length: Int, spans: [MarkSpan], formulas: [FormulaElement]) {
+    private init(
+        trusted text: String, length: Int, spans: [MarkSpan], formulas: [FormulaElement], links: [LinkSpan]
+    ) {
         self.text = text
         self.length = length
         self.spans = spans
         self.formulas = formulas
+        self.links = links
     }
 
     private static let lineBreak = UInt16(0x0A)
@@ -183,9 +195,9 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     var isEmpty: Bool { length == 0 }
 
     /// The text of one line range, with spans shifted to it; used when a paragraph is written.
-    func lines() -> [(text: String, spans: [MarkSpan])] {
+    func lines() -> [StyledLine] {
         let units = Array(text.utf16)
-        var result: [(String, [MarkSpan])] = []
+        var result: [StyledLine] = []
         var lineStart = 0
         var index = 0
         while lineStart <= units.count {
@@ -197,7 +209,8 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
                 lineSpans.append(MarkSpan(start: span.start - lineStart, end: span.end - lineStart, marks: span.marks))
                 index += 1
             }
-            result.append((String(decoding: units[lineStart..<lineEnd], as: UTF16.self), lineSpans))
+            let line = String(decoding: units[lineStart..<lineEnd], as: UTF16.self)
+            result.append(StyledLine(text: line, spans: lineSpans, links: links(in: lineStart..<lineEnd)))
             lineStart = lineEnd + 1
         }
         return result
@@ -209,13 +222,14 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
         let moved = other.spans.map { MarkSpan(start: $0.start + shift, end: $0.end + shift, marks: $0.marks) }
         return StyledText(
             trusted: text + separator + other.text, length: shift + other.length, spans: spans + moved,
-            formulas: formulas + other.formulas.map { $0.shifted(by: shift) }
+            formulas: formulas + other.formulas.map { $0.shifted(by: shift) },
+            links: links + other.links.map { $0.shifted(by: shift) }
         )
     }
 
     /// The same marks over replaced text of the same length.
     func with(text newText: String) -> StyledText {
-        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas)
+        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas, links: links)
     }
 
     // MARK: Lookups
@@ -317,7 +331,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     /// it move by `shift`. Only the neighbourhood of the change is merged.
     func replacing(
         affected: Range<Int>, with pieces: [MarkSpan], shift: Int, text newText: String, length newLength: Int,
-        formulas newFormulas: [FormulaElement]? = nil
+        formulas newFormulas: [FormulaElement]? = nil, links newLinks: [LinkSpan]? = nil
     ) -> StyledText {
         var result = spans
         result.replaceSubrange(affected, with: pieces)
@@ -339,6 +353,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
                 index += 1
             }
         }
-        return StyledText(trusted: newText, length: newLength, spans: result, formulas: newFormulas ?? formulas)
+        return StyledText(trusted: newText, length: newLength, spans: result, formulas: newFormulas ?? formulas,
+                          links: newLinks ?? links)
     }
 }

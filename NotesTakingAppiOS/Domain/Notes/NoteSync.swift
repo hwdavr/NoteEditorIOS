@@ -13,8 +13,11 @@ struct DraftText: Equatable, Sendable {
     /// Marks over `body`; empty for unformatted text.
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
+    var bodyLinks: [LinkSpan] = []
 
-    var styledBody: StyledText { StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas) }
+    var styledBody: StyledText {
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks)
+    }
 
     /// What Copy draft puts on the pasteboard: plain text, never marks, with each formula as its source.
     var copyText: String {
@@ -25,20 +28,25 @@ struct DraftText: Equatable, Sendable {
         return text as String
     }
 
-    init(title: String, body: String, bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = []) {
+    init(
+        title: String, body: String, bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [],
+        bodyLinks: [LinkSpan] = []
+    ) {
         self.title = title
         self.body = body
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
+        self.bodyLinks = bodyLinks
     }
 
     init(title: String, styledBody: StyledText) {
-        self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas)
+        self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas,
+                  bodyLinks: styledBody.links)
     }
 }
 
 extension DraftText: Codable {
-    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas }
+    private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -52,6 +60,16 @@ extension DraftText: Codable {
                 forKey: .bodyFormulas, in: container, debugDescription: "Invalid formula positions"
             )
         }
+        // As for formulas, invalid link metadata fails closed, so a link is never silently lost.
+        bodyLinks = container.contains(.bodyLinks) ? try container.decode([LinkSpan].self, forKey: .bodyLinks) : []
+        let length = body.utf16.count
+        guard bodyLinks.allSatisfy({
+            $0.start >= 0 && $0.start < $0.end && $0.end <= length && !$0.targetId.isEmpty
+        }) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .bodyLinks, in: container, debugDescription: "Invalid link positions"
+            )
+        }
     }
 
     /// `bodyMarks` is written only when there are marks, so unformatted text keeps its earlier shape.
@@ -61,6 +79,7 @@ extension DraftText: Codable {
         try container.encode(body, forKey: .body)
         if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
         if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
+        if !bodyLinks.isEmpty { try container.encode(bodyLinks, forKey: .bodyLinks) }
     }
 }
 

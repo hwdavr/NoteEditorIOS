@@ -10,13 +10,18 @@ struct NoteDocument: Equatable, Sendable {
         /// Marks over `text` (UTF-16 offsets, canonical); empty for an unformatted paragraph.
         let spans: [MarkSpan]
         let formulas: [FormulaElement]
+        let links: [LinkSpan]
 
-        init(id: String?, text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = []) {
+        init(
+            id: String?, text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = [],
+            links: [LinkSpan] = []
+        ) {
             self.id = id
             self.text = text
-            let styled = StyledText(text: text, spans: spans, formulas: formulas)
+            let styled = StyledText(text: text, spans: spans, formulas: formulas, links: links)
             self.spans = styled.spans
             self.formulas = styled.formulas
+            self.links = styled.links
         }
     }
 
@@ -30,14 +35,16 @@ struct NoteDocument: Equatable, Sendable {
         var offset = 0
         var spans: [MarkSpan] = []
         var formulas: [FormulaElement] = []
+        var links: [LinkSpan] = []
         for paragraph in paragraphs {
+            links += paragraph.links.map { $0.shifted(by: offset) }
             spans += paragraph.spans.map {
                 MarkSpan(start: $0.start + offset, end: $0.end + offset, marks: $0.marks)
             }
             formulas += paragraph.formulas.map { $0.shifted(by: offset) }
             offset += paragraph.text.utf16.count + 1
         }
-        return StyledText(text: text, spans: spans, formulas: formulas)
+        return StyledText(text: text, spans: spans, formulas: formulas, links: links)
     }
 
     /// `nil` for rich, unknown, malformed or ambiguous content, which must stay read-only.
@@ -103,7 +110,7 @@ struct NoteDocument: Equatable, Sendable {
 
     /// Preserve original formula JSON verbatim, including unknown fields and numeric precision.
     private func savingFormulas(_ styled: StyledText, newID: () -> String) throws -> String {
-        let ordinary = StyledText(text: styled.text, spans: styled.spans)
+        let ordinary = StyledText(text: styled.text, spans: styled.spans, links: styled.links)
         let template = try saving(ordinary, newID: newID)
         guard let root = try JSONSerialization.jsonObject(with: Data(template.utf8)) as? [String: Any],
               let blocks = root["blocks"] as? [[String: Any]] else {
@@ -128,7 +135,8 @@ struct NoteDocument: Equatable, Sendable {
                     let right = min(end, span.end)
                     return left < right ? MarkSpan(start: left - start, end: right - start, marks: span.marks) : nil
                 }
-                for child in Self.children(of: (text: text, spans: spans)) {
+                let links = line.links.compactMap { $0.clipped(to: start..<end)?.shifted(by: -start) }
+                for child in Self.children(of: StyledLine(text: text, spans: spans, links: links)) {
                     children.append(try Self.encodedString(child, using: encoder))
                 }
             }
@@ -175,6 +183,7 @@ struct NoteDocument: Equatable, Sendable {
         }
         var spans: [MarkSpan] = []
         var formulas: [FormulaElement] = []
+        var links: [LinkSpan] = []
         var text = ""
         var offset = 0
         for (index, child) in children.enumerated() {
@@ -189,39 +198,50 @@ struct NoteDocument: Equatable, Sendable {
                 if !run.marks.isEmpty && length > 0 {
                     spans.append(MarkSpan(start: offset, end: offset + length, marks: run.marks))
                 }
+                if let target = run.target, length > 0 {
+                    links.append(LinkSpan(start: offset, end: offset + length, targetId: target))
+                }
                 text.append(run.text)
                 offset += length
             }
         }
-        return Paragraph(id: id, text: text, spans: spans, formulas: formulas)
+        return Paragraph(id: id, text: text, spans: spans, formulas: formulas, links: links)
     }
 
-    /// A child with only `text` and, when present, an array of distinct known mark names; anything else fails closed.
-    private static func run(_ child: [String: Any]) -> (text: String, marks: MarkSet)? {
-        guard Set(child.keys).isSubset(of: ["text", "marks"]),
+    /// A child with `text`, an optional array of distinct known mark names and an optional note link; anything else
+    /// fails closed.
+    private static func run(_ child: [String: Any]) -> ParsedRun? {
+        guard Set(child.keys).isSubset(of: ["text", "marks", "linkTargetId", "inlineId"]),
               // A line break inside one paragraph would become two paragraphs on save.
-              let text = child["text"] as? String, !text.unicodeScalars.contains("\n") else { return nil }
-        guard let raw = child["marks"] else { return (text, []) }
+              let text = child["text"] as? String, !text.unicodeScalars.contains("\n"),
+              let link = linkTarget(of: child) else { return nil }
+        guard let raw = child["marks"] else { return ParsedRun(text: text, marks: [], target: link.target) }
         guard let names = raw as? [String], let marks = MarkSet(names: names) else { return nil }
-        return (text, marks)
+        return ParsedRun(text: text, marks: marks, target: link.target)
     }
 
-    private static func children(of line: (text: String, spans: [MarkSpan])) -> [SavedChild] {
-        guard !line.spans.isEmpty else { return [SavedChild(text: line.text)] }
+    /// `nil` when the link fields are unsupported: a link names one non-blank target, and an inline id, when
+    /// present, repeats it.
+    private static func linkTarget(of child: [String: Any]) -> (target: String?, Void)? {
+        guard child["linkTargetId"] != nil || child["inlineId"] != nil else { return (nil, ()) }
+        guard let target = child["linkTargetId"] as? String,
+              !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              child["inlineId"] == nil || child["inlineId"] as? String == target else { return nil }
+        return (target, ())
+    }
+
+    /// The runs of a line: stretches of equal marks and link; an empty line keeps one.
+    private static func children(of line: StyledLine) -> [SavedChild] {
+        guard !line.spans.isEmpty || !line.links.isEmpty else { return [SavedChild(text: line.text)] }
         let units = Array(line.text.utf16)
-        var result: [SavedChild] = []
-        var offset = 0
-        func add(_ range: Range<Int>, _ marks: MarkSet) {
-            guard !range.isEmpty else { return }
-            result.append(SavedChild(text: String(decoding: units[range], as: UTF16.self), marks: marks.names))
+        let edges = Set([0, units.count] + line.spans.flatMap { [$0.start, $0.end] }
+            + line.links.flatMap { [$0.start, $0.end] }).sorted()
+        return zip(edges, edges.dropFirst()).map { lower, upper in
+            let marks = line.spans.first { $0.start <= lower && $0.end >= upper }?.marks ?? []
+            let target = line.links.first { $0.start <= lower && $0.end >= upper }?.targetId
+            return SavedChild(text: String(decoding: units[lower..<upper], as: UTF16.self), marks: marks.names,
+                              linkTargetId: target, inlineId: target)
         }
-        for span in line.spans {
-            add(offset..<span.start, [])
-            add(span.start..<span.end, span.marks)
-            offset = span.end
-        }
-        add(offset..<units.count, [])
-        return result
     }
 
     private static func isUnchecked(_ value: Any?) -> Bool {
@@ -235,9 +255,17 @@ struct NoteDocument: Equatable, Sendable {
     }
 }
 
+private struct ParsedRun {
+    let text: String
+    let marks: MarkSet
+    let target: String?
+}
+
 private struct SavedChild: Encodable {
     let text: String
     var marks: [String] = []
+    var linkTargetId: String?
+    var inlineId: String?
 }
 
 private struct SavedBlock: Encodable {

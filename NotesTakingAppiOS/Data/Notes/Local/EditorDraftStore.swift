@@ -19,24 +19,26 @@ extension Logger {
     static let drafts = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.example.notesapp", category: "Drafts")
 }
 
-private enum PayloadKey: String, CodingKey { case title, body, bodyMarks, bodyFormulas, generation, sync }
+private enum PayloadKey: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks, generation, sync }
 
 private struct EditorDraftPayload: Codable {
     let title: String
     let body: String
     let bodyMarks: [MarkSpan]
     let bodyFormulas: [FormulaElement]
+    let bodyLinks: [LinkSpan]
     let generation: UInt64
     var sync: DraftSync?
 
     init(
         title: String, body: String, bodyMarks: [MarkSpan], bodyFormulas: [FormulaElement],
-        generation: UInt64, sync: DraftSync?
+        bodyLinks: [LinkSpan], generation: UInt64, sync: DraftSync?
     ) {
         self.title = title
         self.body = body
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
+        self.bodyLinks = bodyLinks
         self.generation = generation
         self.sync = sync
     }
@@ -48,6 +50,7 @@ private struct EditorDraftPayload: Codable {
         body = text.body
         bodyMarks = text.bodyMarks
         bodyFormulas = text.bodyFormulas
+        bodyLinks = text.bodyLinks
         generation = try container.decode(UInt64.self, forKey: .generation)
         sync = try container.decodeIfPresent(DraftSync.self, forKey: .sync)
     }
@@ -61,6 +64,7 @@ private struct EditorDraftPayload: Codable {
         try container.encodeIfPresent(sync, forKey: .sync)
         if !bodyMarks.isEmpty { try container.encode(bodyMarks, forKey: .bodyMarks) }
         if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
+        if !bodyLinks.isEmpty { try container.encode(bodyLinks, forKey: .bodyLinks) }
     }
 }
 
@@ -128,7 +132,7 @@ actor EditorDraftStore: EditorDraftRepository {
             let key = try secret ?? createKeyAfterPreparingDirectory(subject: subject)
             let payload = EditorDraftPayload(
                 title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
-                generation: draft.generation, sync: draft.sync
+                bodyLinks: draft.bodyLinks, generation: draft.generation, sync: draft.sync
             )
             let record = try seal(payload, id: id, subject: subject, key: key)
             container.records.removeAll { $0.id == id }
@@ -148,7 +152,7 @@ actor EditorDraftStore: EditorDraftRepository {
             sync.kept = nil
             let payload = EditorDraftPayload(
                 title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
-                generation: draft.generation, sync: sync
+                bodyLinks: draft.bodyLinks, generation: draft.generation, sync: sync
             )
             container.history = try (container.history ?? []) + [seal(kept, id: id, subject: subject, key: secret)]
             let updated = try seal(payload, id: id, subject: subject, key: secret)
@@ -223,7 +227,8 @@ actor EditorDraftStore: EditorDraftRepository {
             if diagnostics.dropped > 0 { report(.marksDropped) }
             return EditorDraft(
                 title: payload.title, body: payload.body, generation: payload.generation, sync: payload.sync,
-                bodyMarks: payload.bodyMarks, bodyFormulas: payload.bodyFormulas
+                bodyMarks: payload.bodyMarks, bodyFormulas: payload.bodyFormulas,
+                bodyLinks: payload.bodyLinks
             )
         } catch { throw EditorDraftError.corrupted }
     }

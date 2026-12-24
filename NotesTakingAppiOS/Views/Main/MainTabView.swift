@@ -149,7 +149,8 @@ private struct EditorDestination: View {
                                          version: remote.version, content: remote.rawContent ?? "",
                                          parentId: remote.parentId,
                                          bodyMarks: document?.styledText.spans ?? [],
-                                         bodyFormulas: document?.styledText.formulas ?? [])
+                                         bodyFormulas: document?.styledText.formulas ?? [],
+                                         bodyLinks: document?.styledText.links ?? [])
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
                 return

@@ -6,12 +6,14 @@ struct EditHistory {
         var text: String
         var spans: [MarkSpan]
         var formulas: [FormulaElement]
+        var links: [LinkSpan]
 
         init(_ body: StyledText, range: Range<Int>, marksOnly: Bool) {
             text = marksOnly ? "" : (body.text as NSString).substring(
                 with: NSRange(location: range.lowerBound, length: range.count)
             )
             formulas = body.formulas.filter { range.contains($0.offset) }.map { $0.shifted(by: -range.lowerBound) }
+            links = body.links(in: range)
             spans = body.spans.compactMap { span in
                 let start = max(span.start, range.lowerBound)
                 let end = min(span.end, range.upperBound)
@@ -29,6 +31,7 @@ struct EditHistory {
         mutating func append(_ other: Slice) {
             spans += other.shifted(by: length)
             formulas += other.formulas.map { $0.shifted(by: length) }
+            links += other.links.map { $0.shifted(by: length) }
             text += other.text
         }
     }
@@ -66,7 +69,10 @@ struct EditHistory {
                 if formula.offset >= end { return formula.shifted(by: shift) }
                 return nil
             } + slice.formulas.map { $0.shifted(by: start) }
-            return StyledText(text: text, spans: spans, formulas: formulas)
+            let links = body.links.compactMap { $0.clipped(to: 0..<start) }
+                + body.links.compactMap { $0.clipped(to: end..<max(end, body.length))?.shifted(by: shift) }
+                + slice.links.map { $0.shifted(by: start) }
+            return StyledText(text: text, spans: spans, formulas: formulas, links: links)
         }
     }
 
@@ -99,8 +105,11 @@ struct EditHistory {
         let format = old.text.utf16.elementsEqual(new.text.utf16)
         let differences = old.formulas.filter { !new.formulas.contains($0) }
             + new.formulas.filter { !old.formulas.contains($0) }
-        let start = min(selection.start, differences.map(\.offset).min() ?? selection.start)
-        let end = max(selection.end, differences.map { $0.offset + 1 }.max() ?? selection.end)
+        let relinked = old.links.filter { !new.links.contains($0) } + new.links.filter { !old.links.contains($0) }
+        let starts = differences.map(\.offset) + relinked.map(\.start) + [selection.start]
+        let ends = differences.map { $0.offset + 1 } + relinked.map(\.end) + [selection.end]
+        let start = starts.min() ?? selection.start
+        let end = ends.max() ?? selection.end
         let change = format
             ? StyledText.Change(start: start, removedCount: end - start, insertedCount: end - start)
             : StyledText.derive(old: Array(old.text.utf16), new: Array(new.text.utf16),

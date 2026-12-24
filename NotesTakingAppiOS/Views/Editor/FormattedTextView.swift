@@ -125,13 +125,34 @@ struct FormattedTextView: UIViewRepresentable {
         }
 
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
-            guard let view = gesture.view as? PlainTextView, let open = parent.onLinkTap,
-                  let link = Self.link(at: gesture.location(in: view), in: view, body: parent.body) else { return }
-            open(link.targetId)
+            guard let view = gesture.view as? PlainTextView,
+                  let hit = Self.link(at: gesture.location(in: view), in: view, body: parent.body) else { return }
+            if let open = parent.onLinkTap {
+                open(hit.link.targetId)
+            } else {
+                Self.placeCaret(in: view, at: hit)
+            }
+        }
+
+        /// UIKit puts a tapped caret at an end of the word, so a tap on a label moves it inside, where the link's
+        /// actions are offered. A selection made by the same taps is left alone.
+        private static func placeCaret(in view: UITextView, at hit: LinkHit) {
+            let inside = hit.link.end - hit.link.start > 1
+                ? min(max(hit.caret, hit.link.start + 1), hit.link.end - 1) : hit.link.start
+            DispatchQueue.main.async { [weak view] in
+                guard let view, view.selectedRange.length == 0, inside <= view.textStorage.length else { return }
+                view.selectedRange = NSRange(location: inside, length: 0)
+            }
+        }
+
+        struct LinkHit {
+            let link: LinkSpan
+            /// The caret position nearest the tapped point.
+            let caret: Int
         }
 
         /// The link drawn under a point, found by the boxes of the characters beside it.
-        static func link(at point: CGPoint, in view: UITextView, body: StyledText) -> LinkSpan? {
+        static func link(at point: CGPoint, in view: UITextView, body: StyledText) -> LinkHit? {
             guard let position = view.closestPosition(to: point) else { return nil }
             let nearest = view.offset(from: view.beginningOfDocument, to: position)
             for index in [nearest - 1, nearest] where index >= 0 && index < body.length {
@@ -139,7 +160,7 @@ struct FormattedTextView: UIViewRepresentable {
                       let end = view.position(from: start, offset: 1),
                       let range = view.textRange(from: start, to: end),
                       view.firstRect(for: range).contains(point) else { continue }
-                return body.link(on: index)
+                return body.link(on: index).map { LinkHit(link: $0, caret: nearest) }
             }
             return nil
         }

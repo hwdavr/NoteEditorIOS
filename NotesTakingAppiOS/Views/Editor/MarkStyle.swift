@@ -10,8 +10,10 @@ struct MarkStyle {
     var onFormulaTap: ((Int) -> Void)?
     var formulaModelForSource: ((String) -> AnyObject?)?
 
-    func font(for marks: MarkSet) -> UIFont {
-        let weight: UIFont.Weight = marks.contains(.bold) ? .bold : .regular
+    func font(for marks: MarkSet, in type: BlockType? = nil) -> UIFont {
+        let look = type?.look
+        let size = size * (look?.fontSize ?? BlockLook.bodySize) / BlockLook.bodySize
+        let weight: UIFont.Weight = marks.contains(.bold) ? .bold : look?.weight ?? .regular
         let base = marks.contains(.code)
             ? UIFont.monospacedSystemFont(ofSize: size, weight: weight)
             : UIFont.systemFont(ofSize: size, weight: weight)
@@ -21,11 +23,11 @@ struct MarkStyle {
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    func attributes(for marks: MarkSet) -> [NSAttributedString.Key: Any] {
+    func attributes(for marks: MarkSet, in type: BlockType? = nil) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
         var result: [NSAttributedString.Key: Any] = [
-            .font: font(for: marks),
+            .font: font(for: marks, in: type),
             .foregroundColor: UIColor(ThemeColors.textPrimary),
             .paragraphStyle: paragraph
         ]
@@ -44,29 +46,38 @@ struct MarkStyle {
         [.foregroundColor: UIColor(ThemeColors.textSecondary), .strikethroughStyle: NSUnderlineStyle.single.rawValue]
     }
 
-    /// Room above and below an item's text, so a one-line item is a full row.
-    var itemPadding: CGFloat { max((ChecklistBox.rowHeight - font(for: []).lineHeight) / 2, lineSpacing / 2) }
+    /// Room above and below a line's text, so a one-line block is a full row.
+    func padding(for type: BlockType?) -> CGFloat {
+        guard let look = type?.look else { return lineSpacing / 2 }
+        return max((look.row - font(for: [], in: type).lineHeight) / 2, lineSpacing / 2)
+    }
 
     /// The spacing of one line. The room between two lines hangs below the first of them, so that a blank last line,
-    /// which has no attributes of its own, is placed like any other.
-    private func paragraph(item: Bool, nextIsItem: Bool) -> NSParagraphStyle {
+    /// which has no attributes of its own, is placed like any other. `next` is `nil` after the last line.
+    private func paragraph(_ type: BlockType?, next: BlockType??) -> NSParagraphStyle {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
-        paragraph.headIndent = item ? ChecklistBox.indent : 0
+        paragraph.headIndent = type?.look.indent ?? 0
         paragraph.firstLineHeadIndent = paragraph.headIndent
-        let room = (item ? itemPadding : lineSpacing / 2) + (nextIsItem ? itemPadding : lineSpacing / 2)
+        paragraph.tailIndent = -(type?.look.endInset ?? 0)
+        var room = padding(for: type) + lineSpacing / 2
+        if let next {
+            room = padding(for: type) + padding(for: next)
+            if type != next { room += (type?.look.margin ?? 0) + (next?.look.margin ?? 0) }
+        }
         paragraph.paragraphSpacing = max(room - lineSpacing, 0)
         return paragraph
     }
 
-    /// Sets the lines of items in and spaces them, touching only the lines that change.
+    /// Sets typed lines in and spaces them, touching only the lines that change.
     func applyLines(_ body: StyledText, to storage: NSMutableAttributedString) {
-        let starts = Set(body.todos.map(\.start))
+        let types = Dictionary(uniqueKeysWithValues: body.blocks.map { ($0.start, $0.type) })
         var start = 0
         while start < body.length {
-            let next = min(body.lineRange(from: start).upperBound + 1, body.length)
+            let upper = body.lineRange(from: start).upperBound
+            let next = min(upper + 1, body.length)
             let line = NSRange(location: start, length: next - start)
-            let wanted = paragraph(item: starts.contains(start), nextIsItem: starts.contains(next))
+            let wanted = paragraph(types[start], next: upper < body.length ? .some(types[upper + 1]) : nil)
             var same = NSRange()
             let current = storage.attribute(.paragraphStyle, at: start, longestEffectiveRange: &same, in: line)
             if same != line || current as? NSParagraphStyle != wanted {
@@ -76,16 +87,16 @@ struct MarkStyle {
         }
     }
 
-    /// What typing at `offset` looks like, in an item included.
+    /// What typing at `offset` looks like, in a typed line included.
     func typingAttributes(_ marks: MarkSet, in body: StyledText, at offset: Int) -> [NSAttributedString.Key: Any] {
-        var result = attributes(for: marks)
-        guard !body.blocks.isEmpty else { return result }
-        let item = body.block(containing: offset).flatMap { $0.type == .todo ? $0 : nil }
-        let next = body.lineRange(from: body.lineStart(of: offset)).upperBound + 1
+        guard !body.blocks.isEmpty else { return attributes(for: marks) }
+        let block = body.block(containing: offset)
+        var result = attributes(for: marks, in: block?.type)
+        let upper = body.lineRange(from: body.lineStart(of: offset)).upperBound
         result[.paragraphStyle] = paragraph(
-            item: item != nil, nextIsItem: next <= body.length && body.todos.contains { $0.start == next }
+            block?.type, next: upper < body.length ? .some(body.block(containing: upper + 1)?.type) : nil
         )
-        if item?.checked == true { result.merge(tickedAttributes) { $1 } }
+        if block?.checked == true { result.merge(tickedAttributes) { $1 } }
         return result
     }
 
@@ -105,6 +116,7 @@ struct MarkStyle {
                 range: NSRange(location: piece.range.lowerBound, length: piece.range.count)
             )
         }
+        applyBlockFonts(body, in: range, to: storage)
         for link in body.links(in: range) {
             storage.addAttributes(
                 linkAttributes, range: NSRange(location: range.lowerBound + link.start, length: link.end - link.start)
@@ -125,6 +137,21 @@ struct MarkStyle {
         }
     }
 
+    /// Headings and toggle titles have a size and weight of their own.
+    private func applyBlockFonts(_ body: StyledText, in range: Range<Int>, to storage: NSMutableAttributedString) {
+        for block in body.blocks where block.type.look.weight != nil {
+            let line = body.lineRange(from: block.start)
+            let shown = (line.lowerBound..<min(line.upperBound + 1, body.length)).clamped(to: range)
+            guard !shown.isEmpty else { continue }
+            for piece in body.segments(in: shown) {
+                storage.addAttribute(
+                    .font, value: font(for: piece.marks, in: block.type),
+                    range: NSRange(location: piece.range.lowerBound, length: piece.range.count)
+                )
+            }
+        }
+    }
+
     /// The same drawing for a read-only SwiftUI `Text`.
     /// A formula in `supported` reads as its source; any other is marked unavailable above its source.
     func swiftUIText(_ body: StyledText, supported: Set<String> = []) -> AttributedString {
@@ -132,7 +159,7 @@ struct MarkStyle {
         let formulaCuts = body.formulas.flatMap { [$0.offset, $0.offset + 1] }
         let linkCuts = body.links.flatMap { [$0.start, $0.end] }
         let cuts = Set([0, units.count] + body.spans.flatMap { [$0.start, $0.end] } + formulaCuts + linkCuts
-            + body.tickedRanges.flatMap { [$0.lowerBound, $0.upperBound] }).sorted()
+            + body.blocks.flatMap { [$0.start, body.lineRange(from: $0.start).upperBound] }).sorted()
         var result = AttributedString()
         for (lower, upper) in zip(cuts, cuts.dropFirst()) {
             let marks = body.marks(at: lower)
@@ -142,7 +169,7 @@ struct MarkStyle {
                     ? $0.source : "\n\(String(localized: "editor_formula_unavailable"))\n\($0.source)\n"
             } ?? String(decoding: units[lower..<upper], as: UTF16.self)
             var piece = AttributedString(content)
-            piece.font = Font(font(for: marks))
+            piece.font = Font(font(for: marks, in: body.block(containing: lower)?.type))
             if marks.contains(.underline) { piece.underlineStyle = .single }
             if marks.contains(.strikethrough) { piece.strikethroughStyle = .single }
             if let link = body.link(on: lower) {

@@ -80,14 +80,17 @@ final class ChecklistBoxControl: UIControl {
     }
 }
 
-/// The body's text view with the checkboxes of its items over it. They are beside the text view, not in it, because a
-/// text view is one element to a screen reader.
+/// The body's text view with what typed lines draw around it: backgrounds behind, markers and checkboxes over. They
+/// are beside the text view, not in it, because a text view is one element to a screen reader.
 final class EditorBodyView: UIView {
     let textView: PlainTextView
     /// The items of the text on screen, which can be ahead of the note while an input method holds a word.
     var shownBody: () -> StyledText = { .empty }
     var ticksEnabled = false
     var onTick: (Int) -> Void = { _ in }
+    var bodySize = BlockLook.bodySize
+    var lineSpacing: CGFloat = 0
+    private let decorations = BlockDecorations()
     private let overlay = PassThroughView()
     private var boxes: [ChecklistBoxControl] = []
 
@@ -95,7 +98,9 @@ final class EditorBodyView: UIView {
         self.textView = textView
         super.init(frame: .zero)
         overlay.clipsToBounds = true
+        addSubview(decorations.behind)
         addSubview(textView)
+        addSubview(decorations.beside)
         addSubview(overlay)
         textView.onLayout = { [weak self] in self?.placeBoxes() }
     }
@@ -105,6 +110,8 @@ final class EditorBodyView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         textView.frame = bounds
+        decorations.behind.frame = bounds
+        decorations.beside.frame = bounds
         overlay.frame = bounds.insetBy(dx: -ChecklistBox.bleed, dy: 0)
         placeBoxes()
     }
@@ -116,26 +123,30 @@ final class EditorBodyView: UIView {
 
     func placeBoxes() {
         let body = shownBody()
-        let visible = body.todos.isEmpty ? [] : visibleItems(of: body)
-        while boxes.count < visible.count {
+        let lines = body.blocks.isEmpty ? [] : visibleLines(of: body)
+        decorations.show(lines, of: body, width: textView.bounds.width) {
+            decorations.behind.convert($0, from: textView)
+        }
+        let todos = lines.filter { $0.block.type == .todo }
+        while boxes.count < todos.count {
             let box = ChecklistBoxControl()
             overlay.addSubview(box)
             boxes.append(box)
         }
         for (index, box) in boxes.enumerated() {
-            guard index < visible.count else {
+            guard index < todos.count else {
                 box.isHidden = true
                 continue
             }
-            let (item, line) = visible[index]
-            let trailing = line.midX > textView.bounds.width / 2
-            let edge = trailing ? textView.bounds.width - ChecklistBox.indent : -ChecklistBox.bleed
-            let target = CGRect(x: edge, y: line.midY - ChecklistBox.rowHeight / 2,
+            let line = todos[index]
+            let item = line.block
+            let edge = line.trailing ? textView.bounds.width - ChecklistBox.indent : -ChecklistBox.bleed
+            let target = CGRect(x: edge, y: line.center - ChecklistBox.rowHeight / 2,
                                 width: ChecklistBox.indent + ChecklistBox.bleed, height: ChecklistBox.rowHeight)
             box.isHidden = false
             box.frame = overlay.convert(target, from: textView)
             box.show(checked: item.checked, text: body.spokenLine(from: item.start), enabled: ticksEnabled,
-                     boxX: trailing ? ChecklistBox.indent - ChecklistBox.side : ChecklistBox.bleed)
+                     boxX: line.trailing ? ChecklistBox.indent - ChecklistBox.side : ChecklistBox.bleed)
             box.onTick = { [weak self] in self?.tick(item.start) }
         }
     }
@@ -146,18 +157,25 @@ final class EditorBodyView: UIView {
         onTick(start)
     }
 
-    /// The items on screen with the caret box at each one's start.
-    private func visibleItems(of body: StyledText) -> [(LineBlock, CGRect)] {
+    /// The typed lines on screen, where the text view has them.
+    private func visibleLines(of body: StyledText) -> [PlacedLine] {
         let shown = textView.bounds
         guard shown.height > 0,
               let top = textView.closestPosition(to: CGPoint(x: shown.midX, y: shown.minY)),
               let bottom = textView.closestPosition(to: CGPoint(x: shown.midX, y: shown.maxY)) else { return [] }
         let first = body.lineStart(of: min(offset(of: top), body.length))
         let last = offset(of: bottom)
-        return body.todos.filter { $0.start >= first && $0.start <= last }.compactMap { item in
-            textView.position(from: textView.beginningOfDocument, offset: item.start).map {
-                (item, lineRect(at: $0, blank: body.lineRange(from: item.start).isEmpty))
-            }
+        let style = MarkStyle(size: bodySize, lineSpacing: lineSpacing)
+        return body.blocks.filter { $0.start >= first && $0.start <= last }.compactMap { block in
+            let range = body.lineRange(from: block.start)
+            guard let start = textView.position(from: textView.beginningOfDocument, offset: range.lowerBound),
+                  let end = textView.position(from: textView.beginningOfDocument, offset: range.upperBound)
+            else { return nil }
+            let head = lineRect(at: start, blank: range.isEmpty)
+            let tail = range.isEmpty ? head : textView.caretRect(for: end)
+            let pad = style.padding(for: block.type)
+            return PlacedLine(block: block, top: head.minY - pad, bottom: tail.maxY + pad, center: head.midY,
+                              trailing: head.midX > textView.bounds.width / 2)
         }
     }
 
@@ -187,71 +205,5 @@ private final class PassThroughView: UIView {
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         subviews.contains { !$0.isHidden && $0.frame.contains(point) }
-    }
-}
-
-/// Read-only note text with its checkboxes, for the recovery views. Consecutive plain lines stay one text.
-struct ChecklistText: View {
-    let text: StyledText
-    let style: MarkStyle
-    var supported: Set<String> = []
-    var identifier = ""
-
-    private struct Block: Identifiable {
-        let id: Int
-        let checked: Bool?
-        let text: StyledText
-    }
-
-    private var blocks: [Block] {
-        guard !text.todos.isEmpty else { return [Block(id: 0, checked: nil, text: text)] }
-        var result: [Block] = []
-        var plainStart: Int?
-        var start = 0
-        func endPlain(at end: Int) {
-            if let from = plainStart { result.append(Block(id: from, checked: nil, text: text.slice(from..<end))) }
-            plainStart = nil
-        }
-        while start <= text.length {
-            let line = text.lineRange(from: start)
-            if let item = text.block(containing: start), item.type == .todo {
-                endPlain(at: max(start - 1, 0))
-                result.append(Block(id: start, checked: item.checked, text: text.slice(line)))
-            } else if plainStart == nil {
-                plainStart = start
-            }
-            start = line.upperBound + 1
-        }
-        endPlain(at: text.length)
-        return result
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(blocks) { block in
-                if let checked = block.checked {
-                    HStack(alignment: .top, spacing: ChecklistBox.indent - ChecklistBox.side) {
-                        Image(uiImage: ChecklistBox.image(checked: checked))
-                            .opacity(ChecklistBox.disabledOpacity)
-                            .padding(.vertical, (ChecklistBox.rowHeight - ChecklistBox.side) / 2)
-                            .accessibilityLabel(Text(verbatim: block.text.spokenLine(from: 0)))
-                            .accessibilityValue(Text(verbatim: ChecklistBox.accessibilityValue(checked: checked)))
-                            .accessibilityRemoveTraits(.isImage)
-                            .accessibilityIdentifier("editor_checkbox")
-                        drawn(block.text).padding(.vertical, style.itemPadding)
-                    }
-                } else {
-                    // 24 pt lines as in the recovery frames: 7 pt spacing, 3.5 pt above and below.
-                    drawn(block.text).padding(.vertical, 3.5)
-                }
-            }
-        }
-    }
-
-    private func drawn(_ part: StyledText) -> some View {
-        // A blank line keeps its height.
-        Text(part.isEmpty ? AttributedString(" ") : style.swiftUIText(part, supported: supported))
-            .font(.system(size: style.size)).lineSpacing(style.lineSpacing)
-            .accessibilityIdentifier(identifier)
     }
 }

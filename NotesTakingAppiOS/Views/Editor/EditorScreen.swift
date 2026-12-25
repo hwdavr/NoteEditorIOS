@@ -250,7 +250,7 @@ private struct EditorPage: View {
         if model.state.body.blocks.isEmpty {
             Text(model.state.body.text + " ").font(.system(size: bodySize)).lineSpacing(7).padding(.vertical, 3.5)
         } else {
-            ChecklistText(text: model.state.body, style: MarkStyle(size: bodySize, lineSpacing: 7))
+            BlockText(text: model.state.body, style: MarkStyle(size: bodySize, lineSpacing: 7))
         }
     }
 

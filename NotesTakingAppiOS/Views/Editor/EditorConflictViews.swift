@@ -103,7 +103,7 @@ struct ConflictDraftView: View {
                         .foregroundStyle(ThemeColors.textSecondary)
                     Text(model.state.draftText?.title ?? "").font(.system(size: titleSize, weight: .bold))
                         .accessibilityIdentifier("editor_draft_title")
-                    ChecklistText(text: draftBody, style: MarkStyle(size: bodySize, lineSpacing: 7),
+                    BlockText(text: draftBody, style: MarkStyle(size: bodySize, lineSpacing: 7),
                                   supported: supported, identifier: "editor_draft_body")
                         .tint(ThemeColors.primary)
                         .environment(\.openURL, OpenURLAction { url in

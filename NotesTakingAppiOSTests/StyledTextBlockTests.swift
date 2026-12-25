@@ -4,6 +4,14 @@ import Testing
 
 /// Runs the shared block type rows against this platform's `StyledText` and history.
 struct StyledTextBlockTests {
+    @Test("note-editor#AC-165 numbers count up and start again after any other line")
+    func numbersCountUp() {
+        let numbered = [0, 2, 6, 8].map { LineBlock(start: $0, type: .numbered) }
+        let styled = StyledText(text: "a\nb\nc\nd\ne", blocks: numbered)
+
+        #expect(styled.lineNumbers() == [0: 1, 2: 2, 6: 1, 8: 2])
+    }
+
     private struct Row {
         let name: String
         let before: StyledText

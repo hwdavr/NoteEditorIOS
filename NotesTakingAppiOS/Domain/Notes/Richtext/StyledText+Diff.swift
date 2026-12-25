@@ -39,13 +39,17 @@ extension StyledText {
         let ticked = tickedRanges.flatMap { [$0.lowerBound, $0.upperBound] }
         let oldTicked = old.tickedRanges.flatMap { [$0.lowerBound + shift, $0.upperBound + shift] }
         points.formUnion((ticked + oldTicked).filter(zone.contains))
+        let lines = blocks.flatMap { [$0.start, lineRange(from: $0.start).upperBound + 1] }
+        let oldLines = old.blocks.flatMap { [$0.start + shift, old.lineRange(from: $0.start).upperBound + 1 + shift] }
+        points.formUnion((lines + oldLines).filter(zone.contains))
         points.formUnion((edges + oldEdges.map { $0 + shift }).filter(zone.contains))
         let ordered = points.sorted()
         var result: [Range<Int>] = []
         for (lower, upper) in zip(ordered, ordered.dropFirst())
         where marks(at: lower) != old.marks(at: lower - shift)
             || (link(on: lower) == nil) != (old.link(on: lower - shift) == nil)
-            || (block(containing: lower)?.checked == true) != (old.block(containing: lower - shift)?.checked == true) {
+            || (block(containing: lower)?.checked == true) != (old.block(containing: lower - shift)?.checked == true)
+            || block(containing: lower)?.type != old.block(containing: lower - shift)?.type {
             result.append(lower..<upper)
         }
         return result

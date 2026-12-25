@@ -1468,6 +1468,19 @@
         }
       }
     },
+    "editor_block_heading_1": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 1"}}}},
+    "editor_block_heading_2": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 2"}}}},
+    "editor_block_heading_3": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 3"}}}},
+    "editor_block_heading_4": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 4"}}}},
+    "editor_block_bulleted": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bulleted list"}}}},
+    "editor_block_numbered": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Numbered list"}}}},
+    "editor_block_todo": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "To-do list"}}}},
+    "editor_block_toggle": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Toggle list"}}}},
+    "editor_block_callout": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Callout"}}}},
+    "editor_block_quote": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Quote"}}}},
+    "editor_block_line_description": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%1$@, %2$@"}}}},
+    "editor_number_marker": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%lld."}}}},
+    "editor_bullet_marker": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "•"}}}, "shouldTranslate": false},
     "editor_checkbox_ticked": {
       "localizations": {
         "en": {

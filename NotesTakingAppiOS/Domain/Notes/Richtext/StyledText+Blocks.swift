@@ -153,6 +153,18 @@ extension StyledText {
     /// The lines that carry a checkbox.
     var todos: [LineBlock] { blocks.filter { $0.type == .todo } }
 
+    /// The number of each numbered line: it counts up over adjacent numbered lines.
+    func lineNumbers() -> [Int: Int] {
+        var numbers: [Int: Int] = [:]
+        var previous: (next: Int, number: Int)?
+        for block in blocks where block.type == .numbered {
+            let number = previous?.next == block.start ? (previous?.number ?? 0) + 1 : 1
+            numbers[block.start] = number
+            previous = (lineRange(from: block.start).upperBound + 1, number)
+        }
+        return numbers
+    }
+
     /// The lines of the ticked to-dos.
     var tickedRanges: [Range<Int>] { blocks.filter(\.checked).map { lineRange(from: $0.start) } }
 

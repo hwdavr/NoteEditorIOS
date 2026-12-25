@@ -64,6 +64,8 @@ struct FormattedTextView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         container.ticksEnabled = onTick != nil
+        container.bodySize = size
+        container.lineSpacing = lineSpacing
         container.onTick = { [weak coordinator] in coordinator?.parent.onTick?($0) }
         view.onBackspaceAtStart = onBackspaceAtStart
         view.history.undoAvailable = canUndo
@@ -122,8 +124,8 @@ struct FormattedTextView: UIViewRepresentable {
                 }
             }
             if !body.blocks.isEmpty || !rendered.blocks.isEmpty { style.applyLines(body, to: storage) }
-            // Room above the first line's checkbox; between lines the paragraph spacing leaves it.
-            let top = body.blocks.first?.start == 0 ? style.itemPadding : 0
+            // Room above a typed first line; between lines the paragraph spacing leaves it.
+            let top = body.blocks.first?.start == 0 ? style.padding(for: body.blocks.first?.type) : 0
             if view.textContainerInset.top != top { view.textContainerInset.top = top }
             rendered = body
             renderedToken = parent.replaceToken

@@ -52,30 +52,29 @@ extension DraftText: Codable {
         title = try container.decode(String.self, forKey: .title)
         body = try container.decode(String.self, forKey: .body)
         bodyMarks = DraftMarks.decode(container, .bodyMarks, text: body, decoder: decoder)
-        bodyFormulas = container.contains(.bodyFormulas)
-            ? try container.decode([FormulaElement].self, forKey: .bodyFormulas) : []
-        guard StyledText.formulasAreValid(bodyFormulas, text: body) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .bodyFormulas, in: container, debugDescription: "Invalid formula positions"
-            )
+        bodyFormulas = try Self.positioned(container, .bodyFormulas, "Invalid formula positions") {
+            StyledText.formulasAreValid($0, text: body)
         }
         // As for formulas, invalid link metadata fails closed, so a link is never silently lost.
-        bodyLinks = container.contains(.bodyLinks) ? try container.decode([LinkSpan].self, forKey: .bodyLinks) : []
         let length = body.utf16.count
-        guard bodyLinks.allSatisfy({
-            $0.start >= 0 && $0.start < $0.end && $0.end <= length && !$0.targetId.isEmpty
-        }) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .bodyLinks, in: container, debugDescription: "Invalid link positions"
-            )
+        bodyLinks = try Self.positioned(container, .bodyLinks, "Invalid link positions") {
+            $0.allSatisfy { $0.start >= 0 && $0.start < $0.end && $0.end <= length && !$0.targetId.isEmpty }
         }
-        bodyBlocks = container.contains(.bodyBlocks)
-            ? try container.decode([LineBlock].self, forKey: .bodyBlocks) : []
-        guard StyledText.blocksAreValid(bodyBlocks, text: body) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .bodyBlocks, in: container, debugDescription: "Invalid line type positions"
-            )
+        bodyBlocks = try Self.positioned(container, .bodyBlocks, "Invalid line type positions") {
+            StyledText.blocksAreValid($0, text: body)
         }
+    }
+
+    /// The metadata under `key`, empty when absent; metadata that does not fit the text fails the decode.
+    private static func positioned<Element: Decodable>(
+        _ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys, _ problem: String,
+        isValid: ([Element]) -> Bool
+    ) throws -> [Element] {
+        let values = container.contains(key) ? try container.decode([Element].self, forKey: key) : []
+        guard isValid(values) else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: problem)
+        }
+        return values
     }
 
     /// `bodyMarks` is written only when there are marks, so unformatted text keeps its earlier shape.

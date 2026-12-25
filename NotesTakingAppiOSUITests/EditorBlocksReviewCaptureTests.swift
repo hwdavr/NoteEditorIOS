@@ -27,12 +27,72 @@ final class EditorBlocksReviewCaptureTests: EditorJourneyTestCase {
         add(shot)
     }
 
+    // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161 note-editor#AC-162 note-editor#AC-187
+    func testAddOpensThePanelAndATileChangesTheLine() throws {
+        let body = try openBlocksReviewNote()
+        // The end of the last line.
+        let end = body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 340, dy: 150))
+        end.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        let add = app.buttons["editor_tool_add"]
+        add.tap()
+        let panel = app.descendants(matching: .any)["basic_blocks_panel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(add.isSelected)
+
+        add.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        add.tap()
+        app.buttons["editor_back"].tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(body.exists)
+
+        add.tap()
+        XCTAssertTrue(app.buttons["editor_block_heading_1"].waitForExistence(timeout: 5))
+        app.buttons["editor_block_heading_1"].tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(lines("heading_1").firstMatch.label,
+                       "Heading 1, Notes from Monday are in the shared folder.")
+
+        add.tap()
+        panel.swipeUp()
+        XCTAssertFalse(app.buttons["editor_block_code"].isEnabled)
+    }
+
+    // state:editor-blocks-panel-advanced keyboard-open:editor_body note-editor#AC-160 note-editor#AC-187
+    func testEditorBlocksPanelAdvanced() throws {
+        let body = try openBlocksReviewNote([
+            ("heading_1", "Goals"), ("paragraph", "Ship the update in January."), ("heading_2", "Scope"),
+            ("bulleted", "Both apps"), ("bulleted", "Shared content rules for every block type on each platform"),
+            ("heading_3", "Steps"), ("numbered", "Freeze the design"), ("numbered", "Test on a real device"),
+            ("heading_4", "From the review"), ("quote", "Keep the note as the writer left it")
+        ])
+        // As in the frame, the full stop is typed here, so an edit is waiting to sync.
+        let quote = lines("quote").firstMatch.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 340, dy: quote.midY)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        body.typeText(".")
+        app.buttons["editor_tool_add"].tap()
+        let panel = app.descendants(matching: .any)["basic_blocks_panel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        panel.swipeUp(velocity: .fast)
+        panel.swipeUp(velocity: .fast)
+        XCTAssertTrue(app.buttons["editor_block_pie_chart"].isHittable)
+        XCTAssertFalse(app.buttons["editor_block_pie_chart"].isEnabled)
+        Thread.sleep(forTimeInterval: 1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "editor-blocks-panel-advanced"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// The note of the keyboard frame in the shipped editor.
-    private func openBlocksReviewNote() throws -> XCUIElement {
-        let rows = [
-            ("heading_2", "Scope"), ("bulleted", "Both apps"), ("bulleted", "Shared content rules"),
-            ("paragraph", "Notes from Monday are in the shared folder.")
-        ]
+    private func openBlocksReviewNote(_ rows: [(String, String)] = [
+        ("heading_2", "Scope"), ("bulleted", "Both apps"), ("bulleted", "Shared content rules"),
+        ("paragraph", "Notes from Monday are in the shared folder.")
+    ]) throws -> XCUIElement {
         let blocks: [[String: Any]] = rows.enumerated().map { index, row in
             ["id": "\(index)", "type": row.0, "checked": false, "children": [["text": row.1, "marks": []]]]
         }

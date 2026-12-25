@@ -144,6 +144,7 @@
 		7A11C0DE0000000000000B10 /* EditorLinkBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11C0DE0000000000000A10 /* EditorLinkBar.swift */; };
 		58B4707C98B28EABEE3A7280 /* ChecklistBoxes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B6EC6A067B7C48324CCDF1 /* ChecklistBoxes.swift */; };
 		7B10C5A1E2D34F6098AB2D15 /* BlockText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B10C5A1E2D34F6098AB2D14 /* BlockText.swift */; };
+		7B10C5A1E2D34F6098AB5A10 /* EditorBlocksPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B10C5A1E2D34F6098AB5A11 /* EditorBlocksPanel.swift */; };
 		7B10C5A1E2D34F6098AB2D13 /* BlockLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B10C5A1E2D34F6098AB2D12 /* BlockLook.swift */; };
 		7B10C5A1E2D34F6098AB2D11 /* BlockDecorations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B10C5A1E2D34F6098AB2D10 /* BlockDecorations.swift */; };
 		7A11C0DE0000000000000B11 /* NoteEditorLinkActionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A11C0DE0000000000000A11 /* NoteEditorLinkActionTests.swift */; };
@@ -419,6 +420,7 @@
 		7A11C0DE0000000000000A10 /* EditorLinkBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/EditorLinkBar.swift; sourceTree = "<group>"; };
 		B1B6EC6A067B7C48324CCDF1 /* ChecklistBoxes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/ChecklistBoxes.swift; sourceTree = "<group>"; };
 		7B10C5A1E2D34F6098AB2D14 /* BlockText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/BlockText.swift; sourceTree = "<group>"; };
+		7B10C5A1E2D34F6098AB5A11 /* EditorBlocksPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/EditorBlocksPanel.swift; sourceTree = "<group>"; };
 		7B10C5A1E2D34F6098AB2D12 /* BlockLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/BlockLook.swift; sourceTree = "<group>"; };
 		7B10C5A1E2D34F6098AB2D10 /* BlockDecorations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Editor/BlockDecorations.swift; sourceTree = "<group>"; };
 		7A11C0DE0000000000000A11 /* NoteEditorLinkActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTakingAppiOSTests/NoteEditorLinkActionTests.swift; sourceTree = "<group>"; };
@@ -620,6 +622,7 @@
 				7A11C0DE0000000000000A10 /* EditorLinkBar.swift */,
 				B1B6EC6A067B7C48324CCDF1 /* ChecklistBoxes.swift */,
 				7B10C5A1E2D34F6098AB2D14 /* BlockText.swift */,
+				7B10C5A1E2D34F6098AB5A11 /* EditorBlocksPanel.swift */,
 				7B10C5A1E2D34F6098AB2D12 /* BlockLook.swift */,
 				7B10C5A1E2D34F6098AB2D10 /* BlockDecorations.swift */,
 				7A11C0DE0000000000000A06 /* LinkPickerScreen.swift */,
@@ -824,6 +827,7 @@
 				7A11C0DE0000000000000B10 /* EditorLinkBar.swift in Sources */,
 				58B4707C98B28EABEE3A7280 /* ChecklistBoxes.swift in Sources */,
 				7B10C5A1E2D34F6098AB2D15 /* BlockText.swift in Sources */,
+				7B10C5A1E2D34F6098AB5A10 /* EditorBlocksPanel.swift in Sources */,
 				7B10C5A1E2D34F6098AB2D13 /* BlockLook.swift in Sources */,
 				7B10C5A1E2D34F6098AB2D11 /* BlockDecorations.swift in Sources */,
 				7A11C0DE0000000000000B01 /* StyledText+Links.swift in Sources */,

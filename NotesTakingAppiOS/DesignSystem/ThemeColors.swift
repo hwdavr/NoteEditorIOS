@@ -15,6 +15,8 @@ enum ThemeColors {
     static let sheetButton = Color(red: 230 / 255, green: 232 / 255, blue: 245 / 255)
     /// The fill behind a callout block.
     static let calloutFill = Color(red: 231 / 255, green: 228 / 255, blue: 1)
+    /// The outline of a tile.
+    static let border = Color(red: 231 / 255, green: 227 / 255, blue: 246 / 255)
     static let selectedRow = Color(red: 237 / 255, green: 239 / 255, blue: 1)
     /// The scrim of the editor's frames.
     static let scrim = textPrimary.opacity(0.3)

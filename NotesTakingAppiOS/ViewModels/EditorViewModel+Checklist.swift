@@ -4,6 +4,17 @@ extension EditorViewModel {
     /// The Checklist tool shows as active while every line the cursor or selection touches is an item.
     var checklistActive: Bool { formatEnabled && state.body.isChecklist(state.selection) }
 
+    /// A note that stops being changeable has no panel to offer.
+    var blocksPanelShown: Bool { state.blocksPanelOpen && formatEnabled }
+
+    func showBlocksPanel(_ shown: Bool) { state.blocksPanelOpen = shown }
+
+    /// A tile of the blocks panel: every touched line takes the type, or becomes body text, and the panel closes.
+    func setBlockType(_ type: BlockType?) {
+        if formatEnabled { applyItems(state.body.settingBlockType(state.selection, to: type)) }
+        showBlocksPanel(false)
+    }
+
     /// The touched lines become items, or plain lines when all of them are items.
     func toggleChecklist() {
         guard formatEnabled else { return }

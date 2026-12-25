@@ -67,7 +67,9 @@ final class BlockDecorations {
             if let last = found.last, last.type == line.block.type, line.top <= last.bottom + 1 {
                 found[found.count - 1].bottom = line.bottom
             } else {
-                found.append(LineRun(type: line.block.type, top: line.top, bottom: line.bottom, trailing: line.trailing))
+                found.append(
+                    LineRun(type: line.block.type, top: line.top, bottom: line.bottom, trailing: line.trailing)
+                )
             }
         }
         while runs.count < found.count {

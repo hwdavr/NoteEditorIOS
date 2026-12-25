@@ -38,6 +38,32 @@ extension NoteEditorFormattingViewModelTests {
         #expect(!model.canUndo)
     }
 
+    /// note-editor#AC-161 note-editor#AC-162
+    @Test func aPanelTileChangesTheTouchedLinesAndClosesThePanel() async {
+        let model = checklist()
+        await model.load()
+        model.selectionChanged(.caret(5))
+        model.showBlocksPanel(true)
+        #expect(model.blocksPanelShown)
+        model.setBlockType(.heading2)
+        #expect(!model.blocksPanelShown)
+        #expect(model.state.body.blockType(.caret(5)) == .heading2)
+        model.setBlockType(nil)
+        #expect(model.state.body.blocks.isEmpty)
+        model.undo()
+        #expect(model.state.body.blocks.count == 1)
+    }
+
+    /// note-editor#AC-163
+    @Test func aReadOnlyNoteShowsNoPanelAndKeepsItsLines() async {
+        let model = checklist(items: [item(0)], access: .readOnly)
+        await model.load()
+        model.showBlocksPanel(true)
+        #expect(!model.blocksPanelShown)
+        model.setBlockType(.quote)
+        #expect(model.state.body.blocks == [item(0)])
+    }
+
     /// note-editor#AC-145 note-editor#AC-156
     @Test func aTickAloneIsStoredInTheDraftAndKeepsTheCursor() async {
         let drafts = NECovDraftRepository()

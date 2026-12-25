@@ -54,7 +54,7 @@ struct EditorToolbar: View {
 
     private func isEnabled(_ tool: Tool) -> Bool {
         switch tool {
-        case .format: model.formatEnabled
+        case .add, .format: model.formatEnabled
         case .checklist: model.formatEnabled
         case .link: model.linkEnabled
         case .undo: model.canUndo
@@ -64,7 +64,10 @@ struct EditorToolbar: View {
     }
 
     private func perform(_ tool: Tool) {
+        // Any other tool closes the blocks panel and then acts.
+        if tool != .add { model.showBlocksPanel(false) }
         switch tool {
+        case .add: model.showBlocksPanel(!model.blocksPanelShown)
         case .format: model.openFormatRow()
         case .checklist: model.toggleChecklist()
         case .link: model.openLinkPicker()
@@ -74,15 +77,26 @@ struct EditorToolbar: View {
         }
     }
 
+    private func stateText(_ tool: Tool, active: Bool, open: Bool) -> Text {
+        switch tool {
+        case .checklist: activeStateText(active)
+        case .add: activeStateText(open)
+        default: Text(verbatim: "")
+        }
+    }
+
     private var rail: some View {
         EditorScrollableRail(height: 48) {
             ForEach(Tool.allCases, id: \.self) { tool in
                 let enabled = isEnabled(tool)
+                let open = tool == .add && model.blocksPanelShown
                 let active = tool == .checklist && model.checklistActive
                 Button { perform(tool) } label: {
                     ZStack {
                         if active { ActiveToolTile() }
-                        if let icon = tool.icon {
+                        if open {
+                            OpenAddGlyph()
+                        } else if let icon = tool.icon {
                             Image(systemName: icon).font(.system(size: 18))
                         } else {
                             Text("editor_tool_format_glyph").font(.system(size: 16))
@@ -95,12 +109,20 @@ struct EditorToolbar: View {
                 .disabled(!enabled)
                 .opacity(enabled ? 1 : 0.38)
                 .accessibilityLabel(Text(tool.label))
-                .accessibilityValue(tool == .checklist ? activeStateText(active) : Text(verbatim: ""))
-                .selectedTrait(active)
+                .accessibilityValue(stateText(tool, active: active, open: open))
+                .selectedTrait(active || open)
                 .accessibilityIdentifier(tool.identifier)
             }
         }
         .foregroundStyle(ThemeColors.textPrimary)
+    }
+}
+
+/// Add while its panel is open: a white plus on a disc.
+private struct OpenAddGlyph: View {
+    var body: some View {
+        Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(ThemeColors.onPrimary)
+            .frame(width: 24, height: 24).background(ThemeColors.primary, in: Circle())
     }
 }
 

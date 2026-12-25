@@ -1,8 +1,8 @@
 #if DEBUG
 import SwiftUI
 
-// Review captures for block types (UI_contract.md of note-editor-blocks, the states without a keyboard). The keyboard
-// state is captured by EditorBlocksReviewCaptureTests.
+// Review captures for block types (UI_contract.md of note-editor-blocks). The keyboard state and the scrolled panel
+// are captured by EditorBlocksReviewCaptureTests.
 
 private struct ReviewLine {
     let text: String
@@ -69,13 +69,16 @@ private extension EditorReviewFixture {
 }
 
 // As in the frames, an edit is waiting to sync: the last full stop is typed, and the first to-do ticked, in the editor.
-#Preview("editor-blocks-ready") {
+@MainActor private func readyReview(panel: Bool = false) -> some View {
     editorReview(.blocksReady) { model in
         let text = model.state.body.text
         let end = text.utf16.count + 1
         model.bodyChanged(text: text + ".", selection: TextSelection(start: end, end: end))
+        if panel { model.showBlocksPanel(true) }
     }
 }
+#Preview("editor-blocks-ready") { readyReview() }
+#Preview("editor-blocks-panel") { readyReview(panel: true) }
 #Preview("editor-blocks-more") {
     editorReview(.blocksMore) { model in
         if let first = model.state.body.blocks.first { model.toggleTick(at: first.start) }

@@ -70,6 +70,8 @@ struct EditorState {
     /// Marks for the next typing at a cursor, set by a toggle or Body; `nil` follows the text around the cursor.
     var typingOverride: MarkSet?
     var formatRowOpen = false
+    /// The blocks panel below the toolbar, as the user left it; see `blocksPanelShown`.
+    var blocksPanelOpen = false
     var formulaSheet: FormulaSheetState?
     var linkPicker: LinkPickerViewModel?
     var linkNotice: LinkNotice?

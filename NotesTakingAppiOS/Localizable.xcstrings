@@ -1481,6 +1481,15 @@
     "editor_block_line_description": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%1$@, %2$@"}}}},
     "editor_number_marker": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%lld."}}}},
     "editor_bullet_marker": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "•"}}}, "shouldTranslate": false},
+    "editor_basic_blocks": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Basic blocks"}}}},
+    "editor_advanced_blocks": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Advanced blocks"}}}},
+    "editor_block_text": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Text"}}}},
+    "editor_block_code": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Code"}}}},
+    "editor_block_web_bookmark": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Web bookmark"}}}},
+    "editor_block_mermaid": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Mermaid"}}}},
+    "editor_block_bar_chart": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bar chart"}}}},
+    "editor_block_line_chart": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Line chart"}}}},
+    "editor_block_pie_chart": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Pie chart"}}}},
     "editor_checkbox_ticked": {
       "localizations": {
         "en": {

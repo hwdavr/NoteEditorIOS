@@ -9,6 +9,10 @@ struct EditorScreen: View {
 
     var body: some View {
         EditorContent(model: model, focused: $focused, bodyFocused: $bodyFocused)
+            // The panel takes the keyboard's place; a tap on the title or the text closes it.
+            .onChange(of: model.blocksPanelShown) { _, shown in if shown { dismissKeyboard() } }
+            .onChange(of: bodyFocused) { _, typing in if typing { model.showBlocksPanel(false) } }
+            .onChange(of: focused) { _, field in if field == .title { model.showBlocksPanel(false) } }
             .onChange(of: model.state.saveError) { _, failed in if failed { dismissKeyboard() } }
             .onChange(of: model.state.conflict) { _, step in if step != nil && step != .latest { dismissKeyboard() } }
             .onChange(of: model.state.leaveError) { _, failed in if failed { dismissKeyboard() } }
@@ -85,7 +89,7 @@ private struct EditorContent: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            Button(action: model.leave) { headerIcon("chevron.left") }
+            Button(action: goBack) { headerIcon("chevron.left") }
                 .accessibilityLabel(Text("editor_back_label")).accessibilityIdentifier("editor_back")
             EditorStatusSlot(status: model.topBarStatus)
             Button { focused.wrappedValue = nil; bodyFocused.wrappedValue = false; model.showMore(true) } label: {
@@ -99,6 +103,11 @@ private struct EditorContent: View {
         .padding(.horizontal, 3)
         .padding(.top, 4)
         .padding(.bottom, 5)
+    }
+
+    /// Back closes an open blocks panel before it leaves.
+    private func goBack() {
+        if model.blocksPanelShown { model.showBlocksPanel(false) } else { model.leave() }
     }
 
     /// While the skeleton shows, More is visible and inert.
@@ -129,6 +138,8 @@ private struct EditorContent: View {
             // The toolbar or format row stays above the keyboard while the body is focused; the title hides it.
             if focused.wrappedValue != .title {
                 let typing = bodyFocused.wrappedValue
+                // With the keyboard or the blocks panel below it, the band is only as tall as the rail.
+                let compact = typing || model.blocksPanelShown
                 VStack(spacing: 0) {
                     if toolbar {
                         if typing, let link = model.linkAtCursor {
@@ -138,9 +149,10 @@ private struct EditorContent: View {
                         EditorToolbar(model: model)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: typing ? 0 : 54, alignment: .top)
-                .padding(.top, typing ? 4 : 7)
-                .padding(.bottom, typing && toolbar ? 4 : 0)
+                .frame(maxWidth: .infinity, minHeight: compact ? 0 : 54, alignment: .top)
+                .padding(.top, compact ? 4 : 7)
+                .padding(.bottom, compact && toolbar ? 4 : 0)
+                if toolbar && model.blocksPanelShown { EditorBlocksPanel(onPick: model.setBlockType) }
             }
         }
         .accessibilityHidden(hasDialog)

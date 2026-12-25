@@ -57,7 +57,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         XCTAssertEqual(title.value as? String, Self.noteTitle, "The title changed in the pending-sync state")
         XCTAssertTrue(app.buttons["editor_more"].exists, "More is missing in the pending-sync state")
         assertTopBar(app.buttons["editor_back"])
-        assertToolbarDisabled()
+        assertOnlyUndoAvailable()
         assertWindowIs390x844()
         fixture.releaseHeldResponses()
     }
@@ -72,7 +72,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(title.exists, "The title is missing in the new pending-sync state")
         XCTAssertTrue(app.buttons["editor_more"].exists, "More is missing in the new pending-sync state")
         assertTopBar(app.buttons["editor_back"])
-        assertToolbarDisabled()
+        assertOnlyUndoAvailable()
         assertWindowIs390x844()
     }
 
@@ -146,6 +146,19 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         XCTAssertEqual(
             XCTWaiter.wait(for: [pending], timeout: 15), .completed, "The sync status never showed Pending sync"
         )
+    }
+
+    /// After a first edit Undo can act and Redo cannot; both sit in the bottom bar.
+    private func assertOnlyUndoAvailable() {
+        let undo = app.buttons["editor_tool_undo"]
+        let redo = app.buttons["editor_tool_redo"]
+        for tool in [undo, redo] {
+            XCTAssertTrue(tool.appears(within: 10), "\(tool) is missing")
+            XCTAssertTrue(Self.bottomBarCentreBand.contains(tool.frame.midY),
+                          "\(tool.identifier) centre y \(tool.frame.midY) is outside the bottom bar")
+        }
+        XCTAssertTrue(undo.isEnabled, "Undo is disabled after an edit")
+        XCTAssertFalse(redo.isEnabled, "Redo is enabled with nothing undone")
     }
 
     /// Drags from the body down across the keyboard, as the body keyboard-dismiss test does.

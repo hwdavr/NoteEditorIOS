@@ -6,17 +6,17 @@ import UIKit
 /// Checklist items through the production `EditorViewModel` and the real text view.
 extension NoteEditorFormattingViewModelTests {
     private func checklist(
-        _ body: String = "One\nTwo", items: [ChecklistItem] = [], access: EditorInitialNote.Access = .editable,
+        _ body: String = "One\nTwo", items: [LineBlock] = [], access: EditorInitialNote.Access = .editable,
         drafts: NECovDraftRepository = NECovDraftRepository(), repo: NECovSyncRepository? = nil
     ) -> EditorViewModel {
         makeModel(note: EditorInitialNote(
             id: "note-1", title: "Plan", body: body, access: access, isNew: false, isFavorite: false,
-            version: 1, content: "", bodyItems: items
+            version: 1, content: "", bodyBlocks: items
         ), drafts: drafts, repo: repo)
     }
 
-    private func item(_ start: Int, _ checked: Bool = false) -> ChecklistItem {
-        ChecklistItem(start: start, checked: checked)
+    private func item(_ start: Int, _ checked: Bool = false) -> LineBlock {
+        LineBlock(start: start, checked: checked)
     }
 
     /// note-editor#AC-142 note-editor#AC-143 note-editor#AC-144 note-editor#AC-155
@@ -26,15 +26,15 @@ extension NoteEditorFormattingViewModelTests {
         model.selectionChanged(.caret(5))
         #expect(!model.checklistActive)
         model.toggleChecklist()
-        #expect(model.state.body.items == [item(4)])
+        #expect(model.state.body.blocks == [item(4)])
         #expect(model.state.selection == .caret(5))
         #expect(model.checklistActive)
         model.toggleChecklist()
-        #expect(model.state.body.items.isEmpty)
+        #expect(model.state.body.blocks.isEmpty)
         model.undo()
-        #expect(model.state.body.items == [item(4)])
+        #expect(model.state.body.blocks == [item(4)])
         model.undo()
-        #expect(model.state.body.items.isEmpty)
+        #expect(model.state.body.blocks.isEmpty)
         #expect(!model.canUndo)
     }
 
@@ -46,7 +46,7 @@ extension NoteEditorFormattingViewModelTests {
         model.selectionChanged(.caret(6))
         model.toggleTick(at: 0)
         #expect(model.state.selection == .caret(6))
-        #expect(await settle { await drafts.entries["note-1"]?.bodyItems == [self.item(0, true)] })
+        #expect(await settle { await drafts.entries["note-1"]?.bodyBlocks == [self.item(0, true)] })
     }
 
     /// note-editor#AC-148
@@ -56,7 +56,7 @@ extension NoteEditorFormattingViewModelTests {
         model.toggleTick(at: 0)
         model.toggleChecklist()
         #expect(!model.backspaceAtStart())
-        #expect(model.state.body.items == [item(0, true)])
+        #expect(model.state.body.blocks == [item(0, true)])
         #expect(!model.checklistActive)
     }
 
@@ -65,7 +65,7 @@ extension NoteEditorFormattingViewModelTests {
         let model = checklist(items: [item(0)], repo: NECovSyncRepository(replies: [.conflict]))
         await model.load()
         model.toggleTick(at: 0)
-        #expect(await settle { model.state.draftText?.styledBody.items == [self.item(0, true)] })
+        #expect(await settle { model.state.draftText?.styledBody.blocks == [self.item(0, true)] })
     }
 
     /// note-editor#AC-150 note-editor#AC-151 note-editor#AC-152
@@ -78,20 +78,20 @@ extension NoteEditorFormattingViewModelTests {
 
         field.view.insertText("\n")
         await field.update()
-        #expect(model.state.body.items == [item(0, true), item(4)])
+        #expect(model.state.body.blocks == [item(0, true), item(4)])
 
         field.view.insertText("\n")
         await field.update()
         #expect(model.state.body.text == "One\n")
         #expect(field.view.text == "One\n")
-        #expect(model.state.body.items == [item(0, true)])
+        #expect(model.state.body.blocks == [item(0, true)])
         #expect(field.view.selectedRange == NSRange(location: 4, length: 0))
 
         await field.select(0)
         field.view.deleteBackward()
         await field.update()
         #expect(model.state.body.text == "One\n")
-        #expect(model.state.body.items.isEmpty)
+        #expect(model.state.body.blocks.isEmpty)
     }
 
     /// note-editor#AC-154
@@ -100,7 +100,7 @@ extension NoteEditorFormattingViewModelTests {
         await model.load()
         model.selectionChanged(.caret(3))
         model.bodyChanged(text: "One a\nb", selection: .caret(7), pasted: true)
-        #expect(model.state.body.items == [item(0, true), item(6)])
+        #expect(model.state.body.blocks == [item(0, true), item(6)])
     }
 
     /// note-editor#AC-145 note-editor#AC-149
@@ -127,7 +127,7 @@ extension NoteEditorFormattingViewModelTests {
 
         #expect(boxes[0].accessibilityActivate())
         await field.update()
-        #expect(model.state.body.items == [item(4, true), item(8, true)])
+        #expect(model.state.body.blocks == [item(4, true), item(8, true)])
         #expect(!field.view.isFirstResponder)
         let drawn = field.view.textStorage.attributes(at: 4, effectiveRange: nil)
         #expect(drawn[.strikethroughStyle] as? Int == NSUnderlineStyle.single.rawValue)
@@ -163,7 +163,7 @@ extension NoteEditorFormattingViewModelTests {
         #expect(!box.isEnabled)
         #expect(box.accessibilityTraits.contains(.notEnabled))
         #expect(!box.accessibilityActivate())
-        #expect(model.state.body.items == [item(0, true)])
+        #expect(model.state.body.blocks == [item(0, true)])
     }
 }
 

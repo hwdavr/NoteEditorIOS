@@ -28,7 +28,7 @@ struct StyledTextChecklistTests {
         for row in rows {
             let text = try #require(row.expected["text"] as? String)
             #expect(row.after.text == text, "text of \(row.name)")
-            #expect(try row.after.items == items(row.expected["items"]), "items of \(row.name)")
+            #expect(try row.after.blocks == items(row.expected["items"]), "items of \(row.name)")
             #expect(try row.afterSelection == selection(row.expected["selection"]), "selection of \(row.name)")
             if let replaces = row.expected["replacesField"] as? Bool {
                 #expect(row.replacesField == replaces, "field of \(row.name)")
@@ -54,13 +54,13 @@ struct StyledTextChecklistTests {
     /// note-editor#AC-155
     @Test func typedLineBreaksInOneRunRestoreEveryTick() throws {
         var history = EditHistory()
-        let first = StyledText(text: "abc", items: [ChecklistItem(start: 0, checked: true)])
+        let first = StyledText(text: "abc", blocks: [LineBlock(start: 0, checked: true)])
         let second = typed(first, at: 0, "\nabc")
         let third = typed(second, at: 1, "\n\nabc")
         history.record(old: first, before: .caret(0), new: second, after: .caret(1))
         history.record(old: second, before: .caret(1), new: third, after: .caret(2))
 
-        #expect(third.items.map(\.checked) == [false, false, true])
+        #expect(third.blocks.map(\.checked) == [false, false, true])
         var undone = third
         while let step = history.undo(undone) { undone = step.0 }
         #expect(undone == first)
@@ -77,7 +77,7 @@ struct StyledTextChecklistTests {
         )
         let ticked = body.togglingChecklist(.caret(1)).togglingTick(at: 0)
 
-        #expect(ticked.items == [ChecklistItem(start: 0, checked: true)])
+        #expect(ticked.blocks == [LineBlock(start: 0, checked: true)])
         #expect(ticked.spans == body.spans)
         #expect(ticked.links == body.links)
         #expect(ticked.formulas == body.formulas)
@@ -87,20 +87,20 @@ struct StyledTextChecklistTests {
 
     /// note-editor#AC-157
     @Test func formulaAndLinkChangesKeepItems() {
-        let item = [ChecklistItem(start: 0, checked: true)]
-        let body = StyledText(text: "ab", items: item)
+        let item = [LineBlock(start: 0, checked: true)]
+        let body = StyledText(text: "ab", blocks: item)
         let formula = body.insertingFormula(selection: .caret(2), source: "x", payload: "{}").0
 
-        #expect(formula.items == item)
-        #expect(formula.updatingFormula(offset: 2, source: "y", payload: "{}").items == item)
+        #expect(formula.blocks == item)
+        #expect(formula.updatingFormula(offset: 2, source: "y", payload: "{}").blocks == item)
         let toggled = body.toggling(.bold, selection: TextSelection(start: 0, end: 2), typingOverride: nil).text
-        #expect(toggled.items == item)
+        #expect(toggled.blocks == item)
     }
 
     /// note-editor#AC-144
     @Test func aChecklistIsActiveOnlyWhenEveryTouchedLineIsAnItem() {
         let body = StyledText(
-            text: "a\nb\nc", items: [ChecklistItem(start: 0, checked: true), ChecklistItem(start: 2, checked: false)]
+            text: "a\nb\nc", blocks: [LineBlock(start: 0, checked: true), LineBlock(start: 2, checked: false)]
         )
 
         #expect(body.isChecklist(TextSelection(start: 0, end: 3)))
@@ -112,7 +112,7 @@ struct StyledTextChecklistTests {
     /// note-editor#AC-145 note-editor#AC-146
     @Test func onlyTheLineWhoseTickChangedIsRedrawn() {
         let body = StyledText(
-            text: "one\ntwo", items: [ChecklistItem(start: 0, checked: false), ChecklistItem(start: 4, checked: false)]
+            text: "one\ntwo", blocks: [LineBlock(start: 0, checked: false), LineBlock(start: 4, checked: false)]
         )
         let ticked = body.togglingTick(at: 4)
 
@@ -125,13 +125,13 @@ struct StyledTextChecklistTests {
         let plain = #"{"id":"a","type":"paragraph","children":[{"text":"one","marks":[]}],"checked":false}"#
         let item = #"{"id":"b","type":"checkbox","children":[{"text":"two","marks":[]}],"checked":true}"#
         let document = try #require(NoteDocument(content: #"{"version":1,"blocks":[\#(plain),\#(item)]}"#))
-        #expect(document.styledText.items == [ChecklistItem(start: 4, checked: true)])
+        #expect(document.styledText.blocks == [LineBlock(start: 4, checked: true)])
 
         let saved = try document.saving(document.styledText.togglingChecklist(.caret(0)))
         let reread = try #require(NoteDocument(content: saved))
 
         #expect(reread.paragraphs.map(\.id) == ["a", "b"])
-        #expect(reread.paragraphs.map(\.checked) == [false, true])
+        #expect(reread.paragraphs.map { $0.block?.checked } == [false, true])
         let undone = try reread.saving(document.styledText)
         #expect(try json(undone) == json(#"{"version":1,"blocks":[\#(plain),\#(item)]}"#))
     }
@@ -141,23 +141,23 @@ struct StyledTextChecklistTests {
         let body = StyledText(
             text: "a\u{FFFC}\nb", formulas: [
                 FormulaElement(offset: 1, source: "x", originalPayload: #"{"type":"formula","source":"x"}"#)
-            ], items: [ChecklistItem(start: 0, checked: true)]
+            ], blocks: [LineBlock(start: 0, checked: true)]
         )
         let empty = try #require(NoteDocument(content: ""))
         let reread = try #require(NoteDocument(content: try empty.saving(body)))
-        #expect(reread.paragraphs.map(\.checked) == [true, nil])
-        #expect(reread.styledText.items == body.items)
+        #expect(reread.paragraphs.map { $0.block?.checked } == [true, nil])
+        #expect(reread.styledText.blocks == body.blocks)
         #expect(reread.styledText.formulas.map(\.source) == ["x"])
     }
 
     /// note-editor#AC-158
     @Test func draftTextKeepsItemsAndRefusesInvalidOnes() throws {
-        let body = StyledText(text: "a\nb", items: [ChecklistItem(start: 2, checked: true)])
+        let body = StyledText(text: "a\nb", blocks: [LineBlock(start: 2, checked: true)])
         let data = try JSONEncoder().encode(DraftText(title: "T", styledBody: body))
         #expect(try JSONDecoder().decode(DraftText.self, from: data).styledBody == body)
 
         let earlier = Data(#"{"title":"T","body":"a\nb"}"#.utf8)
-        #expect(try JSONDecoder().decode(DraftText.self, from: earlier).styledBody.items.isEmpty)
+        #expect(try JSONDecoder().decode(DraftText.self, from: earlier).styledBody.blocks.isEmpty)
         for start in [-1, 1, 4] {
             let broken = Data(#"{"title":"T","body":"a\nb","bodyItems":[{"start":\#(start),"checked":true}]}"#.utf8)
             #expect(throws: DecodingError.self) { try JSONDecoder().decode(DraftText.self, from: broken) }
@@ -168,7 +168,7 @@ struct StyledTextChecklistTests {
     @Test func anItemIsReadWithItsFormulasAsSource() {
         let body = StyledText(
             text: "a\nb\u{FFFC}c", formulas: [FormulaElement(offset: 3, source: "x^2", originalPayload: "{}")],
-            items: [ChecklistItem(start: 2, checked: false)]
+            blocks: [LineBlock(start: 2, checked: false)]
         )
         #expect(body.spokenLine(from: 2) == "bx^2c")
     }
@@ -183,7 +183,7 @@ struct StyledTextChecklistTests {
     }
 
     private func row(_ raw: [String: Any]) throws -> Row {
-        let before = StyledText(text: try #require(raw["text"] as? String), items: try items(raw["items"]))
+        let before = StyledText(text: try #require(raw["text"] as? String), blocks: try items(raw["items"]))
         let start = try selection(raw["selection"])
         let args = try #require(raw["args"] as? [String: Any])
         var after = before
@@ -193,14 +193,14 @@ struct StyledTextChecklistTests {
         case "toggle": after = before.togglingChecklist(start)
         case "tick": after = before.togglingTick(at: try #require(args["start"] as? Int))
         case "backspaceAtStart":
-            let ended = before.endingItemAtStart(start)
+            let ended = before.endingBlockAtStart(start)
             replacesField = ended != nil
             after = ended ?? before
         default:
             let text = try #require(args["newText"] as? String)
             let next = try selection(args["newSelection"])
             let pasted = try #require(args["pasted"] as? Bool)
-            let ended = pasted ? nil : before.endingItem(start, newText: text, newSelection: next)
+            let ended = pasted ? nil : before.endingBlock(start, newText: text, newSelection: next)
             replacesField = ended != nil
             after = ended ?? before.applyingEdit(newText: text, oldSelection: start, newSelection: next,
                                                  typingOverride: nil, pasted: pasted).text
@@ -216,9 +216,9 @@ struct StyledTextChecklistTests {
         return TextSelection(start: try #require(value["start"]), end: try #require(value["end"]))
     }
 
-    private func items(_ raw: Any?) throws -> [ChecklistItem] {
+    private func items(_ raw: Any?) throws -> [LineBlock] {
         try #require(raw as? [[String: Any]]).map {
-            ChecklistItem(start: try #require($0["start"] as? Int), checked: try #require($0["checked"] as? Bool))
+            LineBlock(start: try #require($0["start"] as? Int), checked: try #require($0["checked"] as? Bool))
         }
     }
 }

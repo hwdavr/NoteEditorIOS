@@ -121,9 +121,9 @@ struct FormattedTextView: UIViewRepresentable {
                     storage.endEditing()
                 }
             }
-            if !body.items.isEmpty || !rendered.items.isEmpty { style.applyLines(body, to: storage) }
+            if !body.blocks.isEmpty || !rendered.blocks.isEmpty { style.applyLines(body, to: storage) }
             // Room above the first line's checkbox; between lines the paragraph spacing leaves it.
-            let top = body.items.first?.start == 0 ? style.itemPadding : 0
+            let top = body.blocks.first?.start == 0 ? style.itemPadding : 0
             if view.textContainerInset.top != top { view.textContainerInset.top = top }
             rendered = body
             renderedToken = parent.replaceToken
@@ -136,7 +136,7 @@ struct FormattedTextView: UIViewRepresentable {
         /// The note's text and items as the view has them, with any word the input method still holds.
         func shownBody(in view: PlainTextView) -> StyledText {
             let body = parent.body
-            guard !body.items.isEmpty, view.text != body.text else { return body }
+            guard !body.blocks.isEmpty, view.text != body.text else { return body }
             return body.applyingEdit(newText: view.text, oldSelection: parent.selection,
                                      newSelection: Self.selection(of: view), typingOverride: nil).text
         }

@@ -17,7 +17,7 @@ extension EditorViewModel {
 
     /// Backspace before the note's first character, which changes no text. `false` when there was no item to end.
     func backspaceAtStart() -> Bool {
-        guard bodyEditingEnabled, let body = state.body.endingItemAtStart(state.selection) else { return false }
+        guard bodyEditingEnabled, let body = state.body.endingBlockAtStart(state.selection) else { return false }
         applyItems(body)
         return true
     }
@@ -25,7 +25,7 @@ extension EditorViewModel {
     /// Enter in a blank item, or Backspace at an item's start: the item ends, and the field shows the model's text
     /// again because the typed change is not made. `false` for any other change.
     func endItem(text: String, selection: TextSelection) -> Bool {
-        guard let body = state.body.endingItem(state.selection, newText: text, newSelection: selection) else {
+        guard let body = state.body.endingBlock(state.selection, newText: text, newSelection: selection) else {
             return false
         }
         state.replaceToken += 1

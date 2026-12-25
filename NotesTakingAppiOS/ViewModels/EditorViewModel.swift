@@ -17,7 +17,7 @@ struct EditorInitialNote: Sendable, StyledBodyContent {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
-    var bodyItems: [ChecklistItem] = []
+    var bodyBlocks: [LineBlock] = []
 }
 
 struct EditorDependencies: Sendable {
@@ -217,7 +217,7 @@ final class EditorViewModel {
     private var blankNew: Bool {
         sync.version == nil && sync.sent == nil
             && state.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && state.body.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.body.items.isEmpty
+            && state.body.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.body.blocks.isEmpty
     }
 
     /// Writes are serialized; `true` once the current text and sync data are stored.

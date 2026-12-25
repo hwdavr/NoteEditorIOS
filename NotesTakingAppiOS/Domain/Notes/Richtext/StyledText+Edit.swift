@@ -107,7 +107,7 @@ extension StyledText {
             affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count,
             formulas: keptFormulas,
             links: Self.normalizedLinks(Self.shiftedLinks(links, by: change), units: new),
-            items: Self.normalizedItems(shiftedItems(by: change, inserted: new[inserted], pasted: pasted), units: new)
+            blocks: Self.normalizedBlocks(shiftedBlocks(by: change, inserted: new[inserted], pasted: pasted), units: new)
         )
         return StyledEdit(
             text: edited, typingOverride: continuesLine ? marks : nil,
@@ -131,7 +131,7 @@ extension StyledText {
             return nil
         }
         let result = StyledText(text: next, spans: edited.spans, formulas: kept + [formula], links: edited.links,
-                                items: edited.items)
+                                blocks: edited.blocks)
         return (result, cursor)
     }
 
@@ -141,7 +141,7 @@ extension StyledText {
         let updated = formulas.map {
             $0.offset == offset ? FormulaElement(offset: offset, source: source, originalPayload: payload) : $0
         }
-        return StyledText(text: text, spans: spans, formulas: updated, links: links, items: items)
+        return StyledText(text: text, spans: spans, formulas: updated, links: links, blocks: blocks)
     }
 
     /// An edit known only as the new text: the changed range is the one left after the longest common start and end.

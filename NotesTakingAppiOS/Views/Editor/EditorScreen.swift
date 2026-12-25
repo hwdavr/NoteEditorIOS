@@ -247,7 +247,7 @@ private struct EditorPage: View {
     }
 
     @ViewBuilder private var hiddenBody: some View {
-        if model.state.body.items.isEmpty {
+        if model.state.body.blocks.isEmpty {
             Text(model.state.body.text + " ").font(.system(size: bodySize)).lineSpacing(7).padding(.vertical, 3.5)
         } else {
             ChecklistText(text: model.state.body, style: MarkStyle(size: bodySize, lineSpacing: 7))
@@ -256,7 +256,7 @@ private struct EditorPage: View {
 
     private func editor(lineSpacing: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            if model.state.body.isEmpty && model.state.body.items.isEmpty {
+            if model.state.body.isEmpty && model.state.body.blocks.isEmpty {
                 Text("editor_body_placeholder").foregroundStyle(ThemeColors.textSecondary)
                     .allowsHitTesting(false)
             }

@@ -106,8 +106,8 @@ struct StyledLine: Sendable {
     let text: String
     let spans: [MarkSpan]
     let links: [LinkSpan]
-    /// The tick of a checklist item; `nil` for a plain line.
-    var checked: Bool?
+    /// The type of a line that is not body text, with its start at 0; `nil` for body text.
+    var block: LineBlock?
 }
 
 struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
@@ -115,7 +115,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     let spans: [MarkSpan]
     let formulas: [FormulaElement]
     let links: [LinkSpan]
-    let items: [ChecklistItem]
+    let blocks: [LineBlock]
     /// UTF-16 length of `text`.
     let length: Int
 
@@ -127,7 +127,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     /// back to the earlier span, equal neighbours merged and line breaks removed from spans.
     init(
         text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = [], links: [LinkSpan] = [],
-        items: [ChecklistItem] = []
+        blocks: [LineBlock] = []
     ) {
         self.text = text
         let units = Array(text.utf16)
@@ -136,20 +136,20 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
         precondition(Self.formulasAreValid(formulas, text: text))
         self.formulas = formulas.sorted { $0.offset < $1.offset }
         self.links = links.isEmpty ? [] : Self.normalizedLinks(links, units: units)
-        self.items = items.isEmpty ? [] : Self.normalizedItems(items, units: units)
+        self.blocks = blocks.isEmpty ? [] : Self.normalizedBlocks(blocks, units: units)
     }
 
     /// Callers guarantee that `spans` already satisfy the invariants.
     private init(
         trusted text: String, length: Int, spans: [MarkSpan], formulas: [FormulaElement], links: [LinkSpan],
-        items: [ChecklistItem]
+        blocks: [LineBlock]
     ) {
         self.text = text
         self.length = length
         self.spans = spans
         self.formulas = formulas
         self.links = links
-        self.items = items
+        self.blocks = blocks
     }
 
     private static let lineBreak = UInt16(0x0A)
@@ -209,7 +209,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
         var result: [StyledLine] = []
         var lineStart = 0
         var index = 0
-        let ticks = Dictionary(uniqueKeysWithValues: items.map { ($0.start, $0.checked) })
+        let typed = Dictionary(uniqueKeysWithValues: blocks.map { ($0.start, $0.moved(to: 0)) })
         while lineStart <= units.count {
             var lineEnd = lineStart
             while lineEnd < units.count && units[lineEnd] != Self.lineBreak { lineEnd += 1 }
@@ -221,7 +221,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
             }
             let line = String(decoding: units[lineStart..<lineEnd], as: UTF16.self)
             result.append(StyledLine(text: line, spans: lineSpans, links: links(in: lineStart..<lineEnd),
-                                     checked: ticks[lineStart]))
+                                     block: typed[lineStart]))
             lineStart = lineEnd + 1
         }
         return result
@@ -235,19 +235,19 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
             trusted: text + separator + other.text, length: shift + other.length, spans: spans + moved,
             formulas: formulas + other.formulas.map { $0.shifted(by: shift) },
             links: links + other.links.map { $0.shifted(by: shift) },
-            items: items + other.items.map { $0.shifted(by: shift) }
+            blocks: blocks + other.blocks.map { $0.shifted(by: shift) }
         )
     }
 
     /// The same marks over replaced text of the same length.
     func with(text newText: String) -> StyledText {
-        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas, links: links, items: items)
+        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas, links: links, blocks: blocks)
     }
 
-    /// The same text with other checklist items.
-    func with(items newItems: [ChecklistItem]) -> StyledText {
+    /// The same text with other line types.
+    func with(blocks newItems: [LineBlock]) -> StyledText {
         StyledText(trusted: text, length: length, spans: spans, formulas: formulas, links: links,
-                   items: Self.normalizedItems(newItems, units: Array(text.utf16)))
+                   blocks: Self.normalizedBlocks(newItems, units: Array(text.utf16)))
     }
 
     // MARK: Lookups
@@ -350,7 +350,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     func replacing(
         affected: Range<Int>, with pieces: [MarkSpan], shift: Int, text newText: String, length newLength: Int,
         formulas newFormulas: [FormulaElement]? = nil, links newLinks: [LinkSpan]? = nil,
-        items newItems: [ChecklistItem]? = nil
+        blocks newItems: [LineBlock]? = nil
     ) -> StyledText {
         var result = spans
         result.replaceSubrange(affected, with: pieces)
@@ -373,6 +373,6 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
             }
         }
         return StyledText(trusted: newText, length: newLength, spans: result, formulas: newFormulas ?? formulas,
-                          links: newLinks ?? links, items: newItems ?? items)
+                          links: newLinks ?? links, blocks: newItems ?? blocks)
     }
 }

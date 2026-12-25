@@ -40,12 +40,12 @@ struct NoteEditorDocumentCoverageTests {
             if let lines = entry["lines"] as? [String] {
                 #expect(parsed?.paragraphs.map(\.text) == lines, "lines of \(name)")
             }
-            if let checked = entry["checked"] as? [Any] {
-                let expected = checked.map { $0 as? Bool }
-                #expect(parsed?.paragraphs.map(\.checked) == expected, "ticks of \(name)")
+            if entry["checked"] != nil || entry["types"] != nil {
+                let expected = Self.expectedBlocks(entry, lines: parsed?.paragraphs.count ?? 0)
+                #expect(parsed?.paragraphs.map(\.block) == expected, "types of \(name)")
                 let document = try #require(parsed)
                 let reread = NoteDocument(content: try document.saving(document.styledText))
-                #expect(reread?.paragraphs.map(\.checked) == expected, "saved ticks of \(name)")
+                #expect(reread?.paragraphs.map(\.block) == expected, "saved types of \(name)")
             }
             if let links = entry["links"] as? [[[String: String]]] {
                 #expect(parsed?.paragraphs.map(Self.links) == links.map(Self.expectedLinks), "links of \(name)")
@@ -58,6 +58,19 @@ struct NoteEditorDocumentCoverageTests {
             } else if let parsed {
                 #expect(parsed.paragraphs.allSatisfy { $0.spans.isEmpty }, "unmarked \(name)")
             }
+        }
+    }
+
+    /// `types` lists each line's stored type, null for body text; without it a listed tick still means a to-do.
+    private static func expectedBlocks(_ entry: [String: Any], lines: Int) -> [LineBlock?] {
+        let checked = entry["checked"] as? [Any] ?? []
+        let types = entry["types"] as? [Any] ?? []
+        let closed = entry["closed"] as? [Int] ?? []
+        return (0..<lines).map { line in
+            let tick = line < checked.count ? checked[line] as? Bool : nil
+            let name = line < types.count ? types[line] as? String : nil
+            let type = name.flatMap(BlockType.init(storedName:)) ?? (tick == nil ? nil : .todo)
+            return type.map { LineBlock(start: 0, checked: tick ?? false, type: $0, isOpen: !closed.contains(line)) }
         }
     }
 

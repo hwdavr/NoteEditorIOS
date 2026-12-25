@@ -45,7 +45,7 @@ extension StyledText {
         for (lower, upper) in zip(ordered, ordered.dropFirst())
         where marks(at: lower) != old.marks(at: lower - shift)
             || (link(on: lower) == nil) != (old.link(on: lower - shift) == nil)
-            || (item(containing: lower)?.checked == true) != (old.item(containing: lower - shift)?.checked == true) {
+            || (block(containing: lower)?.checked == true) != (old.block(containing: lower - shift)?.checked == true) {
             result.append(lower..<upper)
         }
         return result

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Stored content the editor can write back without losing anything: empty content, text that is not a JSON object
-/// or array, or a version-1 document of unchecked paragraphs and checklist items whose children carry only text and
+/// or array, or a version-1 document of paragraphs and basic blocks whose children carry only text and
 /// the five marks.
 struct NoteDocument: Equatable, Sendable {
     struct Paragraph: Equatable, Sendable {
@@ -12,12 +12,12 @@ struct NoteDocument: Equatable, Sendable {
         let spans: [MarkSpan]
         let formulas: [FormulaElement]
         let links: [LinkSpan]
-        /// The tick of a checklist item; `nil` for a plain line.
-        let checked: Bool?
+        /// The type of a line that is not body text, with its start at 0; `nil` for body text.
+        let block: LineBlock?
 
         init(
             id: String?, text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = [],
-            links: [LinkSpan] = [], checked: Bool? = nil
+            links: [LinkSpan] = [], block: LineBlock? = nil
         ) {
             self.id = id
             self.text = text
@@ -25,7 +25,7 @@ struct NoteDocument: Equatable, Sendable {
             self.spans = styled.spans
             self.formulas = styled.formulas
             self.links = styled.links
-            self.checked = checked
+            self.block = block
         }
     }
 
@@ -40,9 +40,9 @@ struct NoteDocument: Equatable, Sendable {
         var spans: [MarkSpan] = []
         var formulas: [FormulaElement] = []
         var links: [LinkSpan] = []
-        var items: [ChecklistItem] = []
+        var blocks: [LineBlock] = []
         for paragraph in paragraphs {
-            if let checked = paragraph.checked { items.append(ChecklistItem(start: offset, checked: checked)) }
+            if let block = paragraph.block { blocks.append(block.moved(to: offset)) }
             links += paragraph.links.map { $0.shifted(by: offset) }
             spans += paragraph.spans.map {
                 MarkSpan(start: $0.start + offset, end: $0.end + offset, marks: $0.marks)
@@ -50,7 +50,7 @@ struct NoteDocument: Equatable, Sendable {
             formulas += paragraph.formulas.map { $0.shifted(by: offset) }
             offset += paragraph.text.utf16.count + 1
         }
-        return StyledText(text: text, spans: spans, formulas: formulas, links: links, items: items)
+        return StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks)
     }
 
     /// `nil` for rich, unknown, malformed or ambiguous content, which must stay read-only.
@@ -116,7 +116,7 @@ struct NoteDocument: Equatable, Sendable {
 
     /// Preserve original formula JSON verbatim, including unknown fields and numeric precision.
     private func savingFormulas(_ styled: StyledText, newID: () -> String) throws -> String {
-        let ordinary = StyledText(text: styled.text, spans: styled.spans, links: styled.links, items: styled.items)
+        let ordinary = StyledText(text: styled.text, spans: styled.spans, links: styled.links, blocks: styled.blocks)
         let template = try saving(ordinary, newID: newID)
         guard let root = try JSONSerialization.jsonObject(with: Data(template.utf8)) as? [String: Any],
               let blocks = root["blocks"] as? [[String: Any]] else {
@@ -161,7 +161,8 @@ struct NoteDocument: Equatable, Sendable {
             if children.isEmpty { children.append(try Self.encodedString(SavedChild(text: ""), using: encoder)) }
             let encodedID = try Self.encodedBlockID(blocks[index], using: encoder)
             result.append("{\"id\":\(encodedID),\"type\":\"\(SavedBlock.type(of: line))\",\"children\":["
-                + children.joined(separator: ",") + "],\"checked\":\(line.checked ?? false)}")
+                + children.joined(separator: ",") + "],\"checked\":\(line.block?.checked ?? false)"
+                + (SavedBlock.expanded(of: line).map { ",\"expanded\":\($0)" } ?? "") + "}")
             offset += units.count + 1
         }
         return "{\"version\":1,\"blocks\":[" + result.joined(separator: ",") + "]}"
@@ -180,7 +181,7 @@ struct NoteDocument: Equatable, Sendable {
     }
 
     private static func paragraph(_ block: [String: Any], raw: String) -> Paragraph? {
-        guard Set(block.keys).isSubset(of: ["id", "type", "children", "checked"]),
+        guard Set(block.keys).isSubset(of: ["id", "type", "children", "checked", "expanded"]),
               let id = block["id"] as? String, !id.isEmpty,
               let kind = lineKind(block),
               let children = block["children"] as? [[String: Any]],
@@ -211,7 +212,7 @@ struct NoteDocument: Equatable, Sendable {
                 offset += length
             }
         }
-        return Paragraph(id: id, text: text, spans: spans, formulas: formulas, links: links, checked: kind.checked)
+        return Paragraph(id: id, text: text, spans: spans, formulas: formulas, links: links, block: kind.block)
     }
 
     /// A child with `text`, an optional array of distinct known mark names and an optional note link; anything else
@@ -250,18 +251,23 @@ struct NoteDocument: Equatable, Sendable {
         }
     }
 
-    /// A paragraph is never ticked; a checklist item is ticked or not. `nil` for any other block.
-    private static func lineKind(_ block: [String: Any]) -> (checked: Bool?, Void)? {
-        var ticked = false
-        if let value = block["checked"] {
-            guard let number = value as? NSNumber, isBoolean(number) else { return nil }
-            ticked = number.boolValue
-        }
-        switch block["type"] as? String {
-        case SavedBlock.paragraph where !ticked: return (nil, ())
-        case SavedBlock.checkbox: return (ticked, ())
-        default: return nil
-        }
+    /// A line is body text or a basic block. Only a to-do is ticked, and only a toggle says whether it is open.
+    /// `nil` for any other block.
+    private static func lineKind(_ block: [String: Any]) -> (block: LineBlock?, Void)? {
+        guard let name = block["type"] as? String,
+              let ticked = flag(block, "checked", default: false),
+              let open = flag(block, "expanded", default: true) else { return nil }
+        let type = BlockType(storedName: name)
+        guard type != nil || name == SavedBlock.paragraph, type == .todo || !ticked,
+              type == .toggle || block["expanded"] == nil else { return nil }
+        return (type.map { LineBlock(start: 0, checked: ticked, type: $0, isOpen: open) }, ())
+    }
+
+    /// The boolean under `key`, or `missing` when there is none; `nil` when the value is not a boolean.
+    private static func flag(_ block: [String: Any], _ key: String, default missing: Bool) -> Bool? {
+        guard let value = block[key] else { return missing }
+        guard let number = value as? NSNumber, isBoolean(number) else { return nil }
+        return number.boolValue
     }
 
     private static func isBoolean(_ number: NSNumber) -> Bool {
@@ -284,21 +290,26 @@ private struct SavedChild: Encodable {
 
 private struct SavedBlock: Encodable {
     static let paragraph = "paragraph"
-    static let checkbox = "checkbox"
-
     let id: String
     let type: String
     let children: [SavedChild]
     let checked: Bool
+    /// Written for a toggle only.
+    let expanded: Bool?
 
     init(id: String, line: StyledLine) {
         self.id = id
         type = Self.type(of: line)
         children = NoteDocument.children(of: line)
-        checked = line.checked ?? false
+        checked = line.block?.checked ?? false
+        expanded = Self.expanded(of: line)
     }
 
-    static func type(of line: StyledLine) -> String { line.checked == nil ? paragraph : checkbox }
+    static func expanded(of line: StyledLine) -> Bool? {
+        line.block.flatMap { $0.type == .toggle ? $0.isOpen : nil }
+    }
+
+    static func type(of line: StyledLine) -> String { line.block?.type.rawValue ?? paragraph }
 }
 
 private struct SavedDocument: Encodable {

@@ -116,7 +116,7 @@ final class EditorBodyView: UIView {
 
     func placeBoxes() {
         let body = shownBody()
-        let visible = body.items.isEmpty ? [] : visibleItems(of: body)
+        let visible = body.todos.isEmpty ? [] : visibleItems(of: body)
         while boxes.count < visible.count {
             let box = ChecklistBoxControl()
             overlay.addSubview(box)
@@ -147,14 +147,14 @@ final class EditorBodyView: UIView {
     }
 
     /// The items on screen with the caret box at each one's start.
-    private func visibleItems(of body: StyledText) -> [(ChecklistItem, CGRect)] {
+    private func visibleItems(of body: StyledText) -> [(LineBlock, CGRect)] {
         let shown = textView.bounds
         guard shown.height > 0,
               let top = textView.closestPosition(to: CGPoint(x: shown.midX, y: shown.minY)),
               let bottom = textView.closestPosition(to: CGPoint(x: shown.midX, y: shown.maxY)) else { return [] }
         let first = body.lineStart(of: min(offset(of: top), body.length))
         let last = offset(of: bottom)
-        return body.items.filter { $0.start >= first && $0.start <= last }.compactMap { item in
+        return body.todos.filter { $0.start >= first && $0.start <= last }.compactMap { item in
             textView.position(from: textView.beginningOfDocument, offset: item.start).map {
                 (item, lineRect(at: $0, blank: body.lineRange(from: item.start).isEmpty))
             }
@@ -204,7 +204,7 @@ struct ChecklistText: View {
     }
 
     private var blocks: [Block] {
-        guard !text.items.isEmpty else { return [Block(id: 0, checked: nil, text: text)] }
+        guard !text.todos.isEmpty else { return [Block(id: 0, checked: nil, text: text)] }
         var result: [Block] = []
         var plainStart: Int?
         var start = 0
@@ -214,7 +214,7 @@ struct ChecklistText: View {
         }
         while start <= text.length {
             let line = text.lineRange(from: start)
-            if let item = text.item(containing: start) {
+            if let item = text.block(containing: start), item.type == .todo {
                 endPlain(at: max(start - 1, 0))
                 result.append(Block(id: start, checked: item.checked, text: text.slice(line)))
             } else if plainStart == nil {

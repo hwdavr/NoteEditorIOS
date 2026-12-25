@@ -61,7 +61,7 @@ struct MarkStyle {
 
     /// Sets the lines of items in and spaces them, touching only the lines that change.
     func applyLines(_ body: StyledText, to storage: NSMutableAttributedString) {
-        let starts = Set(body.items.map(\.start))
+        let starts = Set(body.todos.map(\.start))
         var start = 0
         while start < body.length {
             let next = min(body.lineRange(from: start).upperBound + 1, body.length)
@@ -79,11 +79,11 @@ struct MarkStyle {
     /// What typing at `offset` looks like, in an item included.
     func typingAttributes(_ marks: MarkSet, in body: StyledText, at offset: Int) -> [NSAttributedString.Key: Any] {
         var result = attributes(for: marks)
-        guard !body.items.isEmpty else { return result }
-        let item = body.item(containing: offset)
+        guard !body.blocks.isEmpty else { return result }
+        let item = body.block(containing: offset).flatMap { $0.type == .todo ? $0 : nil }
         let next = body.lineRange(from: body.lineStart(of: offset)).upperBound + 1
         result[.paragraphStyle] = paragraph(
-            item: item != nil, nextIsItem: next <= body.length && body.items.contains { $0.start == next }
+            item: item != nil, nextIsItem: next <= body.length && body.todos.contains { $0.start == next }
         )
         if item?.checked == true { result.merge(tickedAttributes) { $1 } }
         return result
@@ -119,7 +119,7 @@ struct MarkStyle {
             storage.addAttribute(.attachment, value: FormulaFallbackAttachment(
                 source: formula.source, fontSize: size, offset: formula.offset, onTap: onFormulaTap,
                 formulaModel: formulaModelForSource?(formula.source),
-                dimmed: body.item(containing: formula.offset)?.checked == true
+                dimmed: body.block(containing: formula.offset)?.checked == true
             ),
                                  range: NSRange(location: formula.offset, length: 1))
         }
@@ -150,7 +150,7 @@ struct MarkStyle {
                 piece.foregroundColor = ThemeColors.primary
                 piece.underlineStyle = .single
             }
-            if body.item(containing: lower)?.checked == true {
+            if body.block(containing: lower)?.checked == true {
                 piece.foregroundColor = ThemeColors.textSecondary
                 piece.strikethroughStyle = .single
             }

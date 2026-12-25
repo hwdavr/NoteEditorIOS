@@ -9,12 +9,12 @@ struct EditorDraft: Equatable, Sendable, StyledBodyContent {
     var bodyMarks: [MarkSpan] = []
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
-    var bodyItems: [ChecklistItem] = []
+    var bodyBlocks: [LineBlock] = []
 
     init(
         title: String, body: String, generation: UInt64, sync: DraftSync? = nil,
         bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [], bodyLinks: [LinkSpan] = [],
-        bodyItems: [ChecklistItem] = []
+        bodyBlocks: [LineBlock] = []
     ) {
         self.title = title
         self.body = body
@@ -23,13 +23,13 @@ struct EditorDraft: Equatable, Sendable, StyledBodyContent {
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
         self.bodyLinks = bodyLinks
-        self.bodyItems = bodyItems
+        self.bodyBlocks = bodyBlocks
     }
 
     init(title: String, styledBody: StyledText, generation: UInt64, sync: DraftSync? = nil) {
         self.init(title: title, body: styledBody.text, generation: generation, sync: sync,
                   bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas, bodyLinks: styledBody.links,
-                  bodyItems: styledBody.items)
+                  bodyBlocks: styledBody.blocks)
     }
 }
 
@@ -62,11 +62,11 @@ protocol StyledBodyContent {
     var bodyMarks: [MarkSpan] { get }
     var bodyFormulas: [FormulaElement] { get }
     var bodyLinks: [LinkSpan] { get }
-    var bodyItems: [ChecklistItem] { get }
+    var bodyBlocks: [LineBlock] { get }
 }
 
 extension StyledBodyContent {
     var styledBody: StyledText {
-        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks, items: bodyItems)
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks, blocks: bodyBlocks)
     }
 }

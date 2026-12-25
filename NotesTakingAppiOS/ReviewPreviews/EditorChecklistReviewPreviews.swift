@@ -14,15 +14,15 @@ private extension EditorReviewFixture {
         let intro = "Before the release:"
         let body = ([intro] + items + ["Notes from Monday are in the shared folder."]).joined(separator: "\n")
         var start = intro.utf16.count + 1
-        var positions: [ChecklistItem] = []
+        var positions: [LineBlock] = []
         for item in items {
-            positions.append(ChecklistItem(start: start, checked: ticked && positions.isEmpty))
+            positions.append(LineBlock(start: start, checked: ticked && positions.isEmpty))
             start += item.utf16.count + 1
         }
         let bold = positions[2].start
         return EditorReviewFixture(
             title: "Launch plan", body: body, bodyMarks: [MarkSpan(start: bold, end: bold + 4, marks: .bold)],
-            bodyItems: positions, access: access
+            bodyBlocks: positions, access: access
         )
     }
 }
@@ -30,7 +30,7 @@ private extension EditorReviewFixture {
 // The first item is ticked in the editor, so the note is pending and Undo is available, as in the frame.
 #Preview("editor-checklist-ready") {
     editorReview(.checklist(ticked: false)) { model in
-        if let first = model.state.body.items.first { model.toggleTick(at: first.start) }
+        if let first = model.state.body.blocks.first { model.toggleTick(at: first.start) }
     }
 }
 #Preview("editor-checklist-readonly") { editorReview(.checklist(access: .readOnly)) }

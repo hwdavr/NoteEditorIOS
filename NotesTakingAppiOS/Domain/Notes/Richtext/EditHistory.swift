@@ -8,7 +8,7 @@ struct EditHistory {
         var formulas: [FormulaElement]
         var links: [LinkSpan]
         /// Both ends count: an item starts at an offset, so one may sit on either edge of the change.
-        var items: [ChecklistItem]
+        var blocks: [LineBlock]
 
         init(_ body: StyledText, range: Range<Int>, marksOnly: Bool) {
             text = marksOnly ? "" : (body.text as NSString).substring(
@@ -16,7 +16,7 @@ struct EditHistory {
             )
             formulas = body.formulas.filter { range.contains($0.offset) }.map { $0.shifted(by: -range.lowerBound) }
             links = body.links(in: range)
-            items = body.items.filter { $0.start >= range.lowerBound && $0.start <= range.upperBound }
+            blocks = body.blocks.filter { $0.start >= range.lowerBound && $0.start <= range.upperBound }
                 .map { $0.shifted(by: -range.lowerBound) }
             spans = body.spans.compactMap { span in
                 let start = max(span.start, range.lowerBound)
@@ -36,7 +36,7 @@ struct EditHistory {
             spans += other.shifted(by: length)
             formulas += other.formulas.map { $0.shifted(by: length) }
             links += other.links.map { $0.shifted(by: length) }
-            items = items.filter { $0.start < length } + other.items.map { $0.shifted(by: length) }
+            blocks = blocks.filter { $0.start < length } + other.blocks.map { $0.shifted(by: length) }
             text += other.text
         }
     }
@@ -77,10 +77,10 @@ struct EditHistory {
             let links = body.links.compactMap { $0.clipped(to: 0..<start) }
                 + body.links.compactMap { $0.clipped(to: end..<max(end, body.length))?.shifted(by: shift) }
                 + slice.links.map { $0.shifted(by: start) }
-            let items = body.items.filter { $0.start < start }
-                + body.items.filter { $0.start > end }.map { $0.shifted(by: shift) }
-                + slice.items.map { $0.shifted(by: start) }
-            return StyledText(text: text, spans: spans, formulas: formulas, links: links, items: items)
+            let blocks = body.blocks.filter { $0.start < start }
+                + body.blocks.filter { $0.start > end }.map { $0.shifted(by: shift) }
+                + slice.blocks.map { $0.shifted(by: start) }
+            return StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks)
         }
     }
 
@@ -114,7 +114,7 @@ struct EditHistory {
         let differences = old.formulas.filter { !new.formulas.contains($0) }
             + new.formulas.filter { !old.formulas.contains($0) }
         let relinked = old.links.filter { !new.links.contains($0) } + new.links.filter { !old.links.contains($0) }
-        let relisted = (old.items.filter { !new.items.contains($0) } + new.items.filter { !old.items.contains($0) })
+        let relisted = (old.blocks.filter { !new.blocks.contains($0) } + new.blocks.filter { !old.blocks.contains($0) })
             .map(\.start)
         let starts = differences.map(\.offset) + relinked.map(\.start) + relisted + [selection.start]
         let ends = differences.map { $0.offset + 1 } + relinked.map(\.end) + relisted + [selection.end]

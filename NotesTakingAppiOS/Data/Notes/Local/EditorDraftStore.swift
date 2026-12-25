@@ -27,20 +27,20 @@ private struct EditorDraftPayload: Codable {
     let bodyMarks: [MarkSpan]
     let bodyFormulas: [FormulaElement]
     let bodyLinks: [LinkSpan]
-    let bodyItems: [ChecklistItem]
+    let bodyBlocks: [LineBlock]
     let generation: UInt64
     var sync: DraftSync?
 
     init(
         title: String, body: String, bodyMarks: [MarkSpan], bodyFormulas: [FormulaElement],
-        bodyLinks: [LinkSpan], bodyItems: [ChecklistItem], generation: UInt64, sync: DraftSync?
+        bodyLinks: [LinkSpan], bodyBlocks: [LineBlock], generation: UInt64, sync: DraftSync?
     ) {
         self.title = title
         self.body = body
         self.bodyMarks = bodyMarks
         self.bodyFormulas = bodyFormulas
         self.bodyLinks = bodyLinks
-        self.bodyItems = bodyItems
+        self.bodyBlocks = bodyBlocks
         self.generation = generation
         self.sync = sync
     }
@@ -53,7 +53,7 @@ private struct EditorDraftPayload: Codable {
         bodyMarks = text.bodyMarks
         bodyFormulas = text.bodyFormulas
         bodyLinks = text.bodyLinks
-        bodyItems = text.bodyItems
+        bodyBlocks = text.bodyBlocks
         generation = try container.decode(UInt64.self, forKey: .generation)
         sync = try container.decodeIfPresent(DraftSync.self, forKey: .sync)
     }
@@ -62,7 +62,7 @@ private struct EditorDraftPayload: Codable {
     func encode(to encoder: any Encoder) throws {
         let text = DraftText(
             title: title, body: body, bodyMarks: bodyMarks, bodyFormulas: bodyFormulas, bodyLinks: bodyLinks,
-            bodyItems: bodyItems
+            bodyBlocks: bodyBlocks
         )
         try text.encode(to: encoder)
         var container = encoder.container(keyedBy: PayloadKey.self)
@@ -135,7 +135,7 @@ actor EditorDraftStore: EditorDraftRepository {
             let key = try secret ?? createKeyAfterPreparingDirectory(subject: subject)
             let payload = EditorDraftPayload(
                 title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
-                bodyLinks: draft.bodyLinks, bodyItems: draft.bodyItems, generation: draft.generation, sync: draft.sync
+                bodyLinks: draft.bodyLinks, bodyBlocks: draft.bodyBlocks, generation: draft.generation, sync: draft.sync
             )
             let record = try seal(payload, id: id, subject: subject, key: key)
             container.records.removeAll { $0.id == id }
@@ -155,7 +155,7 @@ actor EditorDraftStore: EditorDraftRepository {
             sync.kept = nil
             let payload = EditorDraftPayload(
                 title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
-                bodyLinks: draft.bodyLinks, bodyItems: draft.bodyItems, generation: draft.generation, sync: sync
+                bodyLinks: draft.bodyLinks, bodyBlocks: draft.bodyBlocks, generation: draft.generation, sync: sync
             )
             container.history = try (container.history ?? []) + [seal(kept, id: id, subject: subject, key: secret)]
             let updated = try seal(payload, id: id, subject: subject, key: secret)
@@ -231,7 +231,7 @@ actor EditorDraftStore: EditorDraftRepository {
             return EditorDraft(
                 title: payload.title, body: payload.body, generation: payload.generation, sync: payload.sync,
                 bodyMarks: payload.bodyMarks, bodyFormulas: payload.bodyFormulas,
-                bodyLinks: payload.bodyLinks, bodyItems: payload.bodyItems
+                bodyLinks: payload.bodyLinks, bodyBlocks: payload.bodyBlocks
             )
         } catch { throw EditorDraftError.corrupted }
     }

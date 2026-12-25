@@ -81,6 +81,9 @@ final class EditorBlocksReviewCaptureTests: EditorJourneyTestCase {
         panel.swipeUp(velocity: .fast)
         XCTAssertTrue(app.buttons["editor_block_pie_chart"].isHittable)
         XCTAssertFalse(app.buttons["editor_block_pie_chart"].isEnabled)
+        // Back to the start of the note, as the frame shows it.
+        body.swipeDown(velocity: .fast)
+        XCTAssertTrue(panel.exists)
         Thread.sleep(forTimeInterval: 1)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "editor-blocks-panel-advanced"

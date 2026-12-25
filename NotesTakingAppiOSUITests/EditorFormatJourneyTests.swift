@@ -105,7 +105,8 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         let initialText = body.value as? String
         XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "The link control is disabled")
         XCTAssertTrue(app.buttons["editor_tool_checklist"].isEnabled, "The checklist control is disabled")
-        for tool in ["add", "mention", "comment", "smile", "undo", "redo"] {
+        XCTAssertTrue(app.buttons["editor_tool_add"].isEnabled, "The add control is disabled")
+        for tool in ["mention", "comment", "smile", "undo", "redo"] {
             let button = app.buttons["editor_tool_\(tool)"]
             XCTAssertTrue(button.exists, "The \(tool) control is missing")
             XCTAssertFalse(button.isEnabled, "The \(tool) control is enabled")

@@ -69,7 +69,7 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_tool_add"].frame.maxY <= keyboard.frame.minY)
     }
 
-    // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161
+    // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161 document-blocks#AC-001
     func testThePanelHasTwoColumnsOfTiles() throws {
         _ = try openBlocksReviewNote(frameRows)
         let panel = openPanel()
@@ -84,7 +84,7 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_tool_add"].frame.maxY <= panel.frame.minY)
     }
 
-    // state:editor-blocks-panel-advanced note-editor#AC-160 note-editor#AC-187
+    // state:editor-blocks-panel-advanced note-editor#AC-160 note-editor#AC-187 document-blocks#AC-001
     func testTheScrolledPanelShowsDisabledAdvancedBlocks() throws {
         _ = try openBlocksReviewNote(frameRows)
         let panel = openPanel()

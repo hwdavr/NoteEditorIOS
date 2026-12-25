@@ -38,7 +38,7 @@ extension NoteEditorFormattingViewModelTests {
         #expect(!model.canUndo)
     }
 
-    /// note-editor#AC-161 note-editor#AC-162
+    /// note-editor#AC-161 note-editor#AC-162 document-blocks#AC-002
     @Test func aPanelTileChangesTheTouchedLinesAndClosesThePanel() async {
         let model = checklist()
         await model.load()

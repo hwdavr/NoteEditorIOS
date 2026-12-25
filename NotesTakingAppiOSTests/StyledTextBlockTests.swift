@@ -56,7 +56,7 @@ struct StyledTextBlockTests {
         }
     }
 
-    /// note-editor#AC-186
+    /// note-editor#AC-184 note-editor#AC-186
     @Test func draftTextKeepsEveryTypeAndTheStateOfAToggle() throws {
         let names = BlockType.allCases.map(\.rawValue)
         var start = 0

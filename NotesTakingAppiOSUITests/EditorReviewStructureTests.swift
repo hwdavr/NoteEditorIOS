@@ -252,7 +252,8 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled on an editable note")
         XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "Link is disabled on an editable note")
         XCTAssertTrue(app.buttons["editor_tool_checklist"].isEnabled, "Checklist is disabled on an editable note")
-        for tool in ["add", "mention", "comment", "smile", "undo", "redo"] {
+        XCTAssertTrue(app.buttons["editor_tool_add"].isEnabled, "Add is disabled on an editable note")
+        for tool in ["mention", "comment", "smile", "undo", "redo"] {
             XCTAssertFalse(app.buttons["editor_tool_\(tool)"].isEnabled, "editor_tool_\(tool) is enabled")
         }
         assertTopBar(app.buttons["editor_back"])
@@ -357,7 +358,7 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(body.frame.maxY <= keyboard.frame.minY, "The body overlaps the keyboard")
         assertToolbarAboveKeyboard(keyboard)
         XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled")
-        XCTAssertFalse(app.buttons["editor_tool_add"].isEnabled, "Add is enabled")
+        XCTAssertTrue(app.buttons["editor_tool_add"].isEnabled, "Add is disabled")
         XCTAssertTrue(app.buttons["editor_back"].isHittable, "Back is obscured by the keyboard")
     }
 

@@ -156,47 +156,25 @@ final class EditorBodyView: UIView {
             decorations.behind.convert($0, from: textView)
         }
         let todos = lines.filter { $0.block.type == .todo }
-        while boxes.count < todos.count {
-            let box = ChecklistBoxControl()
-            overlay.addSubview(box)
-            boxes.append(box)
-        }
-        for (index, box) in boxes.enumerated() {
-            guard index < todos.count else {
-                box.isHidden = true
-                continue
-            }
-            let line = todos[index]
+        overlay.reuse(&boxes, for: todos, make: { ChecklistBoxControl() }, show: { box, line in
             let item = line.block
-            box.isHidden = false
             box.frame = target(of: line)
             box.show(checked: item.checked, text: body.spokenLine(from: item.start), enabled: ticksEnabled,
                      boxX: line.trailing ? ChecklistBox.indent - ChecklistBox.side : ChecklistBox.bleed)
             box.onTick = { [weak self] in self?.tick(item.start) }
-        }
+        })
         placeArrows(lines.filter { $0.block.type == .toggle }, of: body)
     }
 
     private func placeArrows(_ toggles: [PlacedLine], of body: StyledText) {
-        while arrows.count < toggles.count {
-            let arrow = ToggleArrowControl()
-            overlay.addSubview(arrow)
-            arrows.append(arrow)
-        }
-        for (index, arrow) in arrows.enumerated() {
-            guard index < toggles.count else {
-                arrow.isHidden = true
-                continue
-            }
-            let line = toggles[index]
-            arrow.isHidden = false
+        overlay.reuse(&arrows, for: toggles, make: { ToggleArrowControl() }, show: { arrow, line in
             arrow.frame = target(of: line)
             arrow.show(open: line.block.isOpen, text: body.spokenLine(from: line.block.start))
             arrow.onToggle = { [weak self] in
                 self?.commitMarkedText()
                 self?.onToggle(line.block.start)
             }
-        }
+        })
     }
 
     /// From the screen edge to the line's text, centred on its first row.

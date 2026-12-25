@@ -18,6 +18,23 @@ private struct LineRun {
     let trailing: Bool
 }
 
+extension UIView {
+    /// Shows one of `views` for each item, adding views as needed and hiding those left over.
+    func reuse<View: UIView, Item>(
+        _ views: inout [View], for items: [Item], make: () -> View, show: (View, Item) -> Void
+    ) {
+        while views.count < items.count {
+            let view = make()
+            addSubview(view)
+            views.append(view)
+        }
+        for (index, view) in views.enumerated() {
+            view.isHidden = index >= items.count
+            if index < items.count { show(view, items[index]) }
+        }
+    }
+}
+
 /// What is drawn around typed lines, and a screen-reader element per line that names its type. A to-do is read by its
 /// checkbox. Neither layer takes touches.
 final class BlockDecorations {
@@ -37,23 +54,12 @@ final class BlockDecorations {
         showRuns(placed, width: width, convert: convert)
         let numbers = body.lineNumbers()
         let spoken = placed.filter { $0.block.type != .todo }
-        while lines.count < spoken.count {
-            let view = BlockLineView()
-            beside.addSubview(view)
-            lines.append(view)
-        }
-        for (index, view) in lines.enumerated() {
-            guard index < spoken.count else {
-                view.isHidden = true
-                continue
-            }
-            let line = spoken[index]
-            view.isHidden = false
+        beside.reuse(&lines, for: spoken, make: { BlockLineView() }, show: { view, line in
             view.frame = convert(CGRect(x: 0, y: line.top, width: width, height: line.bottom - line.top))
             view.show(line, number: numbers[line.block.start] ?? 1,
                       startsRun: startsRun(line.block, in: body),
                       text: body.spokenLine(from: line.block.start))
-        }
+        })
     }
 
     private func startsRun(_ block: LineBlock, in body: StyledText) -> Bool {
@@ -72,26 +78,15 @@ final class BlockDecorations {
                 )
             }
         }
-        while runs.count < found.count {
-            let view = UIView()
-            behind.addSubview(view)
-            runs.append(view)
-        }
-        for (index, view) in runs.enumerated() {
-            guard index < found.count else {
-                view.isHidden = true
-                continue
-            }
-            let run = found[index]
+        behind.reuse(&runs, for: found, make: { UIView() }, show: { view, run in
             let callout = run.type == .callout
             let barStart = run.trailing ? width - BlockLook.barX - BlockLook.barWidth : BlockLook.barX
-            view.isHidden = false
             view.frame = convert(CGRect(x: callout ? 0 : barStart, y: run.top,
                                         width: callout ? width : BlockLook.barWidth,
                                         height: run.bottom - run.top))
             view.backgroundColor = UIColor(callout ? ThemeColors.calloutFill : ThemeColors.textSecondary)
             view.layer.cornerRadius = callout ? BlockLook.calloutCorner : 0
-        }
+        })
     }
 }
 

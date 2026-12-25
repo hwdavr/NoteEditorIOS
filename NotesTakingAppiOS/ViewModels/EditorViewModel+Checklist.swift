@@ -36,12 +36,7 @@ extension EditorViewModel {
 
     /// An edit that would delete or join hidden text opens the toggle and is not made.
     func revealInstead(text: String, selection: TextSelection) -> Bool {
-        guard let body = state.body.revealingInstead(state.selection, newText: text, newSelection: selection) else {
-            return false
-        }
-        state.replaceToken += 1
-        applyItems(body)
-        return true
+        showInstead(state.body.revealingInstead(state.selection, newText: text, newSelection: selection))
     }
 
     func toggleTick(at lineStart: Int) {
@@ -56,12 +51,15 @@ extension EditorViewModel {
         return true
     }
 
-    /// Enter in a blank item, or Backspace at an item's start: the item ends, and the field shows the model's text
-    /// again because the typed change is not made. `false` for any other change.
+    /// Enter in a blank item, or Backspace at an item's start: the item ends and the typed change is not made. `false`
+    /// for any other change.
     func endItem(text: String, selection: TextSelection) -> Bool {
-        guard let body = state.body.endingBlock(state.selection, newText: text, newSelection: selection) else {
-            return false
-        }
+        showInstead(state.body.endingBlock(state.selection, newText: text, newSelection: selection))
+    }
+
+    /// Shows `body` in place of a typed change, so the field shows the model's text again. `false` when there is none.
+    private func showInstead(_ body: StyledText?) -> Bool {
+        guard let body else { return false }
         state.replaceToken += 1
         applyItems(body)
         return true

@@ -107,7 +107,9 @@ extension StyledText {
             affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count,
             formulas: keptFormulas,
             links: Self.normalizedLinks(Self.shiftedLinks(links, by: change), units: new),
-            blocks: Self.normalizedBlocks(shiftedBlocks(by: change, inserted: new[inserted], pasted: pasted), units: new)
+            blocks: Self.normalizedBlocks(
+                shiftedBlocks(by: change, inserted: new[inserted], pasted: pasted), units: new
+            )
         )
         return StyledEdit(
             text: edited, typingOverride: continuesLine ? marks : nil,

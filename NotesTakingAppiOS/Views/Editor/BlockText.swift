@@ -8,6 +8,11 @@ struct BlockText: View {
     var supported: Set<String> = []
     var identifier = ""
 
+    /// Toggles open and close here too, on screen only, so that hidden lines can be read and copied.
+    @State private var shown: StyledText?
+
+    private var current: StyledText { shown ?? text }
+
     private struct Part: Identifiable {
         let id: Int
         let block: LineBlock?
@@ -22,25 +27,31 @@ struct BlockText: View {
     }
 
     private var parts: [Part] {
-        guard !text.blocks.isEmpty else { return [Part(id: 0, block: nil, text: text)] }
+        guard !current.blocks.isEmpty else { return [Part(id: 0, block: nil, text: current)] }
         var result: [Part] = []
         var plainStart: Int?
         var start = 0
+        let hidden = current.hiddenLines
         func endPlain(at end: Int) {
-            if let from = plainStart { result.append(Part(id: from, block: nil, text: text.slice(from..<end))) }
+            if let from = plainStart { result.append(Part(id: from, block: nil, text: current.slice(from..<end))) }
             plainStart = nil
         }
-        while start <= text.length {
-            let line = text.lineRange(from: start)
-            if let block = text.block(containing: start) {
+        while start <= current.length {
+            if let skipped = hidden.first(where: { $0.holds(start) }) {
+                endPlain(at: skipped.start)
+                start = skipped.end + 1
+                continue
+            }
+            let line = current.lineRange(from: start)
+            if let block = current.block(containing: start) {
                 endPlain(at: max(start - 1, 0))
-                result.append(Part(id: start, block: block, text: text.slice(line)))
+                result.append(Part(id: start, block: block, text: current.slice(line)))
             } else if plainStart == nil {
                 plainStart = start
             }
             start = line.upperBound + 1
         }
-        endPlain(at: text.length)
+        endPlain(at: current.length)
         return result
     }
 
@@ -56,7 +67,7 @@ struct BlockText: View {
     }
 
     var body: some View {
-        let numbers = text.lineNumbers()
+        let numbers = current.lineNumbers()
         VStack(alignment: .leading, spacing: 0) {
             ForEach(runs) { run in
                 VStack(alignment: .leading, spacing: 0) {
@@ -75,6 +86,7 @@ struct BlockText: View {
                 .padding(.vertical, run.type?.look.margin ?? 0)
             }
         }
+        .onChange(of: text) { shown = nil }
     }
 
     @ViewBuilder private func decoration(_ type: BlockType?) -> some View {
@@ -120,6 +132,14 @@ struct BlockText: View {
                 .accessibilityIdentifier("editor_checkbox")
         } else if let symbol = block.type.symbol(number: number) {
             Text(verbatim: symbol).font(.system(size: block.type == .bulleted ? 18 : style.size))
+        } else if block.type == .toggle, let name = block.type.iconName(isOpen: block.isOpen, startsRun: first) {
+            Button { shown = current.togglingOpen(at: block.start) } label: {
+                Image(systemName: name).foregroundStyle(ThemeColors.textPrimary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: line.spokenLine(from: 0)))
+            .accessibilityValue(Text(block.isOpen ? "editor_toggle_open" : "editor_toggle_closed"))
+            .accessibilityIdentifier("editor_toggle")
         } else if let name = block.type.iconName(isOpen: block.isOpen, startsRun: first) {
             Image(systemName: name)
                 .foregroundStyle(block.type == .callout ? ThemeColors.primary : ThemeColors.textPrimary)

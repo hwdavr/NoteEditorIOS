@@ -80,6 +80,32 @@ final class ChecklistBoxControl: UIControl {
     }
 }
 
+/// A toggle's arrow, as large as a checkbox's target and never disabled. The arrow itself is drawn beneath it.
+final class ToggleArrowControl: UIControl {
+    var onToggle: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityIdentifier = "editor_toggle"
+        accessibilityTraits = .button
+        addAction(UIAction { [weak self] _ in self?.onToggle?() }, for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    func show(open: Bool, text: String) {
+        accessibilityLabel = text
+        accessibilityValue = open
+            ? String(localized: "editor_toggle_open") : String(localized: "editor_toggle_closed")
+    }
+
+    override func accessibilityActivate() -> Bool {
+        onToggle?()
+        return true
+    }
+}
+
 /// The body's text view with what typed lines draw around it: backgrounds behind, markers and checkboxes over. They
 /// are beside the text view, not in it, because a text view is one element to a screen reader.
 final class EditorBodyView: UIView {
@@ -88,11 +114,13 @@ final class EditorBodyView: UIView {
     var shownBody: () -> StyledText = { .empty }
     var ticksEnabled = false
     var onTick: (Int) -> Void = { _ in }
+    var onToggle: (Int) -> Void = { _ in }
     var bodySize = BlockLook.bodySize
     var lineSpacing: CGFloat = 0
     private let decorations = BlockDecorations()
     private let overlay = PassThroughView()
     private var boxes: [ChecklistBoxControl] = []
+    private var arrows: [ToggleArrowControl] = []
 
     init(textView: PlainTextView) {
         self.textView = textView
@@ -140,20 +168,52 @@ final class EditorBodyView: UIView {
             }
             let line = todos[index]
             let item = line.block
-            let edge = line.trailing ? textView.bounds.width - ChecklistBox.indent : -ChecklistBox.bleed
-            let target = CGRect(x: edge, y: line.center - ChecklistBox.rowHeight / 2,
-                                width: ChecklistBox.indent + ChecklistBox.bleed, height: ChecklistBox.rowHeight)
             box.isHidden = false
-            box.frame = overlay.convert(target, from: textView)
+            box.frame = target(of: line)
             box.show(checked: item.checked, text: body.spokenLine(from: item.start), enabled: ticksEnabled,
                      boxX: line.trailing ? ChecklistBox.indent - ChecklistBox.side : ChecklistBox.bleed)
             box.onTick = { [weak self] in self?.tick(item.start) }
         }
+        placeArrows(lines.filter { $0.block.type == .toggle }, of: body)
     }
 
-    /// A word the input method still holds is part of the note before the tick is.
-    private func tick(_ start: Int) {
+    private func placeArrows(_ toggles: [PlacedLine], of body: StyledText) {
+        while arrows.count < toggles.count {
+            let arrow = ToggleArrowControl()
+            overlay.addSubview(arrow)
+            arrows.append(arrow)
+        }
+        for (index, arrow) in arrows.enumerated() {
+            guard index < toggles.count else {
+                arrow.isHidden = true
+                continue
+            }
+            let line = toggles[index]
+            arrow.isHidden = false
+            arrow.frame = target(of: line)
+            arrow.show(open: line.block.isOpen, text: body.spokenLine(from: line.block.start))
+            arrow.onToggle = { [weak self] in
+                self?.commitMarkedText()
+                self?.onToggle(line.block.start)
+            }
+        }
+    }
+
+    /// From the screen edge to the line's text, centred on its first row.
+    private func target(of line: PlacedLine) -> CGRect {
+        let edge = line.trailing ? textView.bounds.width - ChecklistBox.indent : -ChecklistBox.bleed
+        let area = CGRect(x: edge, y: line.center - ChecklistBox.rowHeight / 2,
+                          width: ChecklistBox.indent + ChecklistBox.bleed, height: ChecklistBox.rowHeight)
+        return overlay.convert(area, from: textView)
+    }
+
+    /// A word the input method still holds is part of the note before a marker's tap is.
+    private func commitMarkedText() {
         if textView.markedTextRange != nil { textView.unmarkText() }
+    }
+
+    private func tick(_ start: Int) {
+        commitMarkedText()
         onTick(start)
     }
 

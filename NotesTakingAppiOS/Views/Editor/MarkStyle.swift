@@ -72,12 +72,15 @@ struct MarkStyle {
     /// Sets typed lines in and spaces them, touching only the lines that change.
     func applyLines(_ body: StyledText, to storage: NSMutableAttributedString) {
         let types = Dictionary(uniqueKeysWithValues: body.blocks.map { ($0.start, $0.type) })
+        let hidden = body.hiddenLines
         var start = 0
         while start < body.length {
             let upper = body.lineRange(from: start).upperBound
             let next = min(upper + 1, body.length)
             let line = NSRange(location: start, length: next - start)
-            let wanted = paragraph(types[start], next: upper < body.length ? .some(types[upper + 1]) : nil)
+            // The spacing is to the next line that is shown.
+            let end = hidden.first { $0.start == upper }?.end ?? upper
+            let wanted = paragraph(types[start], next: end < body.length ? .some(types[end + 1]) : nil)
             var same = NSRange()
             let current = storage.attribute(.paragraphStyle, at: start, longestEffectiveRange: &same, in: line)
             if same != line || current as? NSParagraphStyle != wanted {
@@ -87,14 +90,30 @@ struct MarkStyle {
         }
     }
 
+    /// Lines a closed toggle hides keep their text and take no room: clear, tiny and without spacing. Call it last.
+    func hide(_ body: StyledText, in storage: NSMutableAttributedString) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.maximumLineHeight = 0.01
+        for hidden in body.hiddenLines {
+            let lower = hidden.start + 1
+            let upper = min(hidden.end + 1, body.length)
+            guard lower < upper else { continue }
+            storage.setAttributes(
+                [.font: UIFont.systemFont(ofSize: 0.01), .foregroundColor: UIColor.clear, .paragraphStyle: paragraph],
+                range: NSRange(location: lower, length: upper - lower)
+            )
+        }
+    }
+
     /// What typing at `offset` looks like, in a typed line included.
     func typingAttributes(_ marks: MarkSet, in body: StyledText, at offset: Int) -> [NSAttributedString.Key: Any] {
         guard !body.blocks.isEmpty else { return attributes(for: marks) }
         let block = body.block(containing: offset)
         var result = attributes(for: marks, in: block?.type)
         let upper = body.lineRange(from: body.lineStart(of: offset)).upperBound
+        let end = body.hiddenLines.first { $0.start == upper }?.end ?? upper
         result[.paragraphStyle] = paragraph(
-            block?.type, next: upper < body.length ? .some(body.block(containing: upper + 1)?.type) : nil
+            block?.type, next: end < body.length ? .some(body.block(containing: end + 1)?.type) : nil
         )
         if block?.checked == true { result.merge(tickedAttributes) { $1 } }
         return result

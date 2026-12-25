@@ -71,7 +71,8 @@ extension EditorViewModel {
 
     /// The text field committed `text` with `selection` after a change; the marks follow the edit.
     func bodyChanged(text: String, selection: TextSelection, pasted: Bool = false) {
-        guard bodyEditingEnabled, pasted || !endItem(text: text, selection: selection) else { return }
+        guard bodyEditingEnabled, !revealInstead(text: text, selection: selection),
+              pasted || !endItem(text: text, selection: selection) else { return }
         let result = state.body.applyingEdit(
             newText: text, oldSelection: state.selection, newSelection: selection,
             typingOverride: state.typingOverride, pasted: pasted
@@ -192,6 +193,7 @@ extension EditorViewModel {
         _ body: StyledText, selection: TextSelection, typingOverride: MarkSet?, pasted: Bool = false
     ) {
         guard bodyEditingEnabled else { return }
+        let body = body == state.body ? body : body.revealing(selection)
         guard body != state.body else {
             selectionChanged(selection)
             return

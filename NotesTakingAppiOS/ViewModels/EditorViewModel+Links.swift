@@ -64,6 +64,7 @@ extension EditorViewModel {
     }
 
     private func applyLinks(_ body: StyledText, selection: TextSelection) {
+        let body = body.revealing(selection)
         history.record(old: state.body, before: state.selection, new: body, after: selection, pasted: true)
         history.breakTypingRun()
         state.replaceToken += 1

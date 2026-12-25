@@ -64,6 +64,57 @@ extension NoteEditorFormattingViewModelTests {
         #expect(model.state.body.blocks == [item(0)])
     }
 
+    private func toggle(isOpen: Bool = true) -> LineBlock { LineBlock(start: 0, type: .toggle, isOpen: isOpen) }
+
+    /// note-editor#AC-174 note-editor#AC-180 note-editor#AC-181 note-editor#AC-182
+    @Test func closingAToggleIsASavedStepThatMovesTheCursorOut() async {
+        let drafts = NECovDraftRepository()
+        let model = checklist(items: [toggle()], drafts: drafts)
+        await model.load()
+        model.selectionChanged(.caret(6))
+        model.toggleOpen(at: 0)
+        #expect(model.state.body.blocks == [toggle(isOpen: false)])
+        #expect(model.state.selection == .caret(3))
+        #expect(await settle { await drafts.entries["note-1"]?.bodyBlocks == [self.toggle(isOpen: false)] })
+        model.undo()
+        #expect(model.state.body.blocks == [toggle()])
+        model.redo()
+        #expect(model.state.body.blocks == [toggle(isOpen: false)])
+    }
+
+    /// note-editor#AC-177
+    @Test func enterOnAClosedToggleOpensItAndAddsABodyLine() async {
+        let model = checklist(items: [toggle(isOpen: false)])
+        await model.load()
+        model.selectionChanged(.caret(3))
+        model.bodyChanged(text: "One\n\nTwo", selection: .caret(4))
+        #expect(model.state.body.text == "One\n\nTwo")
+        #expect(model.state.body.blocks == [toggle()])
+    }
+
+    /// note-editor#AC-178
+    @Test func aDeleteThatReachesHiddenTextOnlyOpensTheToggle() async {
+        let model = checklist(items: [toggle(isOpen: false)])
+        await model.load()
+        model.selectionChanged(.caret(3))
+        let token = model.state.replaceToken
+        model.bodyChanged(text: "OneTwo", selection: .caret(3))
+        #expect(model.state.body.text == "One\nTwo")
+        #expect(model.state.body.blocks == [toggle()])
+        #expect(model.state.replaceToken > token)
+    }
+
+    /// note-editor#AC-179
+    @Test func aReadOnlyToggleOpensOnScreenOnly() async {
+        let drafts = NECovDraftRepository()
+        let model = checklist(items: [toggle(isOpen: false)], access: .readOnly, drafts: drafts)
+        await model.load()
+        model.toggleOpen(at: 0)
+        #expect(model.state.body.blocks == [toggle()])
+        #expect(!model.canUndo)
+        #expect(await drafts.entries["note-1"] == nil)
+    }
+
     /// note-editor#AC-145 note-editor#AC-156
     @Test func aTickAloneIsStoredInTheDraftAndKeepsTheCursor() async {
         let drafts = NECovDraftRepository()
@@ -92,6 +143,35 @@ extension NoteEditorFormattingViewModelTests {
         await model.load()
         model.toggleTick(at: 0)
         #expect(await settle { model.state.draftText?.styledBody.blocks == [self.item(0, true)] })
+    }
+
+    /// note-editor#AC-174 note-editor#AC-175
+    @Test func theRealTextViewGivesHiddenLinesNoRoom() async {
+        let model = checklist("One\nTwo\nThree\nEnd", items: [
+            toggle(), LineBlock(start: 14, type: .quote)
+        ])
+        await model.load()
+        let field = await LiveField.open(model)
+        defer { field.close() }
+        func top(of offset: Int) -> CGFloat {
+            let view = field.view
+            view.layoutIfNeeded()
+            let position = view.position(from: view.beginningOfDocument, offset: offset)
+            return position.map { view.caretRect(for: $0).minY } ?? 0
+        }
+        let open = top(of: 14)
+        let arrow = field.arrows.first
+        #expect(arrow?.frame.size == CGSize(width: 44, height: 32))
+        #expect(arrow?.accessibilityValue == "open")
+        #expect(arrow?.accessibilityActivate() == true)
+        #expect(model.state.body.blocks.first?.isOpen == false)
+        await field.update()
+        #expect(field.arrows.first?.accessibilityValue == "closed")
+        #expect(top(of: 14) < open - 40, "closed \(top(of: 14)), open \(open)")
+        #expect(field.view.text == "One\nTwo\nThree\nEnd")
+        model.toggleOpen(at: 0)
+        await field.update()
+        #expect(abs(top(of: 14) - open) < 1)
     }
 
     /// note-editor#AC-150 note-editor#AC-151 note-editor#AC-152
@@ -218,6 +298,11 @@ private final class LiveField {
         return found
     }
 
+    /// The visible toggle arrows.
+    var arrows: [ToggleArrowControl] {
+        find(ToggleArrowControl.self, in: window).filter { !$0.isHidden }
+    }
+
     /// The visible checkboxes from top to bottom.
     var boxes: [ChecklistBoxControl] {
         find(ChecklistBoxControl.self, in: window).filter { !$0.isHidden }.sorted { $0.frame.minY < $1.frame.minY }
@@ -237,6 +322,7 @@ private final class LiveField {
             onEdit: model.bodyChanged, onSelection: model.selectionChanged, onFormulaTap: { _ in },
             canUndo: false, canRedo: false, onUndo: {}, onRedo: {},
             onTick: model.formatEnabled ? { [model] in model.toggleTick(at: $0) } : nil,
+            onToggle: model.toggleOpen,
             onBackspaceAtStart: model.backspaceAtStart
         ).padding(16))
         window.layoutIfNeeded()

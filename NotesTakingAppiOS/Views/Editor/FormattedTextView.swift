@@ -27,6 +27,8 @@ struct FormattedTextView: UIViewRepresentable {
     var onLinkTap: ((String) -> Void)?
     /// Ticks or unticks the item whose line starts at the offset; `nil` when checkboxes cannot be changed.
     var onTick: ((Int) -> Void)?
+    /// Opens or closes the toggle whose line starts at the offset.
+    var onToggle: (Int) -> Void = { _ in }
     /// Backspace before the first character; `true` when it ended an item.
     var onBackspaceAtStart: () -> Bool = { false }
 
@@ -67,6 +69,7 @@ struct FormattedTextView: UIViewRepresentable {
         container.bodySize = size
         container.lineSpacing = lineSpacing
         container.onTick = { [weak coordinator] in coordinator?.parent.onTick?($0) }
+        container.onToggle = { [weak coordinator] in coordinator?.parent.onToggle($0) }
         view.onBackspaceAtStart = onBackspaceAtStart
         view.history.undoAvailable = canUndo
         view.history.redoAvailable = canRedo
@@ -112,7 +115,8 @@ struct FormattedTextView: UIViewRepresentable {
             defer { rendering = false }
             let storage = view.textStorage
             if renderedToken != parent.replaceToken || renderedFormulaRevision != parent.formulaRenderRevision ||
-                view.text != body.text || rendered.formulas != body.formulas {
+                view.text != body.text || rendered.formulas != body.formulas ||
+                rendered.hiddenLines != body.hiddenLines {
                 storage.setAttributedString(style.attributedString(body))
                 view.selectedRange = Self.range(parent.selection, length: body.length)
             } else if rendered != body {
@@ -123,7 +127,10 @@ struct FormattedTextView: UIViewRepresentable {
                     storage.endEditing()
                 }
             }
-            if !body.blocks.isEmpty || !rendered.blocks.isEmpty { style.applyLines(body, to: storage) }
+            if !body.blocks.isEmpty || !rendered.blocks.isEmpty {
+                style.applyLines(body, to: storage)
+                style.hide(body, in: storage)
+            }
             // Room above a typed first line; between lines the paragraph spacing leaves it.
             let top = body.blocks.first?.start == 0 ? style.padding(for: body.blocks.first?.type) : 0
             if view.textContainerInset.top != top { view.textContainerInset.top = top }
@@ -212,7 +219,14 @@ struct FormattedTextView: UIViewRepresentable {
             // An input method commits its text and moves the cursor before `textViewDidChange` reports the edit; that
             // move is part of the edit, not a cursor move that would drop the typing marks.
             guard view.text == parent.body.text else { return }
-            parent.onSelection(Self.selection(of: view))
+            var selection = Self.selection(of: view)
+            // The cursor steps over hidden lines rather than into them.
+            if selection.isCollapsed, let hidden = parent.body.hiddenLines.first(where: { $0.holds(selection.start) }) {
+                let forward = parent.selection == .caret(hidden.start) && hidden.end < parent.body.length
+                selection = .caret(forward ? hidden.end + 1 : hidden.start)
+                view.selectedRange = Self.range(selection, length: parent.body.length)
+            }
+            parent.onSelection(selection)
         }
     }
 }

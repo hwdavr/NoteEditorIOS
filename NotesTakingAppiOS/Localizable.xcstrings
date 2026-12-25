@@ -1490,6 +1490,26 @@
     "editor_block_bar_chart": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bar chart"}}}},
     "editor_block_line_chart": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Line chart"}}}},
     "editor_block_pie_chart": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Pie chart"}}}},
+    "editor_toggle_open": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open"
+          }
+        }
+      }
+    },
+    "editor_toggle_closed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "closed"
+          }
+        }
+      }
+    },
     "editor_checkbox_ticked": {
       "localizations": {
         "en": {

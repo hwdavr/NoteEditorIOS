@@ -21,6 +21,29 @@ extension EditorViewModel {
         applyItems(state.body.togglingChecklist(state.selection))
     }
 
+    /// A toggle's arrow. A note that cannot be changed opens and closes on screen only. The cursor leaves lines that
+    /// are about to be hidden.
+    func toggleOpen(at lineStart: Int) {
+        let body = state.body.togglingOpen(at: lineStart)
+        let selection = body.outOfHiddenLines(state.selection)
+        guard formatEnabled else {
+            state.body = body
+            state.selection = selection
+            return
+        }
+        applyItems(body, selection: selection)
+    }
+
+    /// An edit that would delete or join hidden text opens the toggle and is not made.
+    func revealInstead(text: String, selection: TextSelection) -> Bool {
+        guard let body = state.body.revealingInstead(state.selection, newText: text, newSelection: selection) else {
+            return false
+        }
+        state.replaceToken += 1
+        applyItems(body)
+        return true
+    }
+
     func toggleTick(at lineStart: Int) {
         guard formatEnabled else { return }
         applyItems(state.body.togglingTick(at: lineStart))
@@ -44,11 +67,14 @@ extension EditorViewModel {
         return true
     }
 
-    /// The text and the selection stay as they are.
-    private func applyItems(_ body: StyledText) {
+    /// The text stays as it is, and so does the selection unless one is given. A change never leaves the cursor in
+    /// hidden lines.
+    private func applyItems(_ changed: StyledText, selection: TextSelection? = nil) {
+        let after = selection ?? state.selection
+        let body = changed.revealing(after)
         guard body != state.body else { return }
-        history.record(old: state.body, before: state.selection, new: body, after: state.selection)
-        let change = BodyChange(selection: state.selection, typingOverride: state.typingOverride)
+        history.record(old: state.body, before: state.selection, new: body, after: after)
+        let change = BodyChange(selection: after, typingOverride: state.typingOverride)
         edit(title: state.title, body: body, change: change)
     }
 }

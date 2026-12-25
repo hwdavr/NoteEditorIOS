@@ -284,6 +284,7 @@ private struct EditorPage: View {
                 // A note that cannot be changed, or one being recovered, opens a tapped link.
                 onLinkTap: model.formatEnabled ? nil : { target in Task { await model.openLink(target) } },
                 onTick: model.formatEnabled ? { model.toggleTick(at: $0) } : nil,
+                onToggle: { model.toggleOpen(at: $0) },
                 onBackspaceAtStart: model.backspaceAtStart
             )
         }

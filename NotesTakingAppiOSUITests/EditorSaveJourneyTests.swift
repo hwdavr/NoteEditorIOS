@@ -154,52 +154,57 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
     }
 
     // note-editor#AC-040 note-editor#AC-110
-    /// Each stored content class of the shared classification scenario opens editable (its text line by line, with
-    /// the marks of the five supported kinds read, not dropped) or read-only with its raw content kept.
+    /// One stored note of each kind opens through the app: formula, marks the editor reorders, and unsupported content.
+    /// `EditorStateLayoutTests` draws every stored content of the shared scenario.
     func testStoredContentClassesOpenEditableOrReadOnly() throws {
         let syncSave = try SharedScenario.load("note-editor-sync-save.json")
         let contract = try SharedScenario.load("note-editor-content-classification.json")
         let cases = try XCTUnwrap(contract.json["cases"] as? [[String: Any]])
-        for (index, entry) in cases.enumerated() {
-            let name = String(format: "C%02d", index + 1)
-            let content = entry["content"] as? String ?? ""
-            let editable = entry["editable"] as? Bool ?? false
-            let item = try noteItem(id: "class-\(index + 1)-\(runTag)", name: name, content: content, version: 1)
-            try launchSaveHome(scenario: syncSave, items: [item])
-
-            openHomeNote(containing: name)
-            let title = app.textFields["editor_title"]
-            let body = app.textViews["editor_body"]
-            XCTAssertTrue(title.waitForExistence(timeout: 15), "\(name): the production editor did not open")
-            XCTAssertTrue(body.waitForExistence(timeout: 15), "\(name): the editor body did not appear")
-            XCTAssertEqual(title.value as? String, name, "\(name): the editor title differs from the note")
-
-            let status = app.staticTexts["editor_sync_status"]
-            if editable {
-                let lines = (entry["lines"] as? [String] ?? []).joined(separator: "\n")
-                XCTAssertTrue(body.isEnabled, "\(name): an editable note opened read-only")
-                XCTAssertEqual((body.value as? String) ?? "", lines,
-                        "\(name): the editable text differs from its lines")
-                for source in entry["formulaSources"] as? [String] ?? [] {
-                    let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-                    XCTAssertTrue(formula.waitForExistence(timeout: 5),
-                                  "\(name): the rendered formula is missing")
-                    XCTAssertEqual(formula.value as? String, source,
-                                   "\(name): the formula's complete source is not accessible")
-                }
-                XCTAssertFalse(status.exists && status.label.contains("Editing unavailable"),
-                        "\(name): unexpectedly locked")
-            } else {
-                XCTAssertFalse(body.isEnabled, "\(name): a non-plain-text note opened editable")
-                XCTAssertEqual((body.value as? String) ?? "", content, "\(name): the raw content was modified")
-                XCTAssertTrue(
-                    status.waitForExistence(timeout: 5) && status.label.contains("Editing unavailable"),
-                    "\(name): the read-only note does not say editing is unavailable"
-                )
-            }
-            XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" },
-                    "\(name): opening the note sent a mutation")
+        let samples = try ["formula child", "marks in another order are normalised", "unknown block type"].map { name in
+            try XCTUnwrap(cases.first { $0["name"] as? String == name }, "The scenario has no case \(name)")
         }
+        let items = try samples.enumerated().map { index, entry in
+            try noteItem(id: "class-\(index)-\(runTag)", name: try XCTUnwrap(entry["name"] as? String),
+                         content: try XCTUnwrap(entry["content"] as? String), version: 1)
+        }
+        try launchSaveHome(scenario: syncSave, items: items, refetches: Array(repeating: items, count: 6))
+
+        for entry in samples {
+            let name = try XCTUnwrap(entry["name"] as? String)
+            openHomeNote(containing: name)
+            try assertStoredContent(entry, named: name)
+            app.buttons["editor_back"].tap()
+            XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "\(name): Back did not return")
+        }
+        XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening a note sent a mutation")
+    }
+
+    private func assertStoredContent(_ entry: [String: Any], named name: String) throws {
+        let title = app.textFields["editor_title"]
+        let body = app.textViews["editor_body"]
+        XCTAssertTrue(title.appears(within: 15), "\(name): the production editor did not open")
+        XCTAssertTrue(body.appears(within: 15), "\(name): the editor body did not appear")
+        XCTAssertEqual(title.value as? String, name, "\(name): the editor title differs from the note")
+
+        let status = app.staticTexts["editor_sync_status"]
+        guard try XCTUnwrap(entry["editable"] as? Bool) else {
+            XCTAssertFalse(body.isEnabled, "\(name): a non-plain-text note opened editable")
+            XCTAssertEqual(body.value as? String, entry["content"] as? String, "\(name): the raw content was modified")
+            XCTAssertTrue(
+                status.appears(within: 5) && status.label.contains("Editing unavailable"),
+                "\(name): the read-only note does not say editing is unavailable"
+            )
+            return
+        }
+        let lines = try XCTUnwrap(entry["lines"] as? [String]).joined(separator: "\n")
+        XCTAssertTrue(body.isEnabled, "\(name): an editable note opened read-only")
+        XCTAssertEqual(body.value as? String, lines, "\(name): the editable text differs from its lines")
+        for source in entry["formulaSources"] as? [String] ?? [] {
+            let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
+            XCTAssertTrue(formula.appears(within: 5), "\(name): the rendered formula is missing")
+            XCTAssertEqual(formula.value as? String, source, "\(name): the formula's complete source is not accessible")
+        }
+        XCTAssertFalse(status.exists && status.label.contains("Editing unavailable"), "\(name): unexpectedly locked")
     }
 
     // note-editor#AC-041

@@ -131,4 +131,67 @@ struct EditorStateLayoutTests {
         try await screen.expectHistoryDisabled()
         try await screen.expectTopBar()
     }
+
+    // note-editor#AC-040
+    /// Every stored content of the shared scenario: editable with its lines, or read-only with its raw content kept.
+    /// `EditorSaveJourneyTests` opens a few of them through the app.
+    @Test func storedContentOpensEditableOrReadOnlyAndSavesNothing() async throws {
+        let scenario = try SharedScenario.load("note-editor-content-classification.json")
+        let cases = try #require(scenario.json["cases"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        let drafts = NECovDraftRepository()
+        let sync = NECovSyncRepository()
+        for entry in cases {
+            let name = try #require(entry["name"] as? String)
+            let content = try #require(entry["content"] as? String)
+            let editable = try #require(entry["editable"] as? Bool)
+            let model = storedNoteModel(title: name, content: content, drafts: drafts, sync: sync)
+            let screen = try HostedScreen(NavigationStack { EditorScreen(model: model) })
+            defer { screen.close() }
+
+            let body = try await screen.element("editor_body")
+
+            #expect(screen.elements()["editor_title"]?.value == name, "\(name): the title differs")
+            #expect(body.isEnabled == editable, "\(name): editable is \(body.isEnabled)")
+            if editable {
+                let lines = try #require(entry["lines"] as? [String]).joined(separator: "\n")
+                #expect((body.value ?? "") == lines, "\(name): the text differs from its lines")
+                #expect(!screen.showsText("Editing unavailable"), "\(name): unexpectedly locked")
+                for source in entry["formulaSources"] as? [String] ?? [] {
+                    let formula = try await screen.element("editor_formula_rendered")
+                    #expect(formula.value == source, "\(name): the formula's source is not accessible")
+                }
+            } else {
+                #expect((body.value ?? "") == content, "\(name): the raw content was modified")
+                let status = try await screen.element("editor_sync_status")
+                #expect(status.label.contains("Editing unavailable"), "\(name): the notice is missing")
+            }
+        }
+        // Autosave starts 800 ms after a change.
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(await drafts.persistCount == 0, "Opening a note stored a draft")
+        #expect(await sync.calls.isEmpty, "Opening a note sent a save")
+    }
+
+    /// A stored note as `MainTabView` hands it to the editor.
+    private func storedNoteModel(
+        title: String, content: String, drafts: NECovDraftRepository, sync: NECovSyncRepository
+    ) -> EditorViewModel {
+        let document = NoteDocument(content: content)
+        let text = document?.styledText
+        let note = EditorInitialNote(
+            id: title, title: title, body: document?.text ?? content,
+            access: document == nil ? .unsupported : .editable, isNew: false, isFavorite: false, version: 1,
+            content: content, parentId: nil,
+            bodyMarks: text?.spans ?? [], bodyFormulas: text?.formulas ?? [], bodyLinks: text?.links ?? [],
+            bodyBlocks: text?.blocks ?? []
+        )
+        let identity = SessionIdentity(subject: "stored-content", generation: UUID())
+        let loader = LoadEditorNote(repository: NECovEditorNoteRepository(.failure(.unavailable)), identity: identity)
+        return EditorViewModel(
+            note: note, drafts: EditorDraftUseCase(repository: drafts, identity: identity),
+            send: SyncEditorNote(repository: sync, load: loader, identity: identity), loader: loader,
+            formulaService: NativeFormulaService(), onBack: {}
+        )
+    }
 }

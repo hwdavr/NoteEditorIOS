@@ -77,7 +77,7 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
 
         body.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
         body.press(forDuration: 1.2)
-        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        let paste = app.menuItems["Paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "The Paste action did not appear")
         paste.tap()
         let text = body.value as? String ?? ""

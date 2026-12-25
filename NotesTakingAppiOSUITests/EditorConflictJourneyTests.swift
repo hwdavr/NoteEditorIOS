@@ -60,8 +60,10 @@ final class EditorConflictJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(patchReceipts.count, 1, "Loading the latest version sent a save")
 
         body.tap()
+        // A press straight after the tap selects the word, and the paste would replace it.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
         body.press(forDuration: 1.2)
-        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        let paste = app.menuItems["Paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "The paste action did not appear for the latest version")
         paste.tap()
 

@@ -54,7 +54,7 @@ private extension EditorReviewFixture {
         ReviewLine("Do we tell beta users first?"),
         ReviewLine("Last year's notes", .toggle, isOpen: false),
         ReviewLine("The store review takes about a week, so submit early.", .callout),
-        ReviewLine("Small releases are easier to test.", .quote),
+        ReviewLine("Small releases are easier to trust.", .quote),
         ReviewLine("Said at the retro.", .quote)
     ])
 
@@ -64,7 +64,7 @@ private extension EditorReviewFixture {
         ReviewLine("Freeze the design", .numbered),
         ReviewLine("Book the demo room", .todo),
         ReviewLine("Last year's notes", .toggle, isOpen: false),
-        ReviewLine("The store review takes about a week.", .callout)
+        ReviewLine("The store review takes about a week, so submit early.", .callout)
     ], access: .readOnly)
 }
 

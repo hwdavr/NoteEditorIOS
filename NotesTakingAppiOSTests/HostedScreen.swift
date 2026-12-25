@@ -1,0 +1,112 @@
+import SwiftUI
+import Testing
+import UIKit
+
+/// A production screen drawn in the unit-test process and read through its accessibility elements: the identifiers,
+/// frames, values and enabled states an XCUITest reads, without launching the app.
+///
+/// It proves how a state is laid out. Launch, navigation, networking and the software keyboard stay with the XCUITests.
+@MainActor
+final class HostedScreen {
+    @MainActor struct Element {
+        let node: NSObject
+        let identifier: String
+
+        var frame: CGRect { node.accessibilityFrame }
+        var label: String { node.accessibilityLabel ?? "" }
+        var value: String? { node.accessibilityValue }
+        var isEnabled: Bool { !node.accessibilityTraits.contains(.notEnabled) }
+    }
+
+    /// The design viewport. Safe areas come from the simulator, so another device fails instead of moving the layout.
+    static let viewport = CGSize(width: 390, height: 844)
+
+    private static let pollInterval = Duration.milliseconds(50)
+    private let window: UIWindow
+
+    init(_ view: some View) throws {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try #require(scenes.first, "The test host has no window scene")
+        try #require(scene.screen.bounds.size == Self.viewport, "Layout tests need a 390 x 844 pt simulator")
+        // SwiftUI builds its accessibility elements only once accessibility is active in the process.
+        _ = UIApplication.shared.accessibilityActivate()
+        window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: Self.viewport)
+        window.rootViewController = UIHostingController(rootView: view.transaction { $0.disablesAnimations = true })
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+    }
+
+    var bounds: CGRect { window.bounds }
+
+    func close() {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    /// The elements on screen now, by identifier.
+    func elements() -> [String: Element] {
+        var found: [String: Element] = [:]
+        collect(window, into: &found)
+        return found
+    }
+
+    func exists(_ identifier: String) -> Bool { elements()[identifier] != nil }
+
+    /// The element once it is on screen and has stopped moving.
+    func element(_ identifier: String, timeout: Duration = .seconds(10)) async throws -> Element {
+        let deadline = ContinuousClock.now + timeout
+        var previous: CGRect?
+        while ContinuousClock.now < deadline {
+            if let element = elements()[identifier] {
+                if element.frame == previous { return element }
+                previous = element.frame
+            } else {
+                previous = nil
+            }
+            try await Task.sleep(for: Self.pollInterval)
+        }
+        let present = elements().keys.sorted().joined(separator: ", ")
+        return try #require(nil as Element?, "\(identifier) did not settle on screen; present: \(present)")
+    }
+
+    /// Whether a touch at the element's centre reaches that element, not something drawn over it.
+    func isHittable(_ element: Element) -> Bool {
+        let centre = CGPoint(x: element.frame.midX, y: element.frame.midY)
+        guard bounds.contains(centre) else { return false }
+        guard let hit = window.accessibilityHitTest(centre, event: nil) as? NSObject else { return false }
+        return Self.identifier(of: hit) == element.identifier
+    }
+
+    /// Runs the element's action the way an assistive technology does.
+    func activate(_ element: Element) { _ = element.node.accessibilityActivate() }
+
+    /// Children come first: SwiftUI names a hosted UIKit view, such as a text field, while it builds the elements of
+    /// the view's container.
+    private func collect(_ node: NSObject, into found: inout [String: Element]) {
+        for child in Self.children(of: node) { collect(child, into: &found) }
+        if let view = node as? UIView {
+            for subview in view.subviews where !subview.isHidden { collect(subview, into: &found) }
+        }
+        if let identifier = Self.identifier(of: node), !identifier.isEmpty, found[identifier] == nil {
+            found[identifier] = Element(node: node, identifier: identifier)
+        }
+    }
+
+    private static func children(of node: NSObject) -> [NSObject] {
+        if let elements = node.accessibilityElements, !elements.isEmpty {
+            return elements.compactMap { $0 as? NSObject }
+        }
+        let count = node.accessibilityElementCount()
+        guard count != NSNotFound, count > 0 else { return [] }
+        return (0..<count).compactMap { node.accessibilityElement(at: $0) as? NSObject }
+    }
+
+    /// SwiftUI's elements answer `accessibilityIdentifier` without declaring `UIAccessibilityIdentification`.
+    private static func identifier(of node: NSObject) -> String? {
+        if let identified = node as? UIAccessibilityIdentification { return identified.accessibilityIdentifier }
+        let property = #selector(getter: UIAccessibilityIdentification.accessibilityIdentifier)
+        guard node.responds(to: property) else { return nil }
+        return node.perform(property)?.takeUnretainedValue() as? String
+    }
+}

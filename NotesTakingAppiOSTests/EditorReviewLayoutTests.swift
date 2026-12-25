@@ -2,9 +2,11 @@ import SwiftUI
 import Testing
 @testable import NotesTakingAppiOS
 
-/// In-process versions of twelve `EditorReviewStructureTests`, over the fixtures of the editor's review previews.
+/// Structural checks, in process, for the note editor conformance states that need no keyboard, typing, gesture or
+/// navigation. They use the fixtures of the editor's review previews. `EditorReviewStructureTests` checks the others.
 ///
-/// Pilot: the XCUITests remain the layout tests of record, so these name their state in words and carry no state tag.
+/// The two skeleton tests carry no state tag: they draw the editor's own skeleton, while a saved note opens on the one
+/// in `MainTabView`, which the tagged XCUITests check.
 @MainActor @Suite(.serialized)
 struct EditorReviewLayoutTests {
     private static let topBarCentreBand: ClosedRange<CGFloat> = 40 ... 140
@@ -32,7 +34,7 @@ struct EditorReviewLayoutTests {
         try await expectSkeleton(on: screen)
     }
 
-    /// Editor status: none.
+    // state:editor-status-none
     @Test func untouchedNoteShowsNoStatusAndEveryTool() async throws {
         let screen = try HostedScreen(editorReview())
         defer { screen.close() }
@@ -49,7 +51,7 @@ struct EditorReviewLayoutTests {
         }
     }
 
-    /// Editor status, truncated at the largest text size.
+    // state:editor-status-truncated
     @Test func longStatusStaysOnScreenAtTheLargestTextSize() async throws {
         let screen = try HostedScreen(
             editorReview(EditorReviewFixture(access: .readOnly)).dynamicTypeSize(.accessibility5)
@@ -64,7 +66,7 @@ struct EditorReviewLayoutTests {
         #expect(screen.exists("editor_body"), "The body is missing at the largest text size")
     }
 
-    /// Editor status: read-only.
+    // state:editor-status-readonly
     @Test func readOnlyNoteSaysSoAndDisablesEditing() async throws {
         let screen = try HostedScreen(editorReview(EditorReviewFixture(access: .readOnly)))
         defer { screen.close() }
@@ -81,7 +83,7 @@ struct EditorReviewLayoutTests {
         try await expectTopBar(on: screen)
     }
 
-    /// Editor status: unsupported content.
+    // state:editor-status-unsupported
     @Test func unsupportedNoteKeepsItsContentAndDisablesEditing() async throws {
         let content = #"{"version":1,"blocks":[{"id":"block-1","type":"unknown"}]}"#
         let screen = try HostedScreen(editorReview(EditorReviewFixture(body: content, access: .unsupported)))
@@ -100,7 +102,7 @@ struct EditorReviewLayoutTests {
 
     // MARK: Format row and formatted text
 
-    /// Format row at a cursor.
+    // state:editor-format-row-cursor
     @Test func formatOpensTheRowInPlaceOfTheTools() async throws {
         let screen = try HostedScreen(editorReview())
         defer { screen.close() }
@@ -116,7 +118,7 @@ struct EditorReviewLayoutTests {
         try await expectTopBar(on: screen)
     }
 
-    /// Format row with the cursor in a bold word.
+    // state:editor-format-row-bold-cursor
     @Test func formatRowShowsBoldActiveAtACursorInTheBoldWord() async throws {
         let bold = try boldWord()
         let screen = try HostedScreen(editorReview(.formatted) {
@@ -130,7 +132,7 @@ struct EditorReviewLayoutTests {
         try await expectTopBar(on: screen)
     }
 
-    /// Format row with the bold word selected.
+    // state:editor-format-row-selection
     @Test func formatRowShowsBoldActiveForTheSelectedBoldWord() async throws {
         let bold = try boldWord()
         let screen = try HostedScreen(editorReview(.formatted) {
@@ -144,7 +146,7 @@ struct EditorReviewLayoutTests {
         try await expectTopBar(on: screen)
     }
 
-    /// Format row on a read-only note.
+    // state:editor-format-row-disabled
     @Test func formatDoesNotOpenTheRowOnAReadOnlyNote() async throws {
         let screen = try HostedScreen(editorReview(EditorReviewFixture(access: .readOnly)))
         defer { screen.close() }
@@ -159,7 +161,7 @@ struct EditorReviewLayoutTests {
         #expect(try await screen.element("editor_sync_status").label.contains("Read-only"), "Read-only is not shown")
     }
 
-    /// Formatted body.
+    // state:editor-formatted-body
     @Test func formattedNoteOpensBelowItsTitleWithNothingToUndo() async throws {
         let screen = try HostedScreen(editorReview(.formatted))
         defer { screen.close() }
@@ -174,7 +176,7 @@ struct EditorReviewLayoutTests {
         try await expectTopBar(on: screen)
     }
 
-    /// Formatted draft of a conflicted note.
+    // state:editor-conflict-draft-formatted
     @Test func conflictDraftOffersCopyWithoutTheToolbar() async throws {
         let screen = try HostedScreen(editorReview(.conflictedFormatted()) { $0.viewDraft() })
         defer { screen.close() }

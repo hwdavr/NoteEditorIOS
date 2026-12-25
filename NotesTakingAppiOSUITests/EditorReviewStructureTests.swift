@@ -1,8 +1,8 @@
 import XCTest
 
-/// Structural checks for the 26 note editor conformance states (UI_contract.md). Each state has one test tagged
-/// `state:<State ID>`; the test drives the shipped app to the state and checks its required elements, order and
-/// bounds on the accessibility tree.
+/// Structural checks for the note editor conformance states (UI_contract.md) that are checked in the running app. Each
+/// state has one test tagged `state:<State ID>`; the test drives the shipped app to the state and checks its required
+/// elements, order and bounds on the accessibility tree. `EditorReviewLayoutTests` checks the other states in process.
 final class EditorReviewStructureTests: EditorJourneyTestCase {
     static let reviewTitle = "Meeting notes"
     static let reviewBody =
@@ -117,30 +117,6 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         XCTAssertLessThan(title.frame.minY, body.frame.minY, "The body is not below the title")
     }
 
-    // state:editor-status-none
-    func testEditorStatusNone() throws {
-        let (title, body) = try launchReviewNote(content: Self.reviewBody)
-        XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A status shows before any edit")
-        XCTAssertTrue(title.isEnabled && body.isEnabled, "The editable note is not editable")
-        assertTopBar(app.buttons["editor_back"])
-        XCTAssertTrue(app.buttons["editor_more"].isEnabled, "More is disabled on an editable note")
-        for tool in ["add", "format", "checklist", "link", "mention", "comment", "smile", "undo", "redo"] {
-            XCTAssertTrue(app.buttons["editor_tool_\(tool)"].exists, "editor_tool_\(tool) is missing")
-        }
-    }
-
-    // state:editor-status-truncated
-    func testEditorStatusTruncated() throws {
-        app.launchArguments += Self.largestTextArguments
-        let (_, body) = try launchReviewNote(content: Self.reviewBody, accessRole: "read_only")
-        let status = app.staticTexts["editor_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "The read-only status is missing")
-        assertInsideScreen(status, "status")
-        XCTAssertTrue(app.buttons["editor_back"].isHittable, "Back is not reachable")
-        XCTAssertTrue(app.buttons["editor_more"].exists, "More is missing")
-        XCTAssertTrue(body.exists, "The body is missing at the largest text size")
-    }
-
     // state:editor-new-status-pending
     func testEditorNewStatusPending() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
@@ -152,36 +128,6 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(title.exists, "The title is missing")
         XCTAssertTrue(app.buttons["editor_more"].exists, "More is missing")
         XCTAssertTrue(app.buttons["editor_tool_format"].exists, "Format is missing")
-    }
-
-    // state:editor-status-readonly
-    func testEditorStatusReadonly() throws {
-        let (title, body) = try launchReviewNote(content: Self.reviewBody, accessRole: "read_only")
-        let status = app.staticTexts["editor_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "The read-only status is missing")
-        XCTAssertTrue(status.label.contains("Read-only"), "The status reads \"\(status.label)\"")
-        XCTAssertFalse(title.isEnabled, "The read-only title is editable")
-        XCTAssertFalse(body.isEnabled, "The read-only body is editable")
-        assertToolbarDisabled()
-        for tool in ["format", "add", "checklist", "link", "mention", "comment", "smile"] {
-            XCTAssertFalse(app.buttons["editor_tool_\(tool)"].isEnabled, "editor_tool_\(tool) is enabled")
-        }
-        assertTopBar(app.buttons["editor_back"])
-    }
-
-    // state:editor-status-unsupported
-    func testEditorStatusUnsupported() throws {
-        let checked = #"{"version":1,"blocks":[{"id":"block-1","type":"paragraph","children":[{"text":"Done","#
-            + #""marks":[]}],"checked":true}]}"#
-        let (title, body) = try launchReviewNote(content: checked)
-        let status = app.staticTexts["editor_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "The unsupported status is missing")
-        XCTAssertTrue(status.label.contains("Editing unavailable"), "The status reads \"\(status.label)\"")
-        XCTAssertFalse(title.isEnabled, "The unsupported title is editable")
-        XCTAssertFalse(body.isEnabled, "The unsupported body is editable")
-        XCTAssertEqual(body.value as? String, checked, "The unsupported content changed")
-        assertToolbarDisabled()
-        assertTopBar(app.buttons["editor_back"])
     }
 
     // state:editor-draft-banner
@@ -268,86 +214,6 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
 }
 
 extension EditorReviewStructureTests {
-    // state:editor-format-row-cursor
-    func testEditorFormatRowCursor() throws {
-        let (_, body) = try launchReviewNote(content: Self.reviewBody)
-        app.buttons["editor_tool_format"].tap()
-        XCTAssertTrue(markControl("collapse").waitForExistence(timeout: 5), "The format row did not open")
-        for name in ["body", "bold", "italic", "underline", "strike", "link", "code", "formula", "collapse"] {
-            XCTAssertTrue(markControl(name).exists, "editor_format_\(name) is missing")
-        }
-        XCTAssertFalse(app.buttons["editor_tool_add"].exists, "The tools stayed beside the open row")
-        assertTopBar(app.buttons["editor_back"])
-        XCTAssertTrue(body.exists, "The body is missing while the row is open")
-    }
-
-    // state:editor-format-row-bold-cursor
-    func testEditorFormatRowBoldCursor() throws {
-        let (_, body) = try launchReviewNote(content: try formattedDocument())
-        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 80, dy: 10)).tap()
-        app.buttons["editor_tool_format"].tap()
-        XCTAssertTrue(markControl("bold").waitForExistence(timeout: 5), "The format row did not open")
-        XCTAssertEqual(markControl("bold").value as? String, "active", "Bold is not active in the bold word")
-        XCTAssertEqual(markControl("italic").value as? String, "inactive", "Italic is active in the bold word")
-        assertTopBar(app.buttons["editor_back"])
-    }
-
-    // state:editor-format-row-selection
-    func testEditorFormatRowSelection() throws {
-        let (_, body) = try launchReviewNote(content: try formattedDocument())
-        body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 80, dy: 10)).doubleTap()
-        app.buttons["editor_tool_format"].tap()
-        XCTAssertTrue(markControl("bold").waitForExistence(timeout: 5), "The format row did not open")
-        XCTAssertEqual(markControl("bold").value as? String, "active", "Bold is not active for the selection")
-        assertTopBar(app.buttons["editor_back"])
-        assertInsideScreen(markControl("collapse"), "collapse")
-    }
-
-    // state:editor-format-row-disabled
-    func testEditorFormatRowDisabled() throws {
-        let (_, body) = try launchReviewNote(
-            content: Self.reviewBody, accessRole: "read_only"
-        )
-        XCTAssertFalse(app.buttons["editor_tool_format"].isEnabled, "Format is enabled on a read-only note")
-        app.buttons["editor_tool_format"].tap()
-        XCTAssertFalse(markControl("bold").exists, "The row opened on a read-only note")
-        XCTAssertFalse(body.isEnabled, "The read-only body is editable")
-        assertToolbarDisabled()
-        XCTAssertTrue(app.staticTexts["editor_sync_status"].label.contains("Read-only"), "Read-only is not shown")
-    }
-
-    // state:editor-formatted-body
-    func testEditorFormattedBody() throws {
-        let (title, body) = try launchReviewNote(content: try formattedDocument())
-        XCTAssertTrue((body.value as? String)?.hasPrefix("Discuss roadmap for the next release.") == true,
-                      "The formatted body text differs")
-        XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled on the formatted note")
-        XCTAssertFalse(app.buttons["editor_tool_undo"].isEnabled, "Undo is enabled before any edit")
-        XCTAssertLessThan(title.frame.minY, body.frame.minY, "The body is not below the title")
-        assertTopBar(app.buttons["editor_back"])
-    }
-
-    // state:editor-conflict-draft-formatted
-    func testEditorConflictDraftFormatted() throws {
-        let syncSave = try SharedScenario.load("note-editor-sync-save.json")
-        try launchSaveHome(scenario: syncSave, items: [try markedItem], patchOutcomes: ["conflict"], heldPatch: 0)
-        openHomeNote(containing: Self.markedNoteName)
-        let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The marked note did not open")
-        selectBoldWord(in: body)
-        app.buttons["editor_tool_format"].tap()
-        markControl("italic").tap()
-        XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edit was never sent")
-        fixture.releaseHeldResponses()
-        XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15), "No conflict dialog")
-        app.buttons["editor_view_draft"].tap()
-        let draft = app.staticTexts["editor_draft_body"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 10), "The draft view did not open")
-        XCTAssertTrue(app.buttons["editor_copy_draft"].exists, "Copy is missing")
-        XCTAssertFalse(app.buttons["editor_tool_format"].exists, "The conflict draft shows the toolbar")
-        assertTopBar(app.buttons["editor_back"])
-    }
-
     // state:editor-body-kb-toolbar
     func testEditorBodyKbToolbar() throws {
         let (_, body) = try launchReviewNote(content: try formattedDocument(), routes: heldPatchRoutes(3))

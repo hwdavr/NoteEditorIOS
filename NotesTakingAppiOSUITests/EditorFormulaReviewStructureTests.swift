@@ -43,12 +43,12 @@ extension EditorReviewStructureTests {
     ) throws -> (title: XCUIElement, body: XCUIElement) {
         try configureFormulaReviewNote(content: content, accessRole: accessRole)
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         openHomeNote(containing: Self.reviewTitle)
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The editor did not open")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The editor body did not open")
+        XCTAssertTrue(title.appears(within: 15), "The editor did not open")
+        XCTAssertTrue(body.appears(within: 15), "The editor body did not open")
         return (title, body)
     }
 
@@ -61,10 +61,10 @@ extension EditorReviewStructureTests {
     private func openFormulaInsertionSheet() throws -> FormulaReviewSheetControls {
         try configureFormulaReviewNote(content: formulaReviewBackgroundDocument())
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         openHomeNote(containing: Self.reviewTitle)
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The editor body did not open")
+        XCTAssertTrue(body.appears(within: 15), "The editor body did not open")
         app.buttons["editor_tool_format"].tap()
         return openFormulaSheetFromFormatRow()
     }
@@ -74,7 +74,7 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(formula.appears(within: 5), "The format row does not offer a formula")
         formula.tap()
         let source = app.textFields["formula_source"]
-        XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula source field did not appear")
+        XCTAssertTrue(source.appears(within: 5), "The formula source field did not appear")
         return FormulaReviewSheetControls(
             source: source, confirm: app.buttons["formula_confirm"], cancel: app.buttons["formula_cancel"]
         )
@@ -145,7 +145,7 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
         XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a valid matrix")
         let preview = app.descendants(matching: .any)["formula_preview_image"].firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 10), "The matrix preview is missing")
+        XCTAssertTrue(preview.appears(within: 10), "The matrix preview is missing")
         XCTAssertGreaterThan(preview.frame.height, 60, "The matrix preview is not drawn over three rows")
         assertFormulaSheetAboveKeyboard([sheet.source, sheet.cancel, sheet.confirm], keyboard: keyboard)
         XCTAssertTrue(sheet.source.frame.maxY <= keyboard.frame.minY, "The formula source overlaps the keyboard")
@@ -154,7 +154,7 @@ extension EditorReviewStructureTests {
 
         sheet.confirm.tap()
         let inNote = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(inNote.waitForExistence(timeout: 10), "The matrix is missing from the note")
+        XCTAssertTrue(inNote.appears(within: 10), "The matrix is missing from the note")
         XCTAssertGreaterThan(inNote.frame.height, 44, "The note does not draw the matrix over three rows")
     }
 
@@ -163,7 +163,7 @@ extension EditorReviewStructureTests {
         sheet.source.typeText(String(repeating: "a+b+c+d+", count: 8) + "e")
         XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a valid formula")
         let preview = app.descendants(matching: .any)["formula_preview_image"].firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 10), "The wide preview is missing")
+        XCTAssertTrue(preview.appears(within: 10), "The wide preview is missing")
         let start = preview.frame.minX
 
         preview.swipeLeft()
@@ -183,7 +183,7 @@ extension EditorReviewStructureTests {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The formula keyboard did not settle")
         let preview = app.descendants(matching: .any)["formula_preview_image"].firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 10), "The tall preview is missing")
+        XCTAssertTrue(preview.appears(within: 10), "The tall preview is missing")
         XCTAssertGreaterThan(preview.frame.maxY, sheet.confirm.frame.minY, "The matrix is not taller than the sheet")
 
         captureFormulaState("tall-before")
@@ -223,7 +223,7 @@ extension EditorReviewStructureTests {
         sheet.source.tap()
         sheet.source.typeText("\\frac{")
         let error = app.staticTexts["formula_error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 10), "The invalid formula message is missing")
+        XCTAssertTrue(error.appears(within: 10), "The invalid formula message is missing")
         XCTAssertFalse(sheet.confirm.isEnabled, "Insert is enabled for invalid input")
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The formula keyboard did not appear")
@@ -240,10 +240,10 @@ extension EditorReviewStructureTests {
     func testFormulaEditExisting() throws {
         let (_, body) = try openFormulaReviewNote()
         let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 10), "The rendered formula is missing")
+        XCTAssertTrue(formula.appears(within: 10), "The rendered formula is missing")
         formula.tap()
         let source = app.textFields["formula_source"]
-        XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula editor did not open")
+        XCTAssertTrue(source.appears(within: 5), "The formula editor did not open")
         XCTAssertEqual(source.value as? String, "x^2")
         XCTAssertTrue(app.buttons["formula_confirm"].isEnabled)
         XCTAssertTrue(app.staticTexts["Edit formula"].exists, "The edit title is missing")
@@ -258,12 +258,12 @@ extension EditorReviewStructureTests {
     func testFormulaReadonly() throws {
         let (title, body) = try openFormulaReviewNote(accessRole: "read_only")
         let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 10), "The read-only formula is missing")
+        XCTAssertTrue(formula.appears(within: 10), "The read-only formula is missing")
         XCTAssertFalse(title.isEnabled, "The read-only title is editable")
         XCTAssertFalse(body.isEnabled, "The read-only body is editable")
         XCTAssertFalse(app.buttons["editor_tool_format"].exists, "The read-only formula shows the main rail")
         let formulaControl = app.buttons["editor_format_formula"]
-        XCTAssertTrue(formulaControl.waitForExistence(timeout: 5), "The disabled format row is missing")
+        XCTAssertTrue(formulaControl.appears(within: 5), "The disabled format row is missing")
         XCTAssertFalse(formulaControl.isEnabled, "The formula control is enabled in a read-only note")
         XCTAssertFalse(app.buttons["editor_format_collapse"].isEnabled, "The disabled format row can collapse")
         assertWindowIs390x844()
@@ -304,7 +304,7 @@ extension EditorReviewStructureTests {
             "a \\ll b", prefix: "The result is: ", suffix: " for the next review."
         ))
         let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 10), "The unavailable formula fallback is missing")
+        XCTAssertTrue(formula.appears(within: 10), "The unavailable formula fallback is missing")
         XCTAssertEqual(formula.label, "Formula unavailable")
         XCTAssertEqual(formula.value as? String, "a \\ll b")
         XCTAssertTrue(body.isEnabled, "The surrounding note cannot be edited")
@@ -323,7 +323,7 @@ extension EditorReviewStructureTests {
             + "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i)"
         let (_, body) = try launchFormulaReviewNote(content: formulaDocument(source, prefix: "", suffix: ""))
         let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 10), "The wide formula is missing")
+        XCTAssertTrue(formula.appears(within: 10), "The wide formula is missing")
         XCTAssertEqual(formula.value as? String, source)
         XCTAssertLessThanOrEqual(formula.frame.width, body.frame.width)
         XCTAssertGreaterThan(formula.frame.height, 22,
@@ -331,7 +331,7 @@ extension EditorReviewStructureTests {
         formula.swipeLeft()
         formula.tap()
         let sourceField = app.textFields["formula_source"]
-        XCTAssertTrue(sourceField.waitForExistence(timeout: 5), "Tapping the wide formula did not open its source")
+        XCTAssertTrue(sourceField.appears(within: 5), "Tapping the wide formula did not open its source")
         XCTAssertEqual(sourceField.value as? String, source)
         assertWindowIs390x844()
         captureFormulaState("formula-wide-scroll")

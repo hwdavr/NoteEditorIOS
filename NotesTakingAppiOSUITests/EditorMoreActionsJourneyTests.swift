@@ -56,12 +56,12 @@ final class EditorMoreActionsJourneyTests: EditorJourneyTestCase {
             app.descendants(matching: .any)["editor_more_sheet"].waitForNonExistence(timeout: 15) || !sheet.exists,
             "The More sheet did not close after the action completed"
         )
-        XCTAssertTrue(app.buttons["editor_more"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.buttons["editor_more"].appears(within: 15),
                 "The editor did not return after the action")
         XCTAssertEqual(app.textViews["editor_body"].value as? String, bodyBefore,
                 "The editor text changed across the action, or the draft was discarded")
         app.buttons["editor_more"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["editor_more_sheet"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.descendants(matching: .any)["editor_more_sheet"].appears(within: 10),
                 "More did not reopen")
         for identifier in Self.moreMutationIDs {
             XCTAssertTrue(waitUntilEnabled(app.buttons[identifier]),
@@ -83,7 +83,7 @@ final class EditorMoreActionsJourneyTests: EditorJourneyTestCase {
         app.buttons["editor_more_favorite"].tap()
 
         let dialog = app.descendants(matching: .any).matching(identifier: "item_action_failed_dialog").firstMatch
-        XCTAssertTrue(dialog.waitForExistence(timeout: 15), "A failed More action showed no failure dialog")
+        XCTAssertTrue(dialog.appears(within: 15), "A failed More action showed no failure dialog")
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/items/\(moreNoteID)/favorite"),
                 "The failing action was never sent")
         XCTAssertEqual(patchReceipts.count, 1, "The failing action was not sent exactly once")
@@ -92,7 +92,7 @@ final class EditorMoreActionsJourneyTests: EditorJourneyTestCase {
         app.buttons["item_action_failed_ok"].tap()
         XCTAssertTrue(dialog.waitForNonExistence(timeout: 10), "The failure dialog stayed after OK")
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 10), "The saved note left the editor after a failed action")
+        XCTAssertTrue(body.appears(within: 10), "The saved note left the editor after a failed action")
         XCTAssertTrue((body.value as? String)?.contains("Milk, eggs, bread") == true,
                 "The saved note text was lost after a failed action")
         XCTAssertEqual(patchReceipts.count, 1, "A failed action sent a second request")

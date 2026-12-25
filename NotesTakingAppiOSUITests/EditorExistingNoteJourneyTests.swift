@@ -15,7 +15,7 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(title.value as? String, "Existing acceptance note")
         XCTAssertEqual(body.value as? String, "Original acceptance body")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         XCTAssertTrue(
             app.buttons.matching(identifier: "home_note_open")
                 .matching(NSPredicate(format: "label CONTAINS %@", "Existing acceptance note")).firstMatch.exists,
@@ -35,10 +35,10 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         )
 
         let retry = app.buttons["editor_load_retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 10), "The failed load did not offer Retry")
+        XCTAssertTrue(retry.appears(within: 10), "The failed load did not offer Retry")
         XCTAssertTrue(app.staticTexts["Could not load note."].exists, "The failed load message is not visible")
         retry.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "Retry did not load the production editor")
+        XCTAssertTrue(title.appears(within: 15), "Retry did not load the production editor")
         XCTAssertEqual(title.value as? String, "Retry acceptance note")
         XCTAssertEqual(body.value as? String, "Retry acceptance body")
         XCTAssertEqual(fixture.receipts.count, 3, "Retry did not issue exactly one further read")
@@ -61,7 +61,7 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(title.value as? String, "Read-only acceptance note")
         XCTAssertEqual(body.value as? String, "Read-only acceptance body")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15))
         XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Read-only access sent a mutation")
     }
 
@@ -73,7 +73,7 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
 
         app.buttons["editor_back"].tap()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Blank editor did not close")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Blank editor did not close")
         XCTAssertFalse(app.buttons["editor_draft_retry"].exists, "A blank editor tried local persistence")
         XCTAssertFalse(
             app.buttons.matching(identifier: "home_note_open").matching(
@@ -121,14 +121,14 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
             "editor_tool_undo", "editor_tool_redo"
         ]
 
-        XCTAssertTrue(app.buttons["editor_tool_format"].waitForExistence(timeout: 5), "Format is missing")
+        XCTAssertTrue(app.buttons["editor_tool_format"].appears(within: 5), "Format is missing")
         XCTAssertTrue(app.buttons["editor_tool_add"].isEnabled, "Add is disabled")
         XCTAssertTrue(app.buttons["editor_tool_format"].isEnabled, "Format is disabled")
         XCTAssertTrue(app.buttons["editor_tool_checklist"].isEnabled, "Checklist is disabled")
         XCTAssertTrue(app.buttons["editor_tool_link"].isEnabled, "Link is disabled")
         for identifier in disabled {
             let control = app.buttons[identifier]
-            XCTAssertTrue(control.waitForExistence(timeout: 5), "Toolbar action \(identifier) is missing")
+            XCTAssertTrue(control.appears(within: 5), "Toolbar action \(identifier) is missing")
             XCTAssertFalse(control.isEnabled, "Toolbar action \(identifier) is enabled")
             control.tap()
         }
@@ -148,7 +148,7 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         app.buttons["editor_more"].tap()
 
         let sheet = app.descendants(matching: .any)["editor_more_sheet"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "More did not open its action sheet")
+        XCTAssertTrue(sheet.appears(within: 10), "More did not open its action sheet")
         sheet.swipeUp()
         let expected = [
             "editor_more_favorite", "editor_more_share", "editor_more_add_comment", "editor_more_view_comments",
@@ -162,7 +162,7 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         }
 
         sheet.swipeDown()
-        XCTAssertTrue(app.buttons["editor_more"].waitForExistence(timeout: 10), "Dismissing More left the editor")
+        XCTAssertTrue(app.buttons["editor_more"].appears(within: 10), "Dismissing More left the editor")
         XCTAssertEqual(title.value as? String, originalTitle)
         XCTAssertEqual(body.value as? String, originalBody)
         assertOnlyDraftCreation("Dismissing More changed the note")
@@ -179,11 +179,11 @@ final class EditorExistingNoteJourneyTests: EditorJourneyTestCase {
         body.typeText("Pending acceptance body")
         assertPendingSync()
         app.buttons["editor_more"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["editor_more_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["editor_more_sheet"].appears(within: 10))
 
         for identifier in ["editor_more_favorite", "editor_more_move", "editor_more_rename", "editor_more_archive"] {
             let action = app.buttons[identifier]
-            XCTAssertTrue(action.waitForExistence(timeout: 5), "Mutation action \(identifier) is missing")
+            XCTAssertTrue(action.appears(within: 5), "Mutation action \(identifier) is missing")
             XCTAssertFalse(action.isEnabled, "Mutation action \(identifier) is enabled for an uncreated draft")
         }
         XCTAssertEqual(title.value as? String, "Pending acceptance note")

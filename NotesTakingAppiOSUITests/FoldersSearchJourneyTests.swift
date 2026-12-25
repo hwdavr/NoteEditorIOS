@@ -12,19 +12,19 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
         try openFoldersSearch(scenario: search)
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
-        XCTAssertTrue(row("Day 1 plan").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].appears(within: 10))
+        XCTAssertTrue(row("Day 1 plan").appears(within: 5))
 
         // A folder collapses and opens in the results; selecting a note opens the production editor.
         row("Travel Plans").tap()
         XCTAssertFalse(row("Day 1 plan").exists)
         row("Travel Plans").tap()
-        XCTAssertTrue(row("Day 1 plan").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Day 1 plan").appears(within: 5))
         row("Hong Kong Itinerary").tap()
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "A searched note did not open the editor")
-        XCTAssertTrue(body.waitForExistence(timeout: 10), "The searched note body did not open")
+        XCTAssertTrue(title.appears(within: 15), "A searched note did not open the editor")
+        XCTAssertTrue(body.appears(within: 10), "The searched note body did not open")
         XCTAssertEqual(title.value as? String, "Hong Kong Itinerary")
         XCTAssertEqual(body.value as? String, "Hotel and ferry plan")
         XCTAssertTrue(
@@ -33,16 +33,16 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
         )
         app.buttons["editor_back"].tap()
         XCTAssertTrue(app.buttons["sample_tab_folders"].isSelected, "Back did not return to the Folders tab")
-        XCTAssertTrue(searchField().waitForExistence(timeout: 10), "Back did not return to the Folders screen")
+        XCTAssertTrue(searchField().appears(within: 10), "Back did not return to the Folders screen")
 
         // A shared result's more button opens its actions sheet; the sheet closes without a request.
         // The query stays across the editor (search context is kept), so it is not typed again.
         XCTAssertEqual(searchField().value as? String, "plan", "the query did not stay across the editor")
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].appears(within: 10))
         let requests = fixture.receipts.count
         dismissKeyboardIfShown()
         revealMore("Release plan").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10))
         XCTAssertFalse(app.buttons["item_action_move"].isEnabled, "a read-only shared item must not offer move")
         dismissSheet()
         XCTAssertEqual(fixture.receipts.count, requests)
@@ -59,12 +59,12 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
         )
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(row("Quarterly roadmap").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Quarterly roadmap").appears(within: 10))
 
         // Act: move the roadmap to Travel Plans from its results row.
         dismissKeyboardIfShown()
         revealMore("Quarterly roadmap").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10))
         app.descendants(matching: .any)["item_action_move"].tap()
         app.buttons.matching(identifier: "move_destination")
             .matching(NSPredicate(format: "label CONTAINS %@", "Travel Plans")).firstMatch.tap()
@@ -79,13 +79,13 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
         }
         XCTAssertTrue(fixture.receipts.contains { $0.method == "GET" && $0.step == 3 }, "the results were not reloaded")
         XCTAssertEqual(searchField().value as? String, "plan")
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].appears(within: 20))
         let patch = try XCTUnwrap(fixture.receipts.first { $0.method == "PATCH" })
         XCTAssertEqual(patch.path, "/v1/items/roadmap/move")
 
         // A second gesture on the returned results: the same row opens its sheet again, and Back closes it.
         revealMore("Quarterly roadmap").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10))
         dismissSheet()
         XCTAssertEqual(searchField().value as? String, "plan")
     }
@@ -117,7 +117,7 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
 
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stayed open")
         let tabBar = app.buttons["sample_tab_folders"]
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        XCTAssertTrue(tabBar.appears(within: 10))
         XCTAssertLessThanOrEqual(
             tabBar.frame.maxY,
             app.frame.maxY,
@@ -133,7 +133,7 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
         try openFoldersSearch(scenario: try SharedScenario.load("search-items.json"))
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].appears(within: 20))
 
         let names = visibleRowNames()
         XCTAssertGreaterThanOrEqual(names.count, 3, "the plan results show fewer than three rows to test adjacency")
@@ -158,7 +158,7 @@ final class FoldersSearchJourneyTests: FoldersSearchJourneyTestCase {
     private func touchEdge(of name: String, fraction: CGFloat, expecting: String) {
         moreButton(for: name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: fraction)).tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10),
+            app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10),
             "no actions sheet opened for \(name)"
         )
         // The heading combines its name and subtitle into one label ("Work, Folder options"); the name comes first.
@@ -203,20 +203,20 @@ extension FoldersSearchJourneyTests {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["sample_tab_folders"].appears(within: 20))
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(searchField().waitForExistence(timeout: 20), "the Folders search field did not appear")
+        XCTAssertTrue(searchField().appears(within: 20), "the Folders search field did not appear")
 
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].appears(within: 10))
         dismissKeyboardIfShown()
         let add = app.buttons["Add to Travel Plans"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "the Travel Plans result has no add button")
+        XCTAssertTrue(add.appears(within: 5), "the Travel Plans result has no add button")
         add.tap()
         app.buttons["folders_add_new_note"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the name field did not open")
+        XCTAssertTrue(field.appears(within: 5), "the name field did not open")
         field.tap()
         field.typeText("Trip plan")
         app.buttons["folders_add_create"].tap()
@@ -242,13 +242,13 @@ extension FoldersSearchJourneyTests {
         fixture.releaseHeldResponses()
 
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "the created note did not open in the editor")
+        XCTAssertTrue(title.appears(within: 15), "the created note did not open in the editor")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(searchField().waitForExistence(timeout: 10), "Back did not return to the Folders screen")
+        XCTAssertTrue(searchField().appears(within: 10), "Back did not return to the Folders screen")
         XCTAssertFalse(
             app.descendants(matching: .any)["folders_search_results"].exists, "the query was not cleared after the add"
         )
         XCTAssertNotEqual(searchField().value as? String, "plan", "the query was not cleared after the add")
-        XCTAssertTrue(row("Trip plan").waitForExistence(timeout: 15), "the new note is not listed in the tree")
+        XCTAssertTrue(row("Trip plan").appears(within: 15), "the new note is not listed in the tree")
     }
 }

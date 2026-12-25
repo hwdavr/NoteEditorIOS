@@ -40,7 +40,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     func testStructureOfActionErrorDialog() throws {
         try openPendingFolderArchive()
         fixture.releaseHeldResponses()
-        XCTAssertTrue(element("item_action_failed_dialog").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("item_action_failed_dialog").appears(within: 10))
         XCTAssertTrue(app.buttons["item_action_failed_ok"].isHittable)
     }
 
@@ -74,7 +74,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         element("sheet_rename_field").typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         app.buttons["sheet_save"].tap()
-        XCTAssertTrue(app.staticTexts["sheet_edit_error"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["sheet_edit_error"].appears(within: 10))
         assertEdit("sheet_rename_field", top: 664, height: 48)
     }
 
@@ -95,7 +95,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         app.buttons["item_action_description"].tap()
         append("Team notes", to: "sheet_description_field")
         app.buttons["sheet_save"].tap()
-        XCTAssertTrue(app.staticTexts["sheet_edit_error"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["sheet_edit_error"].appears(within: 10),
                       fixture.receipts.map { "\($0.method) \($0.path)" }.joined(separator: "; "))
         // The keyboard stays up for a multi-line field, so the sheet is compared relative to its buttons.
         let cancel = app.buttons["sheet_cancel"].frame
@@ -116,7 +116,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         app.buttons.matching(identifier: "move_destination").element(boundBy: 4).tap()
         app.buttons["move_confirm_button"].tap()
         let error = app.staticTexts["move_error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertTrue(error.appears(within: 10))
         XCTAssertLessThanOrEqual(error.frame.maxY, 770)
         XCTAssertGreaterThanOrEqual(error.frame.minY, 730)
         assertFrame(app.buttons["move_confirm_button"], at: Self.moveButton)
@@ -126,7 +126,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         try openFolders(tree: Self.designTree, holdLater: true)
         openOptions("Personal")
         app.buttons["item_action_move"].tap()
-        XCTAssertTrue(element("move_loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("move_loading").appears(within: 5))
         XCTAssertFalse(app.buttons["move_confirm_button"].isEnabled)
         assertFrame(app.buttons["move_confirm_button"], at: Self.moveButton)
         XCTAssertEqual(app.buttons.matching(identifier: "move_destination").count, 0)
@@ -150,7 +150,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     func testStructureOfPendingHomeNoteOptions() throws {
         try openHome(routes: [FixtureRoute(method: "DELETE", path: "/v1/items/hong-kong", status: 500, hold: true)])
         app.buttons["item_action_archive"].tap()
-        XCTAssertTrue(element("item_action_progress").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("item_action_progress").appears(within: 5))
         assertRows(["favorite", "move", "rename", "archive"], top: 590)
         XCTAssertFalse(app.buttons["item_action_rename"].isEnabled)
         fixture.releaseHeldResponses()
@@ -171,7 +171,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         )
         openOptions("Personal")
         app.buttons["item_action_archive"].tap()
-        XCTAssertTrue(element("item_action_progress").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("item_action_progress").appears(within: 5))
     }
 
     private func openNoteMovePicker(routes: [FixtureRoute] = []) throws {
@@ -179,7 +179,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         row("Personal").tap()
         openOptions("Hong Kong Itinerary")
         app.buttons["item_action_move"].tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "move_destination").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(identifier: "move_destination").firstMatch.appears(within: 10))
     }
 
     private func openHome(routes: [FixtureRoute] = []) throws {
@@ -194,15 +194,15 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         let options = app.buttons.matching(identifier: "home_note_options_button").firstMatch
-        XCTAssertTrue(options.waitForExistence(timeout: 20), "Home did not load the note")
+        XCTAssertTrue(options.appears(within: 20), "Home did not load the note")
         options.tap()
-        XCTAssertTrue(element("item_actions_sheet").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("item_actions_sheet").appears(within: 5))
     }
 
     /// A multi-line field reports its text area; the frames draw it 16 pt inside the 96 pt box, 14 pt from the top.
     private func assertDescriptionText(top: CGFloat) {
         let field = element("sheet_description_field")
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         let buttonsTop = assertEditButtons()
         XCTAssertEqual(field.frame.minX, 32, accuracy: 4)
         XCTAssertEqual(buttonsTop - field.frame.minY, Self.editButtonsTop - top, accuracy: 4)
@@ -214,7 +214,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     private func assertEditButtons() -> CGFloat {
         let keyboardShown = app.keyboards.firstMatch.waitForExistence(timeout: 3)
         let cancel = app.buttons["sheet_cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancel.appears(within: 5))
         let top = keyboardShown ? cancel.frame.minY : Self.editButtonsTop
         if keyboardShown {
             XCTAssertLessThanOrEqual(cancel.frame.maxY, app.keyboards.firstMatch.frame.minY, "buttons under keyboard")
@@ -225,7 +225,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     }
 
     private func assertFrame(_ element: XCUIElement, at expected: CGRect) {
-        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) is missing")
+        XCTAssertTrue(element.appears(within: 5), "\(element) is missing")
         let frame = element.frame
         XCTAssertEqual(frame.minX, expected.minX, accuracy: 4, "\(element.identifier) left")
         XCTAssertEqual(frame.minY, expected.minY, accuracy: 4, "\(element.identifier) top")
@@ -241,7 +241,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     }
 
     private func assertEdit(_ field: String, top: CGFloat, height: CGFloat) {
-        XCTAssertTrue(element(field).waitForExistence(timeout: 5))
+        XCTAssertTrue(element(field).appears(within: 5))
         let lift = Self.editButtonsTop - assertEditButtons()
         assertFrame(element(field), at: CGRect(x: 16, y: top - lift, width: 358, height: height))
     }
@@ -249,7 +249,7 @@ final class SheetActionsJourneyStructureTests: SheetActionsUITestCase {
     /// The frames draw 44 pt rows on a 48 pt step; the app keeps the 48 pt touch target, so centres are compared.
     private func assertDestinations(_ count: Int) {
         let rows = app.buttons.matching(identifier: "move_destination")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(rows.firstMatch.appears(within: 10))
         XCTAssertEqual(rows.count, count)
         for index in 0..<rows.count {
             let frame = rows.element(boundBy: index).frame

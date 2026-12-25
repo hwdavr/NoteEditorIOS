@@ -65,11 +65,11 @@ extension EditorJourneyTestCase {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments + extraArguments
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         openHomeNote(containing: Self.statusNoteTitle)
         if waitForEditor {
-            XCTAssertTrue(app.textFields["editor_title"].waitForExistence(timeout: 15), "The editor did not open")
-            XCTAssertTrue(app.textViews["editor_body"].waitForExistence(timeout: 15), "The editor body did not open")
+            XCTAssertTrue(app.textFields["editor_title"].appears(within: 15), "The editor did not open")
+            XCTAssertTrue(app.textViews["editor_body"].appears(within: 15), "The editor body did not open")
         }
         return (app.textFields["editor_title"], app.textViews["editor_body"])
     }

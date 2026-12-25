@@ -39,15 +39,15 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.buttons["sample_tab_home"].waitForExistence(timeout: 20),
+            app.buttons["sample_tab_home"].appears(within: 20),
             "Home did not open from the shipped app root"
         )
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Home did not expose New note")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Home did not expose New note")
         app.buttons["home_floating_add"].tap()
 
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "New note did not open the production editor")
+        XCTAssertTrue(title.appears(within: 15), "New note did not open the production editor")
         title.tap()
         title.typeText(draftTitle)
         body.tap()
@@ -64,21 +64,21 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
             "The secure local draft did not reach pending sync"
         )
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
 
         relaunchSameAccount()
         XCTAssertTrue(
-            app.buttons["sample_tab_home"].waitForExistence(timeout: 20),
+            app.buttons["sample_tab_home"].appears(within: 20),
             "The same account was not restored"
         )
         let restoredCard = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", draftTitle)).firstMatch
         XCTAssertTrue(
-            restoredCard.waitForExistence(timeout: 15),
+            restoredCard.appears(within: 15),
             "The local draft is not visible on Home after restart"
         )
         restoredCard.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The restored draft did not reopen in the editor")
+        XCTAssertTrue(title.appears(within: 15), "The restored draft did not reopen in the editor")
         XCTAssertEqual(title.value as? String, draftTitle)
         XCTAssertEqual(body.value as? String, draftBody)
         XCTAssertTrue(pending.label.contains("pending sync"), "Restored draft does not disclose pending sync")
@@ -100,10 +100,10 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         app.buttons["home_floating_add"].tap()
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "New note did not open the production editor")
+        XCTAssertTrue(title.appears(within: 15), "New note did not open the production editor")
         title.tap()
         title.typeText(draftTitle)
         let body = app.textViews["editor_body"]
@@ -120,15 +120,15 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         app.buttons["editor_back"].tap()
 
         app.buttons["sample_tab_settings"].tap()
-        XCTAssertTrue(app.buttons["settings_sign_out"].waitForExistence(timeout: 10), "Settings did not open")
+        XCTAssertTrue(app.buttons["settings_sign_out"].appears(within: 10), "Settings did not open")
         app.buttons["settings_sign_out"].tap()
         XCTAssertTrue(
-            app.buttons["onboarding_log_in"].waitForExistence(timeout: 15),
+            app.buttons["onboarding_log_in"].appears(within: 15),
             "Sign-out did not return to onboarding"
         )
         app.buttons["onboarding_log_in"].tap()
         XCTAssertTrue(
-            app.buttons["sample_tab_home"].waitForExistence(timeout: 15),
+            app.buttons["sample_tab_home"].appears(within: 15),
             "Second account did not open Home"
         )
 
@@ -155,13 +155,13 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
 
         let retry = app.buttons["editor_draft_retry"]
         let discard = app.buttons["editor_draft_discard"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 15), "Failed local persistence did not offer Retry")
+        XCTAssertTrue(retry.appears(within: 15), "Failed local persistence did not offer Retry")
         XCTAssertTrue(discard.exists, "Failed local persistence did not offer Discard")
         XCTAssertEqual(title.value as? String, draftTitle, "The failure dialog lost the unsaved title")
         XCTAssertEqual(body.value as? String, draftBody, "The failure dialog lost the unsaved body")
 
         retry.tap()
-        XCTAssertTrue(retry.waitForExistence(timeout: 15), "A failed Retry did not keep recovery actions available")
+        XCTAssertTrue(retry.appears(within: 15), "A failed Retry did not keep recovery actions available")
         XCTAssertTrue(discard.exists, "A failed Retry did not keep Discard available")
         XCTAssertEqual(title.value as? String, draftTitle, "Retry changed the unsaved title")
         XCTAssertEqual(body.value as? String, draftBody, "Retry changed the unsaved body")
@@ -181,12 +181,12 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         app.buttons["editor_back"].tap()
 
         let discard = app.buttons["editor_draft_discard"]
-        XCTAssertTrue(discard.waitForExistence(timeout: 15), "Failed local persistence did not offer Discard")
+        XCTAssertTrue(discard.appears(within: 15), "Failed local persistence did not offer Discard")
         XCTAssertEqual(title.value as? String, discardedTitle, "The failure dialog lost the unsaved title")
         XCTAssertEqual(body.value as? String, draftBody, "The failure dialog lost the unsaved body")
         discard.tap()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Discard did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Discard did not return to Home")
         let discardedDraft = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", discardedTitle)).firstMatch
         XCTAssertFalse(discardedDraft.waitForExistence(timeout: 3), "The discarded draft appeared on Home")
@@ -206,12 +206,12 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not expose New note")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not expose New note")
         app.buttons["home_floating_add"].tap()
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "New note did not open the production editor")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(title.appears(within: 15), "New note did not open the production editor")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         return (title, body)
     }
 
@@ -239,7 +239,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
             app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stayed open after Return"
         )
         XCTAssertTrue(
-            app.buttons["editor_tool_add"].waitForExistence(timeout: 10),
+            app.buttons["editor_tool_add"].appears(within: 10),
             "The toolbar did not return after the keyboard closed"
         )
         XCTAssertTrue(
@@ -276,7 +276,7 @@ final class EditorDraftJourneyTests: EditorJourneyTestCase {
 
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stayed open")
         XCTAssertTrue(
-            app.buttons["editor_tool_add"].waitForExistence(timeout: 10),
+            app.buttons["editor_tool_add"].appears(within: 10),
             "The toolbar did not return after the keyboard closed"
         )
         XCTAssertTrue(

@@ -82,7 +82,7 @@ enum UITestPreconditions {
     ) throws {
         app.launchArguments += try UITestAuth.seededSession(grant, subjectSuffix: subjectSuffix, file: file) + extra
         app.launch()
-        guard app.buttons["sample_tab_home"].waitForExistence(timeout: 15) else {
+        guard app.buttons["sample_tab_home"].appears(within: 15) else {
             throw UITestBlocked(reason: "the seeded session did not open the signed-in tabs")
         }
     }

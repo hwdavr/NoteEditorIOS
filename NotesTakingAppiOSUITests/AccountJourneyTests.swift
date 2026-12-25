@@ -31,7 +31,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     // MARK: Shared assertions
 
     func expectOnboarding() {
-        XCTAssertTrue(app.buttons["onboarding_log_in"].waitForExistence(timeout: 10), "onboarding is not displayed")
+        XCTAssertTrue(app.buttons["onboarding_log_in"].appears(within: 10), "onboarding is not displayed")
     }
 
     func expectNoTabs() {
@@ -41,7 +41,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     }
 
     func expectTabShellWithHomeSelected() {
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 30), "tab shell did not open")
+        XCTAssertTrue(app.buttons["sample_tab_home"].appears(within: 30), "tab shell did not open")
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected")
         XCTAssertFalse(app.buttons["onboarding_log_in"].exists, "onboarding remains in the navigation")
     }
@@ -96,7 +96,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
         launch(UITestAuth.freshSession + (try UITestAuth.hostedLogin("accessDenied")))
         expectOnboarding()
         app.buttons["onboarding_log_in"].tap()
-        XCTAssertTrue(app.staticTexts["onboarding_auth_error"].waitForExistence(timeout: 10), "no actionable error")
+        XCTAssertTrue(app.staticTexts["onboarding_auth_error"].appears(within: 10), "no actionable error")
         XCTAssertTrue(app.buttons["onboarding_log_in"].isEnabled, "user cannot try again")
         expectNoTabs()
     }
@@ -150,8 +150,8 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     func testAuthenticationRestoreAccountProfileDetails() throws {
         try launchSignedIn()
         openSettings()
-        XCTAssertTrue(app.descendants(matching: .any)["settings_account_name"].waitForExistence(timeout: 10)
-            || app.descendants(matching: .any)["settings_account_email"].waitForExistence(timeout: 1),
+        XCTAssertTrue(app.descendants(matching: .any)["settings_account_name"].appears(within: 10)
+            || app.descendants(matching: .any)["settings_account_email"].appears(within: 1),
             "restored profile values are not shown in Settings")
     }
 
@@ -161,7 +161,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
             + (try UITestAuth.hostedLogout("logoutSuccess"))
         try launchSignedIn(extra: second)
         openSettings()
-        XCTAssertTrue(app.descendants(matching: .any)["settings_account_name"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["settings_account_name"].appears(within: 10))
         app.buttons["settings_sign_out"].tap()
         expectOnboarding()
         XCTAssertFalse(
@@ -176,7 +176,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
         expectTabShellWithHomeSelected()
         openSettings()
         let name = app.descendants(matching: .any)["settings_account_name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertTrue(name.appears(within: 10))
         XCTAssertEqual(name.label, "Second Account", "the second account does not show its own profile")
         XCTAssertFalse(app.staticTexts["Test Account"].exists, "earlier account profile is shown")
     }
@@ -203,7 +203,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
         expectTabShellWithHomeSelected()
         app.terminate()
         launch([])
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 15), "saved session was not restored")
+        XCTAssertTrue(app.buttons["sample_tab_home"].appears(within: 15), "saved session was not restored")
         XCTAssertFalse(app.buttons["onboarding_log_in"].exists, "onboarding shown before the saved session")
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected after restore")
     }
@@ -228,9 +228,9 @@ final class AccountJourneyTests: UITestHTTPTestCase {
     func testAppNavigationAndSettingsIdentifyTheSignedInProfile() throws {
         try launchSignedIn()
         openSettings()
-        let identified = app.descendants(matching: .any)["settings_account_name"].waitForExistence(timeout: 10)
-            || app.descendants(matching: .any)["settings_account_email"].waitForExistence(timeout: 1)
-            || app.descendants(matching: .any)["settings_account_status"].waitForExistence(timeout: 1)
+        let identified = app.descendants(matching: .any)["settings_account_name"].appears(within: 10)
+            || app.descendants(matching: .any)["settings_account_email"].appears(within: 1)
+            || app.descendants(matching: .any)["settings_account_status"].appears(within: 1)
         XCTAssertTrue(identified, "the Account row does not identify the signed-in profile")
     }
 
@@ -249,7 +249,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
         openSettings()
         XCTAssertTrue(app.buttons["sample_tab_settings"].isSelected, "Settings is not selected")
         XCTAssertTrue(
-            app.buttons["settings_sign_out"].waitForExistence(timeout: 5),
+            app.buttons["settings_sign_out"].appears(within: 5),
             "Sign out is not offered in Account"
         )
         app.buttons["sample_tab_home"].tap()
@@ -264,7 +264,7 @@ final class AccountJourneyTests: UITestHTTPTestCase {
         openSettings()
         app.buttons["settings_sign_out"].tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["settings_sign_out_error"].waitForExistence(timeout: 10),
+            app.descendants(matching: .any)["settings_sign_out_error"].appears(within: 10),
             "no recoverable error"
         )
         XCTAssertTrue(app.buttons["settings_sign_out"].exists, "sign-out retry is not offered")

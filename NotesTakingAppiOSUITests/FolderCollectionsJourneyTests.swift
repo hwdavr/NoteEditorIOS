@@ -52,7 +52,7 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(tile("favorites").label.contains("0 items"), tile("favorites").label)
         tile("favorites").tap()
 
-        XCTAssertTrue(app.staticTexts["collection_empty"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["collection_empty"].appears(within: 10))
         XCTAssertEqual(app.staticTexts["collection_empty"].label, "No items yet")
     }
 
@@ -64,12 +64,12 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
 
         tile("archive").tap()
         app.buttons["collection_back"].tap()
-        XCTAssertTrue(tile("archive").waitForExistence(timeout: 10))
+        XCTAssertTrue(tile("archive").appears(within: 10))
 
         tile("archive").tap()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-        XCTAssertTrue(tile("archive").waitForExistence(timeout: 10), "the edge swipe did not go back")
+        XCTAssertTrue(tile("archive").appears(within: 10), "the edge swipe did not go back")
 
         tile("archive").tap()
         app.buttons["sample_tab_home"].tap()
@@ -87,7 +87,7 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
 
         tile("all_notes").tap()
         let allNotesCard = card(containing: "Day 1: arrive and check in.")
-        XCTAssertTrue(allNotesCard.waitForExistence(timeout: 10))
+        XCTAssertTrue(allNotesCard.appears(within: 10))
         allNotesCard.tap()
         assertCollectionNoteOpened(title: "Hong Kong Itinerary", body: "Day 1: arrive and check in.")
         app.buttons["editor_back"].tap()
@@ -95,7 +95,7 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
 
         tile("favorites").tap()
         let favoriteNote = card(containing: "Day 1: arrive and check in.")
-        XCTAssertTrue(favoriteNote.waitForExistence(timeout: 10))
+        XCTAssertTrue(favoriteNote.appears(within: 10))
         favoriteNote.tap()
         assertCollectionNoteOpened(title: "Hong Kong Itinerary", body: "Day 1: arrive and check in.")
         app.buttons["editor_back"].tap()
@@ -110,7 +110,7 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
 
         tile("archive").tap()
         let archivedNote = card(containing: "Draft ideas")
-        XCTAssertTrue(archivedNote.waitForExistence(timeout: 10))
+        XCTAssertTrue(archivedNote.appears(within: 10))
         XCTAssertFalse(archivedNote.isEnabled, "An archived note is enabled")
         archivedNote.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertEqual(app.staticTexts["collection_title"].label, "Archive")
@@ -227,7 +227,7 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
     }
 
     private func assertCollectionNoteOpened(title: String, body: String) {
-        XCTAssertTrue(app.textFields["editor_title"].waitForExistence(timeout: 15), "The collection note did not open")
+        XCTAssertTrue(app.textFields["editor_title"].appears(within: 15), "The collection note did not open")
         XCTAssertEqual(app.textFields["editor_title"].value as? String, title)
         XCTAssertEqual(app.textViews["editor_body"].value as? String, body)
     }
@@ -237,7 +237,7 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
     }
 
     private func waitForCounts() -> Bool {
-        guard tile("all_notes").waitForExistence(timeout: 10) else { return false }
+        guard tile("all_notes").appears(within: 10) else { return false }
         let loaded = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "isEnabled == true"),
             object: tile("all_notes")
@@ -269,14 +269,14 @@ final class FolderCollectionsJourneyTests: UITestHTTPTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(
-            app.staticTexts["Hong Kong Itinerary"].waitForExistence(timeout: 20),
+            app.staticTexts["Hong Kong Itinerary"].appears(within: 20),
             "Home did not load the fixture notes"
         )
         app.buttons["sample_tab_folders"].tap()
         switch answer {
         case .loaded: XCTAssertTrue(waitForCounts(), "the collection counts did not load")
-        case .held: XCTAssertTrue(tile("all_notes").waitForExistence(timeout: 10))
-        case .failing: XCTAssertTrue(app.buttons["folders_collections_retry"].waitForExistence(timeout: 20))
+        case .held: XCTAssertTrue(tile("all_notes").appears(within: 10))
+        case .failing: XCTAssertTrue(app.buttons["folders_collections_retry"].appears(within: 20))
         }
     }
 }

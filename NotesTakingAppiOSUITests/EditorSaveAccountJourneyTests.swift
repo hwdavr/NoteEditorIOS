@@ -31,9 +31,9 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         app.launchArguments = ["-UITesting", "-UITestAPIBaseURL", fixture.baseURL.absoluteString]
             + (try seededSession("authorizationCodeGrant")) + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20), "The tab shell did not open")
+        XCTAssertTrue(app.buttons["sample_tab_folders"].appears(within: 20), "The tab shell did not open")
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "folders_tree_row").firstMatch.waitForExistence(timeout: 20),
+        XCTAssertTrue(app.buttons.matching(identifier: "folders_tree_row").firstMatch.appears(within: 20),
                 "The folder tree did not load")
     }
 
@@ -48,7 +48,7 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         expectElement("folders_add_sheet", "The add sheet did not open from the folder row")
         app.buttons["folders_add_new_note"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not open")
+        XCTAssertTrue(field.appears(within: 5), "The name field did not open")
         field.tap()
         field.typeText("Plan")
         app.buttons["folders_add_create"].tap()
@@ -64,7 +64,7 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         fixture.releaseHeldResponses()
 
         let title = app.textFields["editor_title"]
-        if !title.waitForExistence(timeout: 15) {
+        if !title.appears(within: 15) {
             let state = "editor load error shown: \(app.buttons["editor_retry"].exists), "
                 + "add sheet open: \(app.descendants(matching: .any)["folders_add_sheet"].exists), "
                 + "sheet error shown: \(app.descendants(matching: .any)["folders_add_error"].exists)"
@@ -160,15 +160,15 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         openHomeNote(containing: "Draft")
         editDraftAndWaitForFirstSave()
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
 
         app.buttons["sample_tab_settings"].tap()
-        XCTAssertTrue(app.buttons["settings_sign_out"].waitForExistence(timeout: 10), "Settings did not open")
+        XCTAssertTrue(app.buttons["settings_sign_out"].appears(within: 10), "Settings did not open")
         app.buttons["settings_sign_out"].tap()
-        XCTAssertTrue(app.buttons["onboarding_log_in"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.buttons["onboarding_log_in"].appears(within: 15),
                 "Sign-out did not return to onboarding")
         app.buttons["onboarding_log_in"].tap()
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 15), "Account two did not open Home")
+        XCTAssertTrue(app.buttons["sample_tab_home"].appears(within: 15), "Account two did not open Home")
 
         fixture.releaseHeldResponses()
         Thread.sleep(forTimeInterval: 2)
@@ -205,11 +205,11 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         retypeAtCaret(body, deleting: 6, typing: "Newer")
         XCTAssertTrue(waitForPatches(2), "The newer edit was never sent")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
 
         openHomeNote(containing: "Plan")
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The note did not reopen")
+        XCTAssertTrue(title.appears(within: 15), "The note did not reopen")
         XCTAssertEqual(title.value as? String, "Plan")
         XCTAssertEqual(body.value as? String, "First\nNewer",
                 "The newer unsaved edit was lost after the saved draft was cleaned up")
@@ -229,7 +229,7 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
         )
         openHomeNote(containing: "Draft")
         editDraftAndWaitForFirstSave()
-        XCTAssertTrue(app.buttons["editor_retry"].waitForExistence(timeout: 15), "The save failure did not show")
+        XCTAssertTrue(app.buttons["editor_retry"].appears(within: 15), "The save failure did not show")
 
         // Relaunch the app on the same account: the draft store, not the editor, must hold the unsaved text.
         try launchSaveHome(
@@ -239,11 +239,11 @@ final class EditorSaveAccountJourneyTests: EditorJourneyTestCase {
             patchOutcomes: ["read-only"]
         )
         let card = app.buttons.matching(identifier: "home_note_open").firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "Home shows no note after the relaunch")
+        XCTAssertTrue(card.appears(within: 15), "Home shows no note after the relaunch")
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The note did not reopen after the relaunch")
+        XCTAssertTrue(body.appears(within: 15), "The note did not reopen after the relaunch")
         XCTAssertEqual(app.textFields["editor_title"].value as? String, "Plan", "The unsaved title did not survive")
         XCTAssertEqual(body.value as? String, "First\nSecond", "The unsaved body did not survive the relaunch")
     }

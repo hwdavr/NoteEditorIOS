@@ -8,7 +8,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         let scenario = try SharedScenario.load("home-preview-items.json")
         _ = try openStatusNote(scenario: scenario, detailStatus: 500, waitForEditor: false)
         let retry = app.buttons["editor_load_retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 15), "Retry is missing after the load failed")
+        XCTAssertTrue(retry.appears(within: 15), "Retry is missing after the load failed")
         XCTAssertTrue(retry.isHittable, "Retry is not hittable after the load failed")
         XCTAssertFalse(app.textFields["editor_title"].exists, "A title shows after the load failed")
         XCTAssertTrue(textElement(containing: "Could not load note").exists, "The load error message is missing")
@@ -20,7 +20,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         let scenario = try SharedScenario.load("home-preview-items.json")
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
-        XCTAssertTrue(skeleton.waitForExistence(timeout: 15), "The loading skeleton is missing")
+        XCTAssertTrue(skeleton.appears(within: 15), "The loading skeleton is missing")
         let window = app.windows.firstMatch.frame
         let back = app.buttons["editor_back"]
         assertTopBar(back)
@@ -45,7 +45,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         let scenario = try SharedScenario.load("home-preview-items.json")
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
-        XCTAssertTrue(skeleton.waitForExistence(timeout: 15), "The loading skeleton is missing")
+        XCTAssertTrue(skeleton.appears(within: 15), "The loading skeleton is missing")
         XCTAssertTrue(skeleton.label.contains("Loading note"), "The loading label is \"\(skeleton.label)\"")
         XCTAssertEqual(skeleton.descendants(matching: .any).count, 0, "The skeleton blocks are exposed to the reader")
         XCTAssertEqual(app.buttons["editor_back"].label, "Back", "Back is not labelled for the reader")
@@ -58,7 +58,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         app.launchArguments += Self.largestTextArguments + ["-AppleLanguages", "(ar)", "-AppleLocale", "ar"]
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
-        XCTAssertTrue(skeleton.waitForExistence(timeout: 15), "The loading skeleton is missing")
+        XCTAssertTrue(skeleton.appears(within: 15), "The loading skeleton is missing")
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThanOrEqual(skeleton.frame.minX, window.minX - 0.5, "The skeleton runs past the left edge")
         XCTAssertLessThanOrEqual(skeleton.frame.maxX, window.maxX + 0.5, "The skeleton runs past the right edge")
@@ -148,18 +148,18 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         title.tap()
         title.typeText("Banner draft")
         let banner = element("editor_draft_banner")
-        XCTAssertTrue(banner.waitForExistence(timeout: 15), "The draft-not-saved banner did not appear")
+        XCTAssertTrue(banner.appears(within: 15), "The draft-not-saved banner did not appear")
         XCTAssertTrue(textElement(containing: "Draft not saved locally").exists, "The banner text is missing")
         XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A draft status shows while the banner applies")
         let retry = app.buttons["editor_retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 5), "Retry is missing from the banner")
+        XCTAssertTrue(retry.appears(within: 5), "Retry is missing from the banner")
         XCTAssertTrue(retry.isHittable, "Retry is not hittable")
         XCTAssertEqual(title.value as? String, "Banner draft", "The banner lost the typed title")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The banner took focus from the field being edited")
 
         retry.tap()
 
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Retry removed the banner while the write still fails")
+        XCTAssertTrue(banner.appears(within: 5), "Retry removed the banner while the write still fails")
         XCTAssertEqual(title.value as? String, "Banner draft", "Retry changed the typed title")
         XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A draft status shows after a failed Retry")
     }
@@ -174,9 +174,9 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         title.tap()
         title.typeText("B")
         let banner = element("editor_draft_banner")
-        XCTAssertTrue(banner.waitForExistence(timeout: 15), "The draft-not-saved banner did not appear")
+        XCTAssertTrue(banner.appears(within: 15), "The draft-not-saved banner did not appear")
         let retry = app.buttons["editor_retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 5), "Retry is missing from the banner")
+        XCTAssertTrue(retry.appears(within: 5), "Retry is missing from the banner")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The banner took focus from the field being edited")
 
         retry.tap()
@@ -196,7 +196,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         title.tap()
         title.typeText("Wrapped banner")
         let banner = element("editor_draft_banner")
-        XCTAssertTrue(banner.waitForExistence(timeout: 15), "The draft-not-saved banner did not appear")
+        XCTAssertTrue(banner.appears(within: 15), "The draft-not-saved banner did not appear")
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThanOrEqual(banner.frame.minX, window.minX - 0.5, "The banner runs past the left edge")
         XCTAssertLessThanOrEqual(banner.frame.maxX, window.maxX + 0.5, "The banner runs past the right edge")
@@ -210,7 +210,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
         let scenario = try SharedScenario.load("home-preview-items.json")
         let (title, body) = try openStatusNote(scenario: scenario, accessRole: "read_only")
         let status = app.staticTexts["editor_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "The read-only status is missing on the first frame")
+        XCTAssertTrue(status.appears(within: 15), "The read-only status is missing on the first frame")
         XCTAssertTrue(status.label.contains("Read-only"), "The status reads \"\(status.label)\"")
         XCTAssertFalse(app.buttons["editor_sync_status"].exists, "The read-only status is a control")
         XCTAssertFalse(element("editor_draft_banner").exists, "Read-only is shown as a banner")
@@ -229,7 +229,7 @@ final class EditorStatusLoadingStructureTests: EditorJourneyTestCase {
             + #""marks":[]}],"checked":true}]}"#
         let (title, body) = try openStatusNote(scenario: scenario, body: checked)
         let status = app.staticTexts["editor_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "The unsupported status is missing on the first frame")
+        XCTAssertTrue(status.appears(within: 15), "The unsupported status is missing on the first frame")
         XCTAssertTrue(status.label.contains("Editing unavailable"), "The status reads \"\(status.label)\"")
         XCTAssertFalse(app.buttons["editor_sync_status"].exists, "The unsupported status is a control")
         XCTAssertFalse(element("editor_draft_banner").exists, "Editing unavailable is shown as a banner")

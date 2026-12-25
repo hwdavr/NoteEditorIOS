@@ -32,12 +32,12 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
             + scenarioArguments + ["-UITestDraftWriteFailure", writeFailure]
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         app.buttons["home_floating_add"].tap()
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "New note did not open the production editor")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(title.appears(within: 15), "New note did not open the production editor")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         return (title, body)
     }
 
@@ -97,7 +97,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
         try prepareSaveHome(scenario: scenario, items: items, refetches: refetches, patchOutcomes: patchOutcomes,
                             afterEditor: afterEditor, heldPatch: heldPatch, extraArguments: extraArguments)
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
     }
 
     /// Everything `launchSaveHome` does before the app starts.
@@ -198,8 +198,8 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
     func editDraftAndWaitForFirstSave(answerAfterEdit: Bool = false) {
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(title.appears(within: 15), "The production editor did not open")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         retype(title, deleting: 5, typing: "Plan")
         retype(body, deleting: 5, typing: "Second", multiline: true)
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edited note was never sent")
@@ -267,7 +267,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
 
     /// The back control sits in the top bar, below the status bar.
     func assertTopBar(_ back: XCUIElement) {
-        XCTAssertTrue(back.waitForExistence(timeout: 15), "editor_back is missing")
+        XCTAssertTrue(back.appears(within: 15), "editor_back is missing")
         XCTAssertTrue(back.isHittable, "editor_back is not hittable")
         XCTAssertTrue(
             Self.topBarCentreBand.contains(back.frame.midY),
@@ -277,7 +277,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
 
     /// Behind a scrim or a sheet the back control may not be hittable, so only its presence and band are checked.
     func assertTopBarBehindScrim(_ back: XCUIElement) {
-        XCTAssertTrue(back.waitForExistence(timeout: 15), "editor_back is missing behind the overlay")
+        XCTAssertTrue(back.appears(within: 15), "editor_back is missing behind the overlay")
         XCTAssertTrue(
             Self.topBarCentreBand.contains(back.frame.midY),
             "editor_back centre y \(back.frame.midY) is outside the top bar"
@@ -288,7 +288,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
     func assertToolbarDisabled() {
         for identifier in Self.disabledTools {
             let tool = app.buttons[identifier]
-            XCTAssertTrue(tool.waitForExistence(timeout: 10), "\(identifier) is missing")
+            XCTAssertTrue(tool.appears(within: 10), "\(identifier) is missing")
             XCTAssertFalse(tool.isEnabled, "\(identifier) is enabled")
             XCTAssertTrue(
                 Self.bottomBarCentreBand.contains(tool.frame.midY),
@@ -304,7 +304,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
     ) {
         let tool = app.buttons[identifier]
         XCTAssertTrue(
-            tool.waitForExistence(timeout: 10), "\(identifier) is missing over the keyboard", file: file, line: line
+            tool.appears(within: 10), "\(identifier) is missing over the keyboard", file: file, line: line
         )
         XCTAssertLessThanOrEqual(tool.frame.maxY, keyboard.frame.minY, "\(identifier) overlaps the keyboard",
                                  file: file, line: line)

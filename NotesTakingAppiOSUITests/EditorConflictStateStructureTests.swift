@@ -19,8 +19,8 @@ final class EditorConflictStateStructureTests: EditorJourneyTestCase {
         openHomeNote(containing: "Draft")
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(title.appears(within: 15), "The production editor did not open")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         retype(title, deleting: 5, typing: "Plan")
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard did not stay up after the title"
@@ -35,7 +35,7 @@ final class EditorConflictStateStructureTests: EditorJourneyTestCase {
         try openConflictedDraft()
         let draft = element("editor_view_draft")
         let latest = element("editor_view_latest")
-        XCTAssertTrue(draft.waitForExistence(timeout: 15), "The conflict dialog did not offer View draft")
+        XCTAssertTrue(draft.appears(within: 15), "The conflict dialog did not offer View draft")
         XCTAssertTrue(latest.exists, "The conflict dialog did not offer View latest")
         XCTAssertTrue(textElement(containing: "Changes conflict").exists, "The conflict title is missing")
         XCTAssertTrue(textElement(containing: "both kept").exists, "The conflict message is missing")
@@ -50,11 +50,11 @@ final class EditorConflictStateStructureTests: EditorJourneyTestCase {
     func testStructureOfEditorConflictError() throws {
         try openConflictedDraft(afterEditor: [try latestStep(500)])
         let latest = element("editor_view_latest")
-        XCTAssertTrue(latest.waitForExistence(timeout: 15), "The conflict dialog did not offer View latest")
+        XCTAssertTrue(latest.appears(within: 15), "The conflict dialog did not offer View latest")
         latest.tap()
         let retry = element("editor_latest_retry")
         let draft = element("editor_view_draft")
-        XCTAssertTrue(retry.waitForExistence(timeout: 15), "The failed latest load offers no Retry")
+        XCTAssertTrue(retry.appears(within: 15), "The failed latest load offers no Retry")
         XCTAssertTrue(draft.exists, "The failed latest load offers no View draft")
         XCTAssertTrue(textElement(containing: "load latest version").exists, "The latest load error is missing")
         XCTAssertTrue(textElement(containing: "draft is kept").exists, "The kept-draft message is missing")

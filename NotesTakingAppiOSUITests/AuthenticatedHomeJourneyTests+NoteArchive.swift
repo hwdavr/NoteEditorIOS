@@ -7,7 +7,7 @@ extension AuthenticatedHomeJourneyTests {
 
         app.buttons.matching(identifier: "home_note_options_button").firstMatch.tap()
         let archive = app.buttons["item_action_archive"]
-        XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
+        XCTAssertTrue(archive.appears(within: 10), "the options sheet has no Archive row")
         XCTAssertTrue(archive.isEnabled, "Archive is disabled for an editable note")
         let favorite = app.buttons["item_action_favorite"]
         XCTAssertTrue(favorite.exists, "favorite row is missing")
@@ -25,11 +25,11 @@ extension AuthenticatedHomeJourneyTests {
 
         optionsButtons.firstMatch.tap()
         let archive = app.buttons["item_action_archive"]
-        XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
+        XCTAssertTrue(archive.appears(within: 10), "the options sheet has no Archive row")
         archive.tap()
 
         let dialog = app.descendants(matching: .any).matching(identifier: "item_action_failed_dialog").firstMatch
-        XCTAssertTrue(dialog.waitForExistence(timeout: 10), "a failed archive shows no error dialog")
+        XCTAssertTrue(dialog.appears(within: 10), "a failed archive shows no error dialog")
         XCTAssertTrue(dialog.staticTexts["Couldn’t update item"].exists, "the dialog title is missing")
         XCTAssertTrue(dialog.staticTexts["Nothing was changed. Try again."].exists, "the dialog text is missing")
         attachScreenshot("UI-04 home-note-options-archive-failed")
@@ -59,11 +59,11 @@ extension AuthenticatedHomeJourneyTests {
 
         app.buttons.matching(identifier: "home_note_options_button").firstMatch.tap()
         let archive = app.buttons["item_action_archive"]
-        XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
+        XCTAssertTrue(archive.appears(within: 10), "the options sheet has no Archive row")
         archive.tap()
 
         let progress = app.descendants(matching: .any).matching(identifier: "item_action_progress").firstMatch
-        XCTAssertTrue(progress.waitForExistence(timeout: 10), "no progress arc while the archive is in flight")
+        XCTAssertTrue(progress.appears(within: 10), "no progress arc while the archive is in flight")
         // A tap on the locked row must not send a second DELETE; the coordinate tap bypasses the hittable check.
         archive.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         Thread.sleep(forTimeInterval: 1)
@@ -87,7 +87,7 @@ extension AuthenticatedHomeJourneyTests {
 
         fixture.releaseHeldResponses()
         let dialog = app.descendants(matching: .any).matching(identifier: "item_action_failed_dialog").firstMatch
-        XCTAssertTrue(dialog.waitForExistence(timeout: 10), "the released failure shows no error dialog")
+        XCTAssertTrue(dialog.appears(within: 10), "the released failure shows no error dialog")
         app.buttons["item_action_failed_ok"].tap()
         XCTAssertTrue(
             fixture.receipts.contains { $0.method == "DELETE" && $0.path == "/v1/items/note-1" },
@@ -108,11 +108,11 @@ extension AuthenticatedHomeJourneyTests {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
-        XCTAssertTrue(app.staticTexts["Direct body"].waitForExistence(timeout: 20), "Home did not load the notes")
+        XCTAssertTrue(app.staticTexts["Direct body"].appears(within: 20), "Home did not load the notes")
 
         app.buttons.matching(identifier: "home_note_options_button").firstMatch.tap()
         let archive = app.buttons["item_action_archive"]
-        XCTAssertTrue(archive.waitForExistence(timeout: 10), "the options sheet has no Archive row")
+        XCTAssertTrue(archive.appears(within: 10), "the options sheet has no Archive row")
         XCTAssertFalse(archive.isEnabled, "Archive is enabled for a read-only note")
         for identifier in ["item_action_favorite", "item_action_move", "item_action_rename"] {
             let row = app.descendants(matching: .any).matching(identifier: identifier).firstMatch

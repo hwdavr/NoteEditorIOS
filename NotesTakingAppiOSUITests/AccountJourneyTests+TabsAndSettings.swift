@@ -13,13 +13,13 @@ extension AccountJourneyTests {
     func testAppTabsSelectATab() throws {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].appears(within: 5))
         XCTAssertTrue(app.buttons["sample_tab_folders"].isSelected)
         openSettings()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].appears(within: 5))
         XCTAssertTrue(app.buttons["sample_tab_settings"].isSelected)
         app.buttons["sample_tab_home"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].appears(within: 5))
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected)
     }
 
@@ -28,7 +28,7 @@ extension AccountJourneyTests {
         try launchSignedIn()
         app.buttons["sample_tab_home"].tap()
         app.buttons["sample_tab_home"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].appears(within: 5))
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected)
     }
 
@@ -49,11 +49,11 @@ extension AccountJourneyTests {
     func testAppTabsViewRetainedIllustrativeContent() throws {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].appears(within: 5))
         XCTAssertTrue(app.staticTexts["Collections"].exists, "retained Folders content is missing")
         openSettings()
         XCTAssertTrue(
-            app.staticTexts["Connected apps"].waitForExistence(timeout: 5),
+            app.staticTexts["Connected apps"].appears(within: 5),
             "retained Settings content is missing"
         )
         XCTAssertTrue(app.staticTexts["Notion"].exists, "retained Settings content is missing")
@@ -63,10 +63,10 @@ extension AccountJourneyTests {
     func testAppTabsUnrelatedSecondaryActionsRemainInactive() throws {
         try launchSignedIn()
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_folders_content"].appears(within: 5))
         XCTAssertFalse(app.buttons["Alex Research Notes"].exists, "illustrative Shared row is interactive")
         openSettings()
-        XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_settings_content"].appears(within: 5))
         XCTAssertFalse(app.buttons["Connect"].exists, "illustrative Settings control is interactive")
     }
 
@@ -75,14 +75,14 @@ extension AccountJourneyTests {
         try launchSignedIn()
         openSettings()
         XCTAssertFalse(app.buttons["onboarding_log_in"].exists, "signed-out placeholder shown in a signed-in session")
-        XCTAssertTrue(app.buttons["settings_sign_out"].waitForExistence(timeout: 5), "Sign out is not offered")
+        XCTAssertTrue(app.buttons["settings_sign_out"].appears(within: 5), "Sign out is not offered")
     }
 
     /// TC-US-1-27
     func testAppTabsRemoveIllustrativeHomeNotes() throws {
         try launchSignedIn()
         // Home content container: exposed in every Home state (titles, empty, loading, error).
-        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["sample_home_content"].appears(within: 15))
         XCTAssertFalse(app.staticTexts["Project Synthesis: Phase 01"].exists, "illustrative Home note is still shown")
         XCTAssertFalse(
             app.descendants(matching: .any)["sample_home_note"].exists,
@@ -98,7 +98,7 @@ extension AccountJourneyTests {
         openSettings()
         let name = app.descendants(matching: .any)["settings_account_name"]
         let email = app.descendants(matching: .any)["settings_account_email"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10), "name is not the primary value")
+        XCTAssertTrue(name.appears(within: 10), "name is not the primary value")
         XCTAssertTrue(email.exists, "email is not the secondary value")
         XCTAssertLessThan(name.frame.minY, email.frame.minY, "email is not below the name")
     }
@@ -108,7 +108,7 @@ extension AccountJourneyTests {
         try launchSignedIn(grant: "profileUnavailable")
         openSettings()
         let status = app.descendants(matching: .any)["settings_account_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 10), "Account row does not show the generic status")
+        XCTAssertTrue(status.appears(within: 10), "Account row does not show the generic status")
         XCTAssertEqual(status.label, "Signed in")
     }
 
@@ -116,7 +116,7 @@ extension AccountJourneyTests {
     func testSettingsTabNameAvailableAlone() throws {
         try launchSignedIn(grant: "profileNameOnly")
         openSettings()
-        XCTAssertTrue(app.descendants(matching: .any)["settings_account_name"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["settings_account_name"].appears(within: 10))
         XCTAssertFalse(app.descendants(matching: .any)["settings_account_email"].exists, "email shown when unavailable")
     }
 
@@ -124,7 +124,7 @@ extension AccountJourneyTests {
     func testSettingsTabEmailAvailableAlone() throws {
         try launchSignedIn(grant: "profileEmailOnly")
         openSettings()
-        XCTAssertTrue(app.descendants(matching: .any)["settings_account_email"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["settings_account_email"].appears(within: 10))
         XCTAssertFalse(app.descendants(matching: .any)["settings_account_name"].exists, "name shown when unavailable")
     }
 
@@ -133,7 +133,7 @@ extension AccountJourneyTests {
         try launchSignedIn(grant: "profileSameText")
         openSettings()
         let name = app.descendants(matching: .any)["settings_account_name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertTrue(name.appears(within: 10))
         let matches = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name.label))
         XCTAssertEqual(matches.count, 1, "the repeated value is displayed more than once")
         XCTAssertFalse(app.descendants(matching: .any)["settings_account_email"].exists)
@@ -154,7 +154,7 @@ extension AccountJourneyTests {
         try launchSignedIn(extra: try UITestAuth.hostedLogout("logoutPending"))
         openSettings()
         app.buttons["settings_sign_out"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["settings_sign_out_progress"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["settings_sign_out_progress"].appears(within: 5))
         XCTAssertFalse(app.buttons["settings_sign_out"].exists, "sign-out can be triggered again while pending")
     }
 }

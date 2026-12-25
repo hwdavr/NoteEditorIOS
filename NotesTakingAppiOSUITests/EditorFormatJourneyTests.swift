@@ -33,9 +33,9 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(body.value as? String, original)
         XCTAssertTrue(waitForPatches(savedBeforeUndo + 1))
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15))
         openHomeNote(containing: Self.markedNoteName)
-        XCTAssertTrue(body.waitForExistence(timeout: 15))
+        XCTAssertTrue(body.appears(within: 15))
         XCTAssertEqual(body.value as? String, original)
         XCTAssertFalse(undo.isEnabled)
         XCTAssertFalse(redo.isEnabled)
@@ -47,11 +47,11 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         let original = body.value as? String
         app.buttons["editor_tool_format"].tap()
         let formula = markControl("formula")
-        XCTAssertTrue(formula.waitForExistence(timeout: 5))
+        XCTAssertTrue(formula.appears(within: 5))
         XCTAssertTrue(formula.isEnabled)
         formula.tap()
         let source = app.descendants(matching: .any)["formula_source"].firstMatch
-        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(source.appears(within: 5))
         let confirm = app.buttons["formula_confirm"]
         XCTAssertFalse(confirm.isEnabled)
         source.tap()
@@ -72,7 +72,7 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         app.buttons["editor_tool_format"].tap()
         markControl("formula").tap()
         let source = app.descendants(matching: .any)["formula_source"].firstMatch
-        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(source.appears(within: 5))
         source.tap()
         source.typeText("x^2")
         let confirm = app.buttons["formula_confirm"]
@@ -81,13 +81,13 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         confirm.tap()
         XCTAssertFalse(source.waitForExistence(timeout: 2))
         let rendered = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(rendered.waitForExistence(timeout: 5))
+        XCTAssertTrue(rendered.appears(within: 5))
         XCTAssertEqual(rendered.value as? String, "x^2")
         let collapse = markControl("collapse")
-        XCTAssertTrue(collapse.waitForExistence(timeout: 5))
+        XCTAssertTrue(collapse.appears(within: 5))
         collapse.tap()
         let undo = app.buttons["editor_tool_undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.appears(within: 5))
         XCTAssertTrue(undo.isEnabled)
         undo.tap()
         XCTAssertEqual(body.value as? String, original)
@@ -114,7 +114,7 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
 
         app.buttons["editor_tool_format"].tap()
 
-        XCTAssertTrue(markControl("collapse").waitForExistence(timeout: 5), "Format did not open the row")
+        XCTAssertTrue(markControl("collapse").appears(within: 5), "Format did not open the row")
         XCTAssertTrue(keyboard.exists, "Opening the row closed the keyboard")
         XCTAssertTrue(hasFocus(body), "Opening the row took the body's focus")
         assertToolbarAboveKeyboard(
@@ -130,7 +130,7 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
 
         markControl("collapse").tap()
         XCTAssertTrue(
-            app.buttons["editor_tool_format"].waitForExistence(timeout: 5), "Collapse did not return the tools"
+            app.buttons["editor_tool_format"].appears(within: 5), "Collapse did not return the tools"
         )
         XCTAssertTrue(keyboard.exists, "Collapse closed the keyboard")
         XCTAssertTrue(hasFocus(body), "Collapse took the body's focus")
@@ -167,7 +167,7 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear")
         app.buttons["editor_tool_format"].tap()
-        XCTAssertTrue(markControl("bold").waitForExistence(timeout: 5), "The row did not open")
+        XCTAssertTrue(markControl("bold").appears(within: 5), "The row did not open")
 
         XCTAssertEqual(markControl("bold").value as? String, "active", "Bold is not active for the bold word")
         XCTAssertEqual(markControl("italic").value as? String, "inactive", "Italic is active for the bold word")
@@ -184,9 +184,9 @@ final class EditorFormatJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(content.contains("\"bold\"") && content.contains("\"italic\""), "The save lost the marks")
         XCTAssertEqual(body.value as? String, "Discuss roadmap today\nSecond line", "Formatting changed the text")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         openHomeNote(containing: Self.markedNoteName)
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The formatted note did not reopen")
+        XCTAssertTrue(body.appears(within: 15), "The formatted note did not reopen")
         XCTAssertEqual(body.value as? String, "Discuss roadmap today\nSecond line")
         selectBoldWord(in: body)
         app.buttons["editor_tool_format"].tap()

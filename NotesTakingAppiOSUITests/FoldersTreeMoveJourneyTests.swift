@@ -15,11 +15,11 @@ final class FoldersTreeMoveJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["Options for Roadmap"].tap()
         app.buttons["item_action_move"].tap()
         let destinations = app.buttons.matching(identifier: "move_destination")
-        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(destinations.firstMatch.appears(within: 10))
         destinations.firstMatch.tap()
         app.buttons["move_confirm_button"].tap()
         let error = app.staticTexts["move_error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertTrue(error.appears(within: 10))
 
         let last = destinations.matching(NSPredicate(format: "label == %@", "Folder 30")).firstMatch
         for _ in 0..<8 where !(last.isHittable && last.frame.maxY <= error.frame.minY) {

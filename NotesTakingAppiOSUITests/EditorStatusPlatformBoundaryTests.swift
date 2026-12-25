@@ -16,14 +16,14 @@ final class EditorStatusPlatformBoundaryTests: EditorJourneyTestCase {
         let (title, body) = try openStatusNote(scenario: scenario, hold: true, routes: [heldStatusPatch()], waitForEditor: false)
 
         let skeleton = element("editor_loading_skeleton")
-        XCTAssertTrue(skeleton.waitForExistence(timeout: 15), "The loading skeleton is missing")
+        XCTAssertTrue(skeleton.appears(within: 15), "The loading skeleton is missing")
         XCTAssertTrue(
             staysStill({ skeleton.screenshot().pngRepresentation }),
             "The loading skeleton moves with Reduce Motion on"
         )
         fixture.releaseHeldResponses()
 
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The editor body did not open after the load")
+        XCTAssertTrue(body.appears(within: 15), "The editor body did not open after the load")
         body.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The software keyboard did not open for the body")

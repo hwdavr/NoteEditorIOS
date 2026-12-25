@@ -298,7 +298,7 @@ private extension OnboardingStructureTests {
 
     func element(_ identifier: String, _ message: String) throws -> XCUIElement {
         let found = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        guard found.waitForExistence(timeout: 15) else {
+        guard found.appears(within: 15) else {
             throw UITestBlocked(reason: "\(message): \(identifier) not found")
         }
         return found

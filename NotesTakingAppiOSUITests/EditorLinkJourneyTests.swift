@@ -8,25 +8,25 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
         let body = try openPickerFromANewNote()
 
         let search = app.textFields["link_picker_search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "The picker did not open")
+        XCTAssertTrue(search.appears(within: 10), "The picker did not open")
         search.tap()
         search.typeText("groc")
         let row = app.buttons.matching(identifier: "link_picker_note").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "The target was not offered")
+        XCTAssertTrue(row.appears(within: 15), "The target was not offered")
         assertAboveKeyboard([search, row])
         row.tap()
 
-        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        XCTAssertTrue(body.appears(within: 10))
         XCTAssertEqual(body.value as? String, "Groceries")
         // Inside the label, which is the only text of the first line.
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: 8)).tap()
         let open = app.buttons["editor_link_open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "The link actions did not appear")
+        XCTAssertTrue(open.appears(within: 10), "The link actions did not appear")
         assertAboveKeyboard([open, app.buttons["editor_link_remove"], app.buttons["editor_tool_link"]])
         open.tap()
 
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(app.textViews["editor_body"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textViews["editor_body"].appears(within: 15))
         XCTAssertTrue(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(
                 predicate: NSPredicate(format: "value == %@", "Groceries"), object: title
@@ -35,7 +35,7 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
         )
         app.buttons["editor_back"].tap()
 
-        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        XCTAssertTrue(body.appears(within: 10))
         XCTAssertEqual(body.value as? String, "Groceries", "The note with the link lost its text")
         XCTAssertNotEqual(title.value as? String, "Groceries", "Back stayed on the linked note")
     }
@@ -44,11 +44,11 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
     func testTheSearchKeyClosesTheKeyboardAndKeepsThePickerAndQuery() throws {
         _ = try openPickerFromANewNote()
         let search = app.textFields["link_picker_search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "The picker did not open")
+        XCTAssertTrue(search.appears(within: 10), "The picker did not open")
         search.tap()
         search.typeText("groc")
         let row = app.buttons.matching(identifier: "link_picker_note").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "The target was not offered")
+        XCTAssertTrue(row.appears(within: 15), "The target was not offered")
         assertAboveKeyboard([search, row])
 
         search.typeText("\n")
@@ -74,7 +74,7 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
         openHomeNote(containing: "Draft")
 
         let link = app.links["Groceries"]
-        XCTAssertTrue(link.waitForExistence(timeout: 15), "The link is not exposed as a link")
+        XCTAssertTrue(link.appears(within: 15), "The link is not exposed as a link")
         link.tap()
 
         XCTAssertTrue(
@@ -92,10 +92,10 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
         try launchSaveHome(scenario: syncSave, items: [try linkedItem()], patchOutcomes: ["conflict"], heldPatch: 0)
         openHomeNote(containing: "Draft")
         editDraftAndWaitForFirstSave(answerAfterEdit: true)
-        XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15), "No conflict dialog")
+        XCTAssertTrue(app.buttons["editor_view_draft"].appears(within: 15), "No conflict dialog")
         app.buttons["editor_view_draft"].tap()
 
-        XCTAssertTrue(app.links["Groceries"].waitForExistence(timeout: 10), "The draft's link is not a link")
+        XCTAssertTrue(app.links["Groceries"].appears(within: 10), "The draft's link is not a link")
     }
 
     /// The draft note with "Groceries" on its first line linked to another note.
@@ -122,10 +122,10 @@ final class EditorLinkJourneyTests: EditorJourneyTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         app.buttons["home_floating_add"].tap()
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The new note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The new note did not open")
         body.tap()
         app.buttons["editor_tool_link"].tap()
         return body

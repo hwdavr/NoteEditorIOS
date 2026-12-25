@@ -44,9 +44,9 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         app.launchArguments = ["-UITesting", "-UITestAPIBaseURL", fixture.baseURL.absoluteString]
             + (try seededSession("authorizationCodeGrant")) + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20), "The tab shell did not open")
+        XCTAssertTrue(app.buttons["sample_tab_folders"].appears(within: 20), "The tab shell did not open")
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(folderRow("Work").waitForExistence(timeout: 20), "The folder tree did not load")
+        XCTAssertTrue(folderRow("Work").appears(within: 20), "The folder tree did not load")
     }
 
     // folders-tab#AC-028
@@ -65,10 +65,10 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_folder"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not open")
+        XCTAssertTrue(field.appears(within: 5), "The name field did not open")
         field.typeText("Projects")
         app.buttons["folders_add_create"].tap()
-        XCTAssertTrue(folderRow("Projects").waitForExistence(timeout: 15),
+        XCTAssertTrue(folderRow("Projects").appears(within: 15),
                 "The new folder is not in the tree under Work")
         XCTAssertFalse(
             app.descendants(matching: .any)["folders_add_name_sheet"].exists,
@@ -77,7 +77,7 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
 
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_note"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not open for the note")
+        XCTAssertTrue(field.appears(within: 5), "The name field did not open for the note")
         field.typeText("Plan")
         app.buttons["folders_add_create"].tap()
 
@@ -91,10 +91,10 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         fixture.releaseHeldResponses()
 
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The created note did not open in the editor")
+        XCTAssertTrue(title.appears(within: 15), "The created note did not open in the editor")
         XCTAssertEqual(title.value as? String, "Plan", "The editor shows another title")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(folderRow("Plan").waitForExistence(timeout: 15),
+        XCTAssertTrue(folderRow("Plan").appears(within: 15),
                 "The new note is not listed under Work on return")
         XCTAssertTrue(folderRow("Projects").exists, "The new folder left the tree")
     }
@@ -115,12 +115,12 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_note"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not open")
+        XCTAssertTrue(field.appears(within: 5), "The name field did not open")
         field.typeText("Plan")
         let rowsBefore = treeRowLabels()
         app.buttons["folders_add_create"].tap()
 
-        XCTAssertTrue(app.staticTexts["folders_add_error"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["folders_add_error"].appears(within: 10),
                 "The rejected create showed no error")
         XCTAssertEqual(app.buttons["folders_add_create"].label, "Retry", "The sheet does not offer Retry")
         XCTAssertTrue(app.descendants(matching: .any)["folders_add_name_sheet"].exists,
@@ -138,7 +138,7 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         fixture.registerNotesSteps(noteSteps, scenario: Self.folderReplayScenario)
         app.buttons["folders_add_create"].tap()
 
-        XCTAssertTrue(app.textFields["editor_title"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.textFields["editor_title"].appears(within: 15),
                 "Retry did not open the created note")
         let posts = fixture.receipts.filter { $0.method == "POST" && $0.path == "/v1/notes" }
         XCTAssertEqual(posts.count, 2, "Retry did not send exactly one more create")
@@ -158,7 +158,7 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_note"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not open")
+        XCTAssertTrue(field.appears(within: 5), "The name field did not open")
         field.typeText("Plan")
         app.buttons["folders_add_create"].tap()
 
@@ -172,11 +172,11 @@ final class EditorFoldersCreateJourneyTests: EditorJourneyTestCase {
         fixture.releaseHeldResponses()
 
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The created note did not open in the editor")
+        XCTAssertTrue(title.appears(within: 15), "The created note did not open in the editor")
         XCTAssertEqual(title.value as? String, "Plan", "The editor shows another title")
         app.buttons["editor_back"].tap()
 
-        XCTAssertTrue(folderRow("Plan").waitForExistence(timeout: 15), "The created note is not listed on return")
+        XCTAssertTrue(folderRow("Plan").appears(within: 15), "The created note is not listed on return")
         XCTAssertTrue(folderRow("Work").exists, "The folder left the tree")
         XCTAssertGreaterThan(
             folderRow("Plan").frame.minX, folderRow("Work").frame.minX,

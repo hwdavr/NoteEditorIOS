@@ -17,7 +17,7 @@ final class EditorRenameStateStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(waitUntilEnabled(app.buttons["editor_more_rename"]), "Rename is not enabled")
         app.buttons["editor_more_rename"].tap()
         let field = element("sheet_rename_field")
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "Rename did not open its sheet")
+        XCTAssertTrue(field.appears(within: 10), "Rename did not open its sheet")
         return field
     }
 
@@ -52,7 +52,7 @@ final class EditorRenameStateStructureTests: EditorJourneyTestCase {
             waitForReceipt("PATCH", path: "/v1/items/\(moreNoteID)/rename"), "The rename was never sent"
         )
         let save = app.buttons["sheet_save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 10), "Save is missing while the rename runs")
+        XCTAssertTrue(save.appears(within: 10), "Save is missing while the rename runs")
         XCTAssertTrue(save.label.contains("Saving"), "Save does not show the running state: \(save.label)")
         XCTAssertFalse(save.isEnabled, "Save is enabled while the rename runs")
         XCTAssertFalse(field.isEnabled, "The field is editable while the rename runs")
@@ -67,7 +67,7 @@ final class EditorRenameStateStructureTests: EditorJourneyTestCase {
         )
         retype(field, deleting: 0, typing: " list")
         field.typeText("\n")
-        XCTAssertTrue(element("sheet_edit_error").waitForExistence(timeout: 15), "The failed rename shows no error")
+        XCTAssertTrue(element("sheet_edit_error").appears(within: 15), "The failed rename shows no error")
         XCTAssertTrue(textElement(containing: "rename it").exists, "The rename error message is missing")
         let save = app.buttons["sheet_save"]
         XCTAssertTrue(save.isEnabled, "Retry is disabled after a failed rename")

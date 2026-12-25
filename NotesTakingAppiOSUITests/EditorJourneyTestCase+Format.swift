@@ -72,7 +72,7 @@ extension EditorJourneyTestCase {
         )
         openHomeNote(containing: Self.markedNoteName)
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         return body
     }
 

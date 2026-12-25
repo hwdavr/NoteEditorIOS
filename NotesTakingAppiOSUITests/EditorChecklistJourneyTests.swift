@@ -16,7 +16,7 @@ final class EditorChecklistJourneyTests: EditorJourneyTestCase {
         body.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.05)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         tool.tap()
-        XCTAssertTrue(boxes.firstMatch.waitForExistence(timeout: 5), "No checkbox appeared")
+        XCTAssertTrue(boxes.firstMatch.appears(within: 5), "No checkbox appeared")
         XCTAssertTrue(tool.isSelected, "The tool is not active in an item")
 
         body.typeText("\n")
@@ -113,7 +113,7 @@ final class EditorChecklistJourneyTests: EditorJourneyTestCase {
         )
         openHomeNote(containing: "Draft")
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         return body
     }
 

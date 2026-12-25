@@ -16,7 +16,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         _ = try openNote(hold: true, waitForEditor: false)
         let loading = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Loading note")).firstMatch
-        XCTAssertTrue(loading.waitForExistence(timeout: 15), "The loading announcement label is missing")
+        XCTAssertTrue(loading.appears(within: 15), "The loading announcement label is missing")
         XCTAssertTrue(
             app.descendants(matching: .any)["editor_loading_skeleton"].exists, "The loading skeleton is missing"
         )
@@ -34,7 +34,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
     func testStructureOfEditorLoadError() throws {
         _ = try openNote(detailStatus: 500, waitForEditor: false)
         let retry = app.buttons["editor_load_retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 15), "Retry is missing")
+        XCTAssertTrue(retry.appears(within: 15), "Retry is missing")
         XCTAssertTrue(retry.isHittable, "Retry is not hittable")
         XCTAssertGreaterThanOrEqual(retry.frame.height, 43, "Retry is below the 48 pt target")
         XCTAssertEqual(retry.frame.midX, 195, accuracy: 8, "Retry is not centred")
@@ -106,16 +106,16 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         let card = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "The fixture note was not visible on Home")
+        XCTAssertTrue(card.appears(within: 15), "The fixture note was not visible on Home")
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let editorTitle = app.textFields["editor_title"]
         let editorBody = app.textViews["editor_body"]
         if waitForEditor {
-            XCTAssertTrue(editorTitle.waitForExistence(timeout: 15), "The production editor did not open")
-            XCTAssertTrue(editorBody.waitForExistence(timeout: 15), "The production editor body did not appear")
+            XCTAssertTrue(editorTitle.appears(within: 15), "The production editor did not open")
+            XCTAssertTrue(editorBody.appears(within: 15), "The production editor body did not appear")
         }
         return (editorTitle, editorBody)
     }

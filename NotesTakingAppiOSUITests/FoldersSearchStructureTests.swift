@@ -28,8 +28,8 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["home_search_field"].waitForExistence(timeout: 20)
-            || app.buttons["sample_tab_folders"].waitForExistence(timeout: 20), "the app did not reach its first tab")
+        XCTAssertTrue(app.descendants(matching: .any)["home_search_field"].appears(within: 20)
+            || app.buttons["sample_tab_folders"].appears(within: 20), "the app did not reach its first tab")
     }
 
     private func steps(items: [[String: Any]], hold: Bool, status: Int) throws -> [NotesStep] {
@@ -55,16 +55,16 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     func testHomeIdleShowsTheFieldWithoutAClearButton() throws {
         try launch()
 
-        XCTAssertTrue(homeField().waitForExistence(timeout: 20))
+        XCTAssertTrue(homeField().appears(within: 20))
         XCTAssertEqual(homeField().label, "Search your notes...")
         XCTAssertFalse(app.descendants(matching: .any)["home_search_clear"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["home_folder_card"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["home_folder_card"].firstMatch.appears(within: 10))
     }
 
     // state:home-search-typing
     func testHomeTypingShowsTheFocusedFieldWithTheQueryAndTheClearButton() throws {
         try launch()
-        XCTAssertTrue(homeField().waitForExistence(timeout: 20))
+        XCTAssertTrue(homeField().appears(within: 20))
 
         homeField().tap()
         homeField().typeText("pla")
@@ -77,7 +77,7 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     // state:home-search-results
     func testHomeResultsShowTheFieldWithTheQueryUnfocused() throws {
         try launch()
-        XCTAssertTrue(homeField().waitForExistence(timeout: 20))
+        XCTAssertTrue(homeField().appears(within: 20))
 
         homeField().tap()
         homeField().typeText("plan")
@@ -98,13 +98,13 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     // state:home-search-no-matches
     func testHomeNoMatchesShowsTheSearchEmptyMessage() throws {
         try launch()
-        XCTAssertTrue(homeField().waitForExistence(timeout: 20))
+        XCTAssertTrue(homeField().appears(within: 20))
 
         homeField().tap()
         homeField().typeText("zzqx")
 
         let message = app.descendants(matching: .any)["home_search_empty"]
-        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(message.appears(within: 10))
         XCTAssertEqual(message.label, "No notes match your search.")
         XCTAssertEqual(homeField().value as? String, "zzqx")
     }
@@ -112,7 +112,7 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     // state:home-search-loading
     func testHomeLoadingShowsTheProgressWithTheQueryKept() throws {
         try launch(holdHome: true)
-        XCTAssertTrue(app.descendants(matching: .any)["notes_load_progress"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["notes_load_progress"].appears(within: 15))
 
         homeField().tap()
         homeField().typeText("plan")
@@ -125,7 +125,7 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     // state:home-search-failed
     func testHomeFailureShowsOneErrorWithOneRetryAndKeepsTheQuery() throws {
         try launch(homeStatus: 500)
-        XCTAssertTrue(app.buttons["home_retry"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["home_retry"].appears(within: 15))
 
         homeField().tap()
         homeField().typeText("plan")
@@ -140,10 +140,10 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
         try launch()
         openFolders()
 
-        XCTAssertTrue(foldersField().waitForExistence(timeout: 20))
+        XCTAssertTrue(foldersField().appears(within: 20))
         XCTAssertFalse(app.descendants(matching: .any)["folders_search_clear"].exists)
         XCTAssertTrue(
-            rows().matching(NSPredicate(format: "label == %@", "Work")).firstMatch.waitForExistence(timeout: 10)
+            rows().matching(NSPredicate(format: "label == %@", "Work")).firstMatch.appears(within: 10)
         )
         XCTAssertFalse(app.descendants(matching: .any)["folders_search_results"].exists)
     }
@@ -154,16 +154,16 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
         // Fixture: sharedContracts/test-scenarios/search-items.json, apiMocks[1] (includeDeleted=true).
         try launch()
         openFolders()
-        XCTAssertTrue(foldersField().waitForExistence(timeout: 20))
+        XCTAssertTrue(foldersField().appears(within: 20))
 
         foldersField().tap()
         foldersField().typeText("plan\n")
 
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_results"].appears(within: 10))
         XCTAssertEqual(foldersField().value as? String, "plan")
         XCTAssertTrue(app.descendants(matching: .any)["folders_search_clear"].exists)
         let untitled = rows().matching(NSPredicate(format: "label == %@", "Untitled note")).firstMatch
-        XCTAssertTrue(untitled.waitForExistence(timeout: 10))
+        XCTAssertTrue(untitled.appears(within: 10))
         XCTAssertEqual(untitled.staticTexts.allElementsBoundByIndex.map(\.label), ["Untitled note"])
         let day = rows().matching(NSPredicate(format: "label == %@", "Day 1 plan")).firstMatch
         XCTAssertEqual(day.staticTexts.allElementsBoundByIndex.map(\.label), ["Day 1 plan"])
@@ -175,12 +175,12 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     func testFoldersNoMatchesShowsTheEmptyMessageAndNoRows() throws {
         try launch()
         openFolders()
-        XCTAssertTrue(foldersField().waitForExistence(timeout: 20))
+        XCTAssertTrue(foldersField().appears(within: 20))
 
         foldersField().tap()
         foldersField().typeText("zebra")
 
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_empty"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_empty"].appears(within: 10))
         XCTAssertEqual(rows().count, 0)
         XCTAssertEqual(foldersField().value as? String, "zebra")
     }
@@ -190,11 +190,11 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     func testFoldersLoadingShowsTheProgressInTheResultsAreaWhileItemsLoad() throws {
         try launch(holdFolders: true)
         openFolders()
-        XCTAssertTrue(foldersField().waitForExistence(timeout: 15))
+        XCTAssertTrue(foldersField().appears(within: 15))
 
         foldersField().tap()
         foldersField().typeText("plan")
-        XCTAssertTrue(app.descendants(matching: .any)["folders_search_progress"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_search_progress"].appears(within: 15))
 
         XCTAssertEqual(foldersField().value as? String, "plan")
         XCTAssertTrue(app.descendants(matching: .any)["folders_search_clear"].exists)
@@ -205,7 +205,7 @@ final class FoldersSearchStructureTests: UITestHTTPTestCase {
     func testFoldersFailureShowsOneErrorWithOneRetryAndKeepsTheQuery() throws {
         try launch(folderStatus: 500)
         openFolders()
-        XCTAssertTrue(app.descendants(matching: .any)["folders_collections_error"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_collections_error"].appears(within: 15))
 
         foldersField().tap()
         foldersField().typeText("plan")

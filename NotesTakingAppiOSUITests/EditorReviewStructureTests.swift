@@ -48,12 +48,12 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments + extraArguments
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         openHomeNote(containing: Self.reviewTitle)
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The editor did not open")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The editor body did not open")
+        XCTAssertTrue(title.appears(within: 15), "The editor did not open")
+        XCTAssertTrue(body.appears(within: 15), "The editor body did not open")
         return (title, body)
     }
 
@@ -75,7 +75,7 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         let scenario = try SharedScenario.load("home-preview-items.json")
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
-        XCTAssertTrue(skeleton.waitForExistence(timeout: 15), "The loading skeleton is missing")
+        XCTAssertTrue(skeleton.appears(within: 15), "The loading skeleton is missing")
         assertTopBar(app.buttons["editor_back"])
         XCTAssertTrue(app.buttons["editor_more"].exists, "More is missing from the top bar")
         assertInsideScreen(skeleton, "skeleton")
@@ -97,7 +97,7 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard did not open")
         body.typeText("x")
         let status = app.staticTexts["editor_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 10), "The status slot did not appear after an edit")
+        XCTAssertTrue(status.appears(within: 10), "The status slot did not appear after an edit")
         assertTopBar(app.buttons["editor_back"])
         XCTAssertTrue(app.buttons["editor_more"].exists, "More is missing")
         assertInsideScreen(status, "status")
@@ -137,7 +137,7 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         title.tap()
         title.typeText("Banner draft")
         let banner = element("editor_draft_banner")
-        XCTAssertTrue(banner.waitForExistence(timeout: 15), "The draft banner did not appear")
+        XCTAssertTrue(banner.appears(within: 15), "The draft banner did not appear")
         XCTAssertTrue(app.buttons["editor_retry"].exists, "Retry is missing from the banner")
         XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A status shows while the banner applies")
         let window = app.windows.firstMatch.frame
@@ -186,7 +186,7 @@ final class EditorReviewStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The keyboard did not slide in")
         body.typeText(" ")
         let banner = element("editor_draft_banner")
-        XCTAssertTrue(banner.waitForExistence(timeout: 10), "The draft banner did not appear")
+        XCTAssertTrue(banner.appears(within: 10), "The draft banner did not appear")
         XCTAssertTrue(app.buttons["editor_retry"].exists, "Retry is missing from the banner")
         XCTAssertTrue(app.buttons["editor_back"].isHittable, "Back is obscured by the keyboard")
         assertInsideScreen(banner, "banner")
@@ -236,7 +236,7 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear")
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The keyboard did not slide in")
         app.buttons["editor_tool_format"].tap()
-        XCTAssertTrue(markControl("collapse").waitForExistence(timeout: 5), "The format row did not open")
+        XCTAssertTrue(markControl("collapse").appears(within: 5), "The format row did not open")
         assertToolbarAboveKeyboard(
             keyboard, identifier: "editor_format_collapse", insetBelowControl: Self.formatRowControlInset
         )
@@ -251,7 +251,7 @@ extension EditorReviewStructureTests {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "The system keyboard did not appear")
         XCTAssertTrue(waitForKeyboardSettled(keyboard), "The keyboard did not slide in")
         app.buttons["editor_tool_format"].tap()
-        XCTAssertTrue(markControl("collapse").waitForExistence(timeout: 5), "The format row did not open")
+        XCTAssertTrue(markControl("collapse").appears(within: 5), "The format row did not open")
         XCTAssertEqual(markControl("bold").value as? String, "active", "Bold is not active for the selection")
         assertToolbarAboveKeyboard(
             keyboard, identifier: "editor_format_collapse", insetBelowControl: Self.formatRowControlInset
@@ -267,7 +267,7 @@ extension EditorReviewStructureTests {
         )
         openHomeNote(containing: Self.markedNoteName)
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The marked note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The marked note did not open")
         let undo = app.buttons["editor_tool_undo"]
         let redo = app.buttons["editor_tool_redo"]
         XCTAssertFalse(undo.isEnabled, "Undo is enabled before an edit")
@@ -289,7 +289,7 @@ extension EditorReviewStructureTests {
         )
         openHomeNote(containing: Self.markedNoteName)
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The marked note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The marked note did not open")
         selectBoldWord(in: body)
         body.typeText("Z")
         pause(1.1)

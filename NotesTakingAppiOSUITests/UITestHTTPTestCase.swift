@@ -346,7 +346,7 @@ extension UITestHTTPTestCase {
         line: UInt = #line
     ) -> XCUIElement {
         let element = app.descendants(matching: .any)[identifier]
-        if !element.waitForExistence(timeout: 15) {
+        if !element.appears(within: 15) {
             let snapshot = XCTAttachment(string: app.debugDescription)
             snapshot.name = "\(identifier)-accessibility-tree"
             snapshot.lifetime = .keepAlways
@@ -361,7 +361,7 @@ extension UITestHTTPTestCase {
     /// Waits for the Home title list and checks the displayed titles, in any grid order.
     func expectTitles(_ expected: [String], file: StaticString = #filePath, line: UInt = #line) {
         let items = app.descendants(matching: .any).matching(identifier: "notes_title_list")
-        if !items.firstMatch.waitForExistence(timeout: 15) {
+        if !items.firstMatch.appears(within: 15) {
             let snapshot = XCTAttachment(string: app.debugDescription)
             snapshot.name = "home-accessibility-tree"
             snapshot.lifetime = .keepAlways
@@ -377,7 +377,7 @@ extension UITestHTTPTestCase {
     /// The session ended: onboarding shows the sign-in-again message and the tab shell is gone.
     func expectSessionExpired(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
-            app.descendants(matching: .any)["onboarding_session_expired"].waitForExistence(timeout: 15),
+            app.descendants(matching: .any)["onboarding_session_expired"].appears(within: 15),
             "onboarding does not show the sign-in-again message",
             file: file,
             line: line

@@ -26,7 +26,7 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
         searchField().typeText("zzqx")
 
         let message = app.descendants(matching: .any)["home_search_empty"]
-        XCTAssertTrue(message.waitForExistence(timeout: 10), "no search empty message for a query with no match")
+        XCTAssertTrue(message.appears(within: 10), "no search empty message for a query with no match")
         XCTAssertEqual(message.label, "No notes match your search.")
     }
 
@@ -37,7 +37,7 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
         let grants = try SharedScenario.load("auth0-token-grants.json")
         try launchCase("loadingPending", scenario: scenario, grants: grants)
         XCTAssertTrue(
-            app.descendants(matching: .any)["notes_load_progress"].waitForExistence(timeout: 15),
+            app.descendants(matching: .any)["notes_load_progress"].appears(within: 15),
             "Home does not show the loading state while titles are pending"
         )
 
@@ -104,7 +104,7 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
             "the search key did not dismiss the keyboard"
         )
         XCTAssertTrue(
-            app.descendants(matching: .any)["sample_tab_home"].waitForExistence(timeout: 5),
+            app.descendants(matching: .any)["sample_tab_home"].appears(within: 5),
             "the tab bar is not restored after the keyboard closes"
         )
         XCTAssertEqual(searchField().value as? String, "eggs")
@@ -130,7 +130,7 @@ final class HomeSearchJourneyTests: UITestHTTPTestCase {
         let renewal = try NotesFixture.renewalArguments(key: entry["renewal"] as? String, subject: subject)
         app.launchArguments += try seededSession(session) + arguments + renewal
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_home"].waitForExistence(timeout: 15), "the signed-in tabs did not open")
+        XCTAssertTrue(app.buttons["sample_tab_home"].appears(within: 15), "the signed-in tabs did not open")
     }
 
     /// The keyboard boundary claim needs the software keyboard on screen. With Simulator's hardware keyboard connected

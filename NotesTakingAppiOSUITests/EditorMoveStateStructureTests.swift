@@ -28,13 +28,13 @@ final class EditorMoveStateStructureTests: EditorJourneyTestCase {
         _ = openMoreOfEligibleNote()
         XCTAssertTrue(waitUntilEnabled(app.buttons["editor_more_move"]), "Move to is not enabled")
         app.buttons["editor_more_move"].tap()
-        XCTAssertTrue(element("move_screen").waitForExistence(timeout: 10), "Move to did not open")
+        XCTAssertTrue(element("move_screen").appears(within: 10), "Move to did not open")
     }
 
     /// Taps the destination whose label contains `name`.
     private func chooseDestination(_ name: String) {
         let row = destinations.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name) is not a destination")
+        XCTAssertTrue(row.appears(within: 10), "\(name) is not a destination")
         row.tap()
     }
 

@@ -17,14 +17,14 @@ final class EditorSaveStateStructureTests: EditorJourneyTestCase {
         body.tap()
         body.typeText(draftBody)
         XCTAssertTrue(
-            element("editor_draft_banner").waitForExistence(timeout: 15), "The failed draft write showed no banner"
+            element("editor_draft_banner").appears(within: 15), "The failed draft write showed no banner"
         )
         XCTAssertTrue(element("editor_retry").exists, "The draft banner offered no Retry")
         app.buttons["editor_back"].tap()
 
         let discard = element("editor_draft_discard")
         let retry = element("editor_draft_retry")
-        XCTAssertTrue(retry.waitForExistence(timeout: 15), "Failed local persistence did not offer Retry")
+        XCTAssertTrue(retry.appears(within: 15), "Failed local persistence did not offer Retry")
         XCTAssertTrue(discard.exists, "Failed local persistence did not offer Discard")
         XCTAssertTrue(textElement(containing: "not saved locally").exists, "The local draft failure title is missing")
         XCTAssertTrue(textElement(containing: "still here").exists, "The local draft failure message is missing")

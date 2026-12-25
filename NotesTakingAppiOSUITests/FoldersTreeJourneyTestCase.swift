@@ -80,10 +80,10 @@ class FoldersTreeJourneyTestCase: UITestHTTPTestCase {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["sample_tab_folders"].appears(within: 20))
         app.buttons["sample_tab_folders"].tap()
         if waitForRows {
-            XCTAssertTrue(row("Work").waitForExistence(timeout: 20), "the tree did not load")
+            XCTAssertTrue(row("Work").appears(within: 20), "the tree did not load")
         }
     }
 }

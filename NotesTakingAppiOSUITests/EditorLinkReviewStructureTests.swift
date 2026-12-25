@@ -33,19 +33,19 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         let search = app.textFields["link_picker_search"]
         search.tap()
         search.typeText("zebra")
-        XCTAssertTrue(app.staticTexts["link_picker_message"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["link_picker_message"].appears(within: 5))
         XCTAssertEqual(rows.count, 0)
         XCTAssertTrue(app.buttons["link_picker_search_clear"].isHittable)
         app.buttons["link_picker_back"].tap()
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 10), "Back did not return to the note")
+        XCTAssertTrue(body.appears(within: 10), "Back did not return to the note")
         XCTAssertEqual(body.value as? String, "See ", "Leaving the picker changed the note")
     }
 
     // state:link-picker-failed note-editor#AC-126
     func testFailed() throws {
         try openPicker(.failing)
-        XCTAssertTrue(app.buttons["link_picker_retry"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["link_picker_retry"].appears(within: 10))
         assertStacked(["link_picker_back", "link_picker_search", "link_picker_message", "link_picker_retry"])
     }
 
@@ -65,9 +65,9 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
     func testLostTargetKeepsTheNote() throws {
         let body = try linkANote(thenLost: true)
         tapInsideTheLink(body).tap()
-        XCTAssertTrue(app.buttons["editor_link_unavailable_ok"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["editor_link_unavailable_ok"].appears(within: 10))
         app.buttons["editor_link_unavailable_ok"].tap()
-        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        XCTAssertTrue(body.appears(within: 5))
         XCTAssertEqual(body.value as? String, "See Groceries", "A lost target changed the note")
     }
 
@@ -75,14 +75,14 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         try openPicker(.notes([("Groceries", "Milk and eggs")]), thenLost: thenLost)
         rows.firstMatch.tap()
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        XCTAssertTrue(body.appears(within: 10))
         return body
     }
 
     private func tapInsideTheLink(_ body: XCUIElement) -> XCUIElement {
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 8)).tap()
         let open = app.buttons["editor_link_open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "The link actions did not appear")
+        XCTAssertTrue(open.appears(within: 10), "The link actions did not appear")
         return open
     }
 
@@ -94,7 +94,7 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         var lowest: CGFloat = 0
         for identifier in identifiers {
             let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-            XCTAssertTrue(element.waitForExistence(timeout: 10), "\(identifier) is missing")
+            XCTAssertTrue(element.appears(within: 10), "\(identifier) is missing")
             XCTAssertTrue(window.contains(element.frame), "\(identifier) is clipped")
             XCTAssertGreaterThanOrEqual(element.frame.minY, lowest, "\(identifier) is out of order")
             lowest = element.frame.minY
@@ -121,14 +121,14 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         app.buttons["home_floating_add"].tap()
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The new note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The new note did not open")
         body.tap()
         body.typeText("See ")
         app.buttons["editor_tool_link"].tap()
-        XCTAssertTrue(app.textFields["link_picker_search"].waitForExistence(timeout: 10), "The picker did not open")
+        XCTAssertTrue(app.textFields["link_picker_search"].appears(within: 10), "The picker did not open")
     }
 
     private func homeStep(_ scenario: SharedScenario, notes: [(String, String)]) throws -> NotesStep {

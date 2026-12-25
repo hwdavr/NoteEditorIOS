@@ -55,16 +55,16 @@ extension EditorJourneyTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
         let card = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "The fixture note was not visible on Home")
+        XCTAssertTrue(card.appears(within: 15), "The fixture note was not visible on Home")
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let editorTitle = app.textFields["editor_title"]
         let editorBody = app.textViews["editor_body"]
         if waitForEditor {
-            XCTAssertTrue(editorTitle.waitForExistence(timeout: 15), "The production editor did not open")
-            XCTAssertTrue(editorBody.waitForExistence(timeout: 15), "The production editor body did not appear")
+            XCTAssertTrue(editorTitle.appears(within: 15), "The production editor did not open")
+            XCTAssertTrue(editorBody.appears(within: 15), "The production editor body did not appear")
         }
         return (editorTitle, editorBody)
     }

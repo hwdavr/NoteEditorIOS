@@ -16,8 +16,8 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         openHomeNote(containing: "Draft")
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(title.appears(within: 15), "The production editor did not open")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         XCTAssertEqual(title.value as? String, "Draft")
         XCTAssertEqual(body.value as? String, "First\nDraft")
 
@@ -25,9 +25,9 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         retype(body, deleting: 5, typing: "Second", multiline: true)
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edited note was never saved")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         openHomeNote(containing: "Plan")
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The saved note did not reopen in the editor")
+        XCTAssertTrue(title.appears(within: 15), "The saved note did not reopen in the editor")
         XCTAssertEqual(title.value as? String, "Plan", "The reopened editor lost the saved title")
         XCTAssertEqual(body.value as? String, "First\nSecond", "The reopened editor lost the saved body")
 
@@ -78,12 +78,12 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
 
         openHomeNote(containing: "Formula")
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         insertFormula("x^2", into: body)
         let source = app.textFields["formula_source"]
 
         let rendered = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(rendered.waitForExistence(timeout: 10), "The inserted formula did not render")
+        XCTAssertTrue(rendered.appears(within: 10), "The inserted formula did not render")
         XCTAssertEqual(rendered.value as? String, "x^2")
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The formula was not saved")
         XCTAssertEqual(patchReceipts.count, 1, "Formula insertion sent more than one save")
@@ -96,12 +96,12 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(sentData, expectedData, "The saved server content does not match the production request")
 
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         openHomeNote(containing: "Formula")
-        XCTAssertTrue(rendered.waitForExistence(timeout: 15), "The saved formula did not reopen rendered")
+        XCTAssertTrue(rendered.appears(within: 15), "The saved formula did not reopen rendered")
         XCTAssertEqual(rendered.value as? String, "x^2", "The reopened formula source changed")
         rendered.tap()
-        XCTAssertTrue(source.waitForExistence(timeout: 5), "The saved formula did not reopen for editing")
+        XCTAssertTrue(source.appears(within: 5), "The saved formula did not reopen for editing")
         XCTAssertEqual(source.value as? String, "x^2", "The saved formula is not editable")
         app.buttons["formula_cancel"].tap()
     }
@@ -111,10 +111,10 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The editor keyboard did not appear")
         app.buttons["editor_tool_format"].tap()
         let formulaControl = app.buttons["editor_format_formula"]
-        XCTAssertTrue(formulaControl.waitForExistence(timeout: 5), "The formula tool did not appear")
+        XCTAssertTrue(formulaControl.appears(within: 5), "The formula tool did not appear")
         formulaControl.tap()
         let source = app.textFields["formula_source"]
-        XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula source editor did not appear")
+        XCTAssertTrue(source.appears(within: 5), "The formula source editor did not appear")
         source.tap()
         source.typeText(value)
         let confirm = app.buttons["formula_confirm"]
@@ -135,7 +135,7 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
 
         openHomeNote(containing: "Draft")
         let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The production editor did not open")
+        XCTAssertTrue(title.appears(within: 15), "The production editor did not open")
         retype(title, deleting: 5, typing: "")
 
         let pending = app.staticTexts["editor_sync_status"]
@@ -149,7 +149,7 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         Thread.sleep(forTimeInterval: 2)
         XCTAssertTrue(patchReceipts.isEmpty, "A blank-title draft sent a save request")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         XCTAssertTrue(patchReceipts.isEmpty, "Leaving a blank-title draft sent a save request")
     }
 
@@ -227,7 +227,7 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         openHomeNote(containing: "Draft")
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The production editor body did not appear")
+        XCTAssertTrue(body.appears(within: 15), "The production editor body did not appear")
         retype(body, deleting: 5, typing: "Second", multiline: true)
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edited paragraph was never saved")
         app.buttons["editor_back"].tap()
@@ -236,7 +236,7 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(title.value as? String, "Other note")
         XCTAssertEqual(body.value as? String, "Alpha\nBeta", "Opening the unedited note changed its text")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
 
         // Opening a note writes nothing and no edit is pending, so a save caused by the open would be in the receipts.
         XCTAssertEqual(patchReceipts.count, 1, "Opening a note without an edit sent a save")
@@ -262,15 +262,15 @@ final class EditorSaveJourneyTests: EditorJourneyTestCase {
         editDraftAndWaitForFirstSave()
         app.buttons["editor_back"].tap()
 
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         let card = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", "Plan")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "Home does not show the saved title")
+        XCTAssertTrue(card.appears(within: 15), "Home does not show the saved title")
         openHomeNote(containing: "Plan")
 
         let title = app.textFields["editor_title"]
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The reopened note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The reopened note did not open")
         XCTAssertEqual(title.value as? String, "Plan", "The reopened editor lost the saved title")
         XCTAssertEqual(body.value as? String, "First\nSecond", "The reopened editor lost the saved body")
         XCTAssertFalse(

@@ -11,7 +11,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         XCTAssertFalse(row("Roadmap").exists)
 
         row("Work").tap()
-        XCTAssertTrue(row("Roadmap").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Roadmap").appears(within: 5))
         row("Work").tap()
         XCTAssertFalse(row("Roadmap").exists)
     }
@@ -26,18 +26,18 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
             throw SharedScenarioError.malformed("home-preview-items.json#apiMocks[0].response")
         }
         try openFolders(treeStep: try Self.step(items: items), later: items, waitForRows: false)
-        XCTAssertTrue(row("Projects").waitForExistence(timeout: 15), "The fixture folder did not appear")
+        XCTAssertTrue(row("Projects").appears(within: 15), "The fixture folder did not appear")
 
         row("Projects").tap()
         let note = row("Direct")
-        XCTAssertTrue(note.waitForExistence(timeout: 10), "The folder did not reveal its note")
+        XCTAssertTrue(note.appears(within: 10), "The folder did not reveal its note")
         note.tap()
 
-        XCTAssertTrue(app.textFields["editor_title"].waitForExistence(timeout: 15), "The folder note did not open")
+        XCTAssertTrue(app.textFields["editor_title"].appears(within: 15), "The folder note did not open")
         XCTAssertEqual(app.textFields["editor_title"].value as? String, "Direct")
         XCTAssertEqual(app.textViews["editor_body"].value as? String, "Direct body")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(row("Projects").waitForExistence(timeout: 15), "Back did not return to the Folders tree")
+        XCTAssertTrue(row("Projects").appears(within: 15), "Back did not return to the Folders tree")
         XCTAssertTrue(fixture.receipts.allSatisfy { $0.method == "GET" }, "Opening a tree note sent a mutation")
     }
 
@@ -52,7 +52,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         }
         try openFolders(treeStep: try Self.step(items: items), later: items, waitForRows: false)
         let allNotes = app.buttons["folders_collection_all_notes"]
-        XCTAssertTrue(allNotes.waitForExistence(timeout: 15), "Folders collections did not appear")
+        XCTAssertTrue(allNotes.appears(within: 15), "Folders collections did not appear")
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: allNotes)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed, "Shared fixture did not load")
         let search = app.textFields["folders_search_field"]
@@ -69,7 +69,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
     func testAddSheetOpensAndDismisses() throws {
         try openFolders()
         app.buttons["folders_tree_add_root"].tap()
-        XCTAssertTrue(app.buttons["folders_add_new_folder"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["folders_add_new_folder"].appears(within: 5))
         XCTAssertTrue(app.buttons["folders_add_new_note"].isEnabled)
         let option = app.buttons["folders_add_new_folder"]
         tapOutsideSheet()
@@ -77,7 +77,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
 
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_note"].tap()
-        XCTAssertTrue(app.buttons["folders_add_cancel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["folders_add_cancel"].appears(within: 5))
         app.buttons["folders_add_cancel"].tap()
         XCTAssertTrue(waitForDisappearance(of: app.buttons["folders_add_cancel"]))
         XCTAssertFalse(fixture.receipts.contains { $0.method == "POST" })
@@ -87,7 +87,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
     func testFolderActionsSheetOffersActionsAndDismisses() throws {
         try openFolders()
         app.buttons["Options for Work"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 5))
         for name in ["favorite", "move", "description", "rename", "archive"] {
             XCTAssertTrue(app.buttons["item_action_\(name)"].isEnabled, name)
         }
@@ -100,7 +100,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         try openFolders()
         row("Work").tap()
         app.buttons["Options for Roadmap"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 5))
         XCTAssertFalse(app.buttons["item_action_description"].exists)
         for name in ["favorite", "move", "rename", "archive"] {
             XCTAssertTrue(app.buttons["item_action_\(name)"].isEnabled, name)
@@ -112,17 +112,17 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
     /// folders-tree-loading: the heading's add button is disabled and no rows show while the tree loads.
     func testLoadingTreeDisablesAddAndShowsNoRows() throws {
         try openFolders(treeStep: try Self.step(items: Self.first, hold: true), waitForRows: false)
-        XCTAssertTrue(app.buttons["folders_tree_add_root"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["folders_tree_add_root"].appears(within: 20))
         XCTAssertFalse(app.buttons["folders_tree_add_root"].isEnabled)
         XCTAssertFalse(row("Work").exists)
         fixture.releaseHeldResponses()
-        XCTAssertTrue(row("Work").waitForExistence(timeout: 20))
+        XCTAssertTrue(row("Work").appears(within: 20))
     }
 
     /// folders-tree-failed: a failed load shows the error and Retry, with no rows and the add button disabled.
     func testFailedTreeShowsRetryAndNoRows() throws {
         try openFolders(treeStep: try Self.step(items: [], status: 500), waitForRows: false)
-        XCTAssertTrue(app.descendants(matching: .any)["folders_collections_error"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_collections_error"].appears(within: 20))
         XCTAssertFalse(app.buttons["folders_tree_add_root"].isEnabled)
         XCTAssertFalse(row("Work").exists)
     }
@@ -130,7 +130,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
     /// folders-tree-empty: an account without folders shows the empty message and an enabled add button.
     func testEmptyTreeShowsTheMessage() throws {
         try openFolders(treeStep: try Self.step(items: []), waitForRows: false)
-        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_empty"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_empty"].appears(within: 20))
         XCTAssertTrue(app.buttons["folders_tree_add_root"].isEnabled)
     }
 
@@ -142,10 +142,10 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_folder"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.typeText("Projects")
         app.buttons["folders_add_create"].tap()
-        XCTAssertTrue(app.staticTexts["folders_add_error"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["folders_add_error"].appears(within: 10))
         XCTAssertEqual(app.buttons["folders_add_create"].label, "Retry")
         XCTAssertTrue(app.buttons["folders_add_cancel"].isHittable)
         XCTAssertTrue(app.descendants(matching: .any)["folders_add_name_sheet"].exists)
@@ -160,7 +160,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_folder"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         XCTAssertFalse(app.buttons["folders_add_create"].isEnabled)
 
         field.typeText("Projects")
@@ -173,7 +173,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         XCTAssertTrue(app.buttons["folders_add_cancel"].isHittable)
         app.buttons["folders_add_create"].tap()
 
-        XCTAssertTrue(row("Projects").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Projects").appears(within: 10))
         XCTAssertTrue(row("Roadmap").exists)
         XCTAssertFalse(app.descendants(matching: .any)["folders_add_name_sheet"].exists)
         let post = try XCTUnwrap(fixture.receipts.first { $0.method == "POST" })
@@ -192,7 +192,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["folders_tree_add_root"].tap()
         app.buttons["folders_add_new_note"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.typeText("Plan")
         app.buttons["folders_add_create"].tap()
 
@@ -234,7 +234,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_folder"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not show")
         let edge = app.keyboards.firstMatch.frame.minY
@@ -250,7 +250,7 @@ final class FoldersTreeJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_folder"].tap()
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not show")
         let raised = app.buttons["folders_add_create"].frame.maxY

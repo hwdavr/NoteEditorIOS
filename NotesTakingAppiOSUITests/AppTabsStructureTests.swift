@@ -30,7 +30,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         XCTAssertEqual(screen.height, 844, accuracy: 0.1, "Review requires the exact 390×844 viewport")
         app.buttons[tab].tap()
         let content = app.descendants(matching: .any)[item]
-        XCTAssertTrue(content.waitForExistence(timeout: 5))
+        XCTAssertTrue(content.appears(within: 5))
         let control = app.buttons[tab]
         XCTAssertTrue(control.isHittable)
         let bounds = control.frame
@@ -79,7 +79,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         app.launchArguments += try seededSession("authorizationCodeGrant") + scenarioArguments
         app.launch()
         XCTAssertTrue(
-            app.buttons["sample_tab_home"].waitForExistence(timeout: 20),
+            app.buttons["sample_tab_home"].appears(within: 20),
             "the production tab shell is absent"
         )
         XCTAssertEqual(app.frame.width, 390, accuracy: 0.1, "the UI contract requires a 390 pt viewport")
@@ -89,7 +89,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
     private func visible(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         XCTAssertTrue(
-            element.waitForExistence(timeout: 15),
+            element.appears(within: 15),
             "missing production element \(identifier)",
             file: file,
             line: line
@@ -140,7 +140,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         _ = visible("notes_title_list")
         assertNoteCardFrames()
         XCTAssertTrue(
-            app.staticTexts["Review the project plan and identify the next steps."].waitForExistence(timeout: 15)
+            app.staticTexts["Review the project plan and identify the next steps."].appears(within: 15)
         )
         XCTAssertTrue(app.staticTexts["Form follows function, but thoughtful details make it useful."].exists)
         XCTAssertTrue(app.staticTexts["Notes"].exists, "the approved section label must be exactly Notes")
@@ -234,7 +234,7 @@ final class AppTabsStructureTests: UITestHTTPTestCase {
         assertNoteCardFrames()
         let emptyBodyTitle = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label == %@", "Empty body")).firstMatch
-        XCTAssertTrue(emptyBodyTitle.waitForExistence(timeout: 15))
+        XCTAssertTrue(emptyBodyTitle.appears(within: 15))
         XCTAssertTrue(app.staticTexts["Notes"].exists, "the approved section label must be exactly Notes")
         XCTAssertTrue(app.textFields["home_search_field"].exists, "the approved Home search field is missing")
         XCTAssertTrue(

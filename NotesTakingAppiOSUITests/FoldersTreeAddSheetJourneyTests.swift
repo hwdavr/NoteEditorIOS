@@ -12,18 +12,18 @@ final class FoldersTreeAddSheetJourneyTests: FoldersTreeJourneyTestCase {
         try openFolders(initial: try Self.sharedTree(tree))
         app.buttons["Add to Work"].tap()
         let heading = app.descendants(matching: .any)["folders_add_heading"]
-        XCTAssertTrue(heading.waitForExistence(timeout: 5), "The add sheet did not open from the Work row")
+        XCTAssertTrue(heading.appears(within: 5), "The add sheet did not open from the Work row")
         XCTAssertTrue(heading.label.contains("Work"), "The add sheet does not name Work: \(heading.label)")
         app.buttons["folders_add_new_folder"].tap()
-        XCTAssertTrue(app.buttons["folders_add_cancel"].waitForExistence(timeout: 5), "The name step did not open")
+        XCTAssertTrue(app.buttons["folders_add_cancel"].appears(within: 5), "The name step did not open")
         app.buttons["folders_add_cancel"].tap()
         XCTAssertTrue(waitForDisappearance(of: app.buttons["folders_add_cancel"]), "Cancel did not dismiss the name step")
 
         app.buttons["folders_tree_add_root"].tap()
-        XCTAssertTrue(heading.waitForExistence(timeout: 5), "The add sheet did not open from My Notes")
+        XCTAssertTrue(heading.appears(within: 5), "The add sheet did not open from My Notes")
         XCTAssertTrue(heading.label.contains("My Notes"), "The add sheet does not name My Notes: \(heading.label)")
         app.buttons["folders_add_new_note"].tap()
-        XCTAssertTrue(app.buttons["folders_add_cancel"].waitForExistence(timeout: 5), "The note name step did not open")
+        XCTAssertTrue(app.buttons["folders_add_cancel"].appears(within: 5), "The note name step did not open")
         app.buttons["folders_add_cancel"].tap()
         XCTAssertTrue(waitForDisappearance(of: app.buttons["folders_add_cancel"]), "Cancel did not dismiss the note name step")
         XCTAssertFalse(fixture.receipts.contains { $0.method == "POST" }, "Dismissing the sheet sent a create")
@@ -39,15 +39,15 @@ final class FoldersTreeAddSheetJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["Add to Work"].tap()
         app.buttons["folders_add_new_folder"].tap()
         let create = app.buttons["folders_add_create"]
-        XCTAssertTrue(create.waitForExistence(timeout: 5), "The name step did not open")
+        XCTAssertTrue(create.appears(within: 5), "The name step did not open")
         XCTAssertFalse(create.isEnabled, "Create is enabled while the name is blank")
 
         let field = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "The name field did not open")
+        XCTAssertTrue(field.appears(within: 5), "The name field did not open")
         field.typeText("Projects")
         XCTAssertTrue(create.isEnabled, "Create is disabled for a nonblank name")
         create.tap()
-        XCTAssertTrue(row("Projects").waitForExistence(timeout: 10), "The new folder is not in the tree")
+        XCTAssertTrue(row("Projects").appears(within: 10), "The new folder is not in the tree")
         let folderPost = try XCTUnwrap(fixture.receipts.first { $0.method == "POST" && $0.path == "/v1/folders" })
         let folderBody = try XCTUnwrap(folderPost.body.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
             as? [String: Any])
@@ -58,7 +58,7 @@ final class FoldersTreeAddSheetJourneyTests: FoldersTreeJourneyTestCase {
         app.buttons["folders_tree_add_root"].tap()
         app.buttons["folders_add_new_note"].tap()
         let noteField = app.textFields["folders_add_name_field"]
-        XCTAssertTrue(noteField.waitForExistence(timeout: 5), "The note name field did not open")
+        XCTAssertTrue(noteField.appears(within: 5), "The note name field did not open")
         XCTAssertFalse(app.buttons["folders_add_create"].isEnabled, "Create is enabled for a blank note name")
         noteField.typeText("Plan")
         app.buttons["folders_add_create"].tap()

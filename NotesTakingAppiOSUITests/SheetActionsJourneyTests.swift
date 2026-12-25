@@ -22,7 +22,7 @@ final class SheetActionsJourneyTests: SheetActionsUITestCase {
         XCTAssertFalse(app.buttons["sheet_save"].isEnabled)
         append(" Trips", to: "sheet_rename_field")
         app.buttons["sheet_save"].tap()
-        XCTAssertTrue(row("Work Trips").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Work Trips").appears(within: 10))
         XCTAssertEqual(try body(of: "PATCH", "/v1/items/work/rename")["name"] as? String, "Work Trips")
     }
 
@@ -33,7 +33,7 @@ final class SheetActionsJourneyTests: SheetActionsUITestCase {
         app.buttons["item_action_rename"].tap()
         append(" Trips", to: "sheet_rename_field")
         app.buttons["sheet_save"].tap()
-        XCTAssertTrue(app.staticTexts["sheet_edit_error"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["sheet_edit_error"].appears(within: 10))
         XCTAssertEqual(app.buttons["sheet_save"].label, "Retry")
         XCTAssertEqual(element("sheet_rename_field").value as? String, "Work Trips")
         XCTAssertTrue(row("Work").exists)
@@ -57,12 +57,12 @@ final class SheetActionsJourneyTests: SheetActionsUITestCase {
         openOptions("Roadmap")
         app.buttons["item_action_move"].tap()
         let destinations = app.buttons.matching(identifier: "move_destination")
-        XCTAssertTrue(destinations.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(destinations.firstMatch.appears(within: 10))
         XCTAssertFalse(app.buttons["move_confirm_button"].isEnabled)
         destinations.firstMatch.tap()
         app.buttons["move_confirm_button"].tap()
         XCTAssertTrue(element("move_screen").waitForNonExistence(timeout: 10))
-        XCTAssertTrue(row("Work").waitForExistence(timeout: 10), "the Folders tree did not return")
+        XCTAssertTrue(row("Work").appears(within: 10), "the Folders tree did not return")
         XCTAssertTrue(try body(of: "PATCH", "/v1/items/plan/move")["parentId"] is NSNull)
     }
 
@@ -178,13 +178,13 @@ class SheetActionsUITestCase: UITestHTTPTestCase {
 
     func openOptions(_ name: String) {
         app.buttons["Options for \(name)"].tap()
-        XCTAssertTrue(element("item_actions_sheet").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("item_actions_sheet").appears(within: 5))
     }
 
     /// Types at the end of the field's current text.
     func append(_ text: String, to identifier: String) {
         let field = element(identifier)
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         field.typeText(text)
     }
@@ -208,9 +208,9 @@ class SheetActionsUITestCase: UITestHTTPTestCase {
         fixture.configure(for: arguments)
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["sample_tab_folders"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["sample_tab_folders"].appears(within: 20))
         app.buttons["sample_tab_folders"].tap()
         let first = (tree ?? Self.tree).first?["name"] as? String ?? ""
-        XCTAssertTrue(row(first).waitForExistence(timeout: 20), "the tree did not load")
+        XCTAssertTrue(row(first).appears(within: 20), "the tree did not load")
     }
 }

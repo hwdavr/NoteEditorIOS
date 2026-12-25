@@ -30,7 +30,7 @@ final class FoldersSearchActionJourneyTests: FoldersSearchJourneyTestCase {
     /// Types at the end of the sheet field's current text.
     private func appendToSheetField(_ text: String) {
         let field = app.descendants(matching: .any)["sheet_rename_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename field did not appear")
+        XCTAssertTrue(field.appears(within: 5), "the rename field did not appear")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         field.typeText(text)
     }
@@ -61,12 +61,12 @@ final class FoldersSearchActionJourneyTests: FoldersSearchJourneyTestCase {
         )
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(row("Quarterly roadmap").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Quarterly roadmap").appears(within: 10))
 
         // Act: rename the roadmap from its results row; the sheet closes once the rename merges.
         dismissKeyboardIfShown()
         revealMore("Quarterly roadmap").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10))
         app.buttons["item_action_rename"].tap()
         appendToSheetField(" 2")
         app.buttons["sheet_save"].tap()
@@ -74,7 +74,7 @@ final class FoldersSearchActionJourneyTests: FoldersSearchJourneyTestCase {
 
         // Return boundary: the query stays, the row shows the new name, and one rename was sent.
         XCTAssertTrue(
-            row("Quarterly roadmap 2").waitForExistence(timeout: 10),
+            row("Quarterly roadmap 2").appears(within: 10),
             "the renamed row did not appear; receipts: \(receiptsSummary())"
         )
         XCTAssertEqual(searchField().value as? String, "plan")
@@ -95,16 +95,16 @@ final class FoldersSearchActionJourneyTests: FoldersSearchJourneyTestCase {
         )
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(row("Quarterly roadmap").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Quarterly roadmap").appears(within: 10))
 
         dismissKeyboardIfShown()
         revealMore("Quarterly roadmap").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10))
         app.buttons["item_action_favorite"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForNonExistence(timeout: 10))
 
         XCTAssertEqual(searchField().value as? String, "plan")
-        XCTAssertTrue(row("Quarterly roadmap").waitForExistence(timeout: 10), "the favorited row left the results")
+        XCTAssertTrue(row("Quarterly roadmap").appears(within: 10), "the favorited row left the results")
         let sent = try body(of: "PATCH", "/v1/items/roadmap/favorite")
         XCTAssertEqual(sent["isFavorite"] as? Bool, true)
     }
@@ -121,11 +121,11 @@ final class FoldersSearchActionJourneyTests: FoldersSearchJourneyTestCase {
         )
         searchField().tap()
         searchField().typeText("plan")
-        XCTAssertTrue(row("Quarterly roadmap").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Quarterly roadmap").appears(within: 10))
 
         dismissKeyboardIfShown()
         revealMore("Quarterly roadmap").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].appears(within: 10))
         app.buttons["item_action_archive"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["item_actions_sheet"].waitForNonExistence(timeout: 10))
 

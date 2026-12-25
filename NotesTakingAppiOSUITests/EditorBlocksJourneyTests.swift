@@ -23,7 +23,7 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
     private func openPanel() -> XCUIElement {
         app.buttons["editor_tool_add"].tap()
         let panel = app.descendants(matching: .any)["basic_blocks_panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertTrue(panel.appears(within: 5))
         return panel
     }
 
@@ -107,7 +107,7 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
                             heldPatch: 0)
         app.launch()
         openHomeNote(containing: "Launch plan")
-        XCTAssertTrue(app.textViews["editor_body"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textViews["editor_body"].appears(within: 15))
         XCTAssertFalse(app.buttons["editor_checkbox"].isEnabled)
         XCTAssertTrue(app.buttons["editor_toggle"].isEnabled)
         assertToolbarDisabled()

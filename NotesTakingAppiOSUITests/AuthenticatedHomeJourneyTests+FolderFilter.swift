@@ -6,7 +6,7 @@ extension AuthenticatedHomeJourneyTests {
         try launchHomePreviewFixture()
 
         let allNotes = app.descendants(matching: .any)["home_all_notes_card"]
-        XCTAssertTrue(allNotes.waitForExistence(timeout: 10), "Home has no All Notes folder card")
+        XCTAssertTrue(allNotes.appears(within: 10), "Home has no All Notes folder card")
         let firstFolder = app.descendants(matching: .any).matching(identifier: "home_folder_card").firstMatch
         XCTAssertTrue(firstFolder.exists, "Home shows no folder cards")
         XCTAssertLessThan(allNotes.frame.minX, firstFolder.frame.minX, "All Notes is not the first folder card")
@@ -18,9 +18,9 @@ extension AuthenticatedHomeJourneyTests {
     func testHomeFolderFilterSelectingAFolderFiltersTheNotesBelow() throws {
         try launchHomePreviewFixture()
 
-        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 20), "the Projects note is not displayed")
+        XCTAssertTrue(app.staticTexts["Direct"].appears(within: 20), "the Projects note is not displayed")
         app.staticTexts["Plans"].tap()
-        XCTAssertTrue(app.staticTexts["Nested"].waitForExistence(timeout: 10), "the Plans folder note is not displayed")
+        XCTAssertTrue(app.staticTexts["Nested"].appears(within: 10), "the Plans folder note is not displayed")
         XCTAssertFalse(app.staticTexts["Direct"].exists, "selecting Plans still displays the Projects note Direct")
     }
 
@@ -30,7 +30,7 @@ extension AuthenticatedHomeJourneyTests {
 
         app.staticTexts["Projects"].tap()
         XCTAssertTrue(
-            app.staticTexts["Direct"].waitForExistence(timeout: 10),
+            app.staticTexts["Direct"].appears(within: 10),
             "the Projects note Direct is not displayed"
         )
         XCTAssertTrue(app.staticTexts["Nested"].exists, "Projects hides its subfolder note Nested")
@@ -41,9 +41,9 @@ extension AuthenticatedHomeJourneyTests {
         try launchHomePreviewFixture()
 
         app.staticTexts["Plans"].tap()
-        XCTAssertTrue(app.staticTexts["Nested"].waitForExistence(timeout: 10), "the Plans folder note is not displayed")
+        XCTAssertTrue(app.staticTexts["Nested"].appears(within: 10), "the Plans folder note is not displayed")
         app.descendants(matching: .any)["home_all_notes_card"].tap()
-        XCTAssertTrue(app.staticTexts["Direct"].waitForExistence(timeout: 10), "All Notes does not restore Direct")
+        XCTAssertTrue(app.staticTexts["Direct"].appears(within: 10), "All Notes does not restore Direct")
         XCTAssertTrue(app.staticTexts["Nested"].exists, "All Notes hides Nested")
         XCTAssertTrue(app.descendants(matching: .any)["home_all_notes_card"].isSelected, "All Notes is not selected")
     }
@@ -70,10 +70,10 @@ extension AuthenticatedHomeJourneyTests {
         app.staticTexts["Plans"].tap()
         XCTAssertTrue(allNotes.staticTexts["2 notes"].exists, "All Notes lost its total while Plans is selected")
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].appears(within: 10))
         app.buttons["sample_tab_home"].tap()
 
-        XCTAssertTrue(app.staticTexts["home_notes_heading"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["home_notes_heading"].appears(within: 10))
         XCTAssertEqual(app.staticTexts["home_notes_heading"].label, "Notes in Plans")
         XCTAssertFalse(allNotes.isSelected, "All Notes is selected after returning")
         XCTAssertTrue(allNotes.staticTexts["2 notes"].exists, "All Notes lost its total after returning")
@@ -86,7 +86,7 @@ extension AuthenticatedHomeJourneyTests {
         try launchHomePreviewFixture()
 
         app.staticTexts["Empty"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["notes_empty_message"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.descendants(matching: .any)["notes_empty_message"].appears(within: 10),
                       "the empty folder does not show the empty-notes message")
         XCTAssertFalse(app.staticTexts["Direct"].exists, "the empty folder still lists Direct")
         XCTAssertFalse(app.staticTexts["Nested"].exists, "the empty folder still lists Nested")
@@ -164,7 +164,7 @@ extension AuthenticatedHomeJourneyTests {
         app.launchArguments += try seededSession("authorizationCodeGrant") + arguments
         app.launch()
         XCTAssertTrue(
-            app.staticTexts["Direct body"].waitForExistence(timeout: 20),
+            app.staticTexts["Direct body"].appears(within: 20),
             "Home did not load the fixture notes"
         )
     }

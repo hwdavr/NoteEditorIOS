@@ -61,7 +61,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         try launchCase("loadingPending", scenario: scenario, grants: grants)
 
         XCTAssertTrue(
-            app.descendants(matching: .any)["notes_load_progress"].waitForExistence(timeout: 15),
+            app.descendants(matching: .any)["notes_load_progress"].appears(within: 15),
             "Home does not show the loading state while titles are pending"
         )
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "notes_load_progress").count, 1)
@@ -79,7 +79,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         expectTitles(["Groceries", "Untitled note", "Untitled note"])
         let entry = try scenario.caseNamed("titlesLoaded")
         for body in try noteBodies(entry) {
-            XCTAssertTrue(app.staticTexts[body].waitForExistence(timeout: 10), "Home preview is missing body: \(body)")
+            XCTAssertTrue(app.staticTexts[body].appears(within: 10), "Home preview is missing body: \(body)")
         }
         XCTAssertEqual(fixture.receipts.count, 1)
     }
@@ -117,7 +117,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         let retry = expectElement("home_retry", "Home does not offer Retry after the load error")
         retry.tap()
         let progress = app.descendants(matching: .any)["notes_load_progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 15), "Retry did not return Home to its shared loading state")
+        XCTAssertTrue(progress.appears(within: 15), "Retry did not return Home to its shared loading state")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "notes_load_progress").count, 1)
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "notes_title_list").firstMatch.exists)
         XCTAssertTrue(fixture.receipts.count == 2, "the retry request did not reach the held fixture")
@@ -138,22 +138,22 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
             extra: ["-UITestHostedLogin", "success", "-UITestHostedGrant", secondAccount]
         )
         XCTAssertTrue(
-            app.descendants(matching: .any)["notes_load_progress"].waitForExistence(timeout: 15),
+            app.descendants(matching: .any)["notes_load_progress"].appears(within: 15),
             "the first titles load is not pending"
         )
 
         app.buttons["sample_tab_settings"].tap()
         let signOut = app.descendants(matching: .any)["settings_sign_out"]
-        XCTAssertTrue(signOut.waitForExistence(timeout: 10), "Settings does not offer sign-out")
+        XCTAssertTrue(signOut.appears(within: 10), "Settings does not offer sign-out")
         signOut.tap()
         XCTAssertTrue(
-            app.buttons["onboarding_log_in"].waitForExistence(timeout: 15),
+            app.buttons["onboarding_log_in"].appears(within: 15),
             "sign-out did not show onboarding"
         )
 
         app.buttons["onboarding_log_in"].tap()
         XCTAssertTrue(
-            app.buttons["sample_tab_home"].waitForExistence(timeout: 30),
+            app.buttons["sample_tab_home"].appears(within: 30),
             "the second account did not sign in"
         )
         expectTitles(["Second account note"])
@@ -184,15 +184,15 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
         XCTAssertTrue(app.staticTexts["Prior account body"].exists)
         app.buttons["sample_tab_settings"].tap()
         let signOut = app.descendants(matching: .any)["settings_sign_out"]
-        XCTAssertTrue(signOut.waitForExistence(timeout: 10), "Settings does not offer sign-out")
+        XCTAssertTrue(signOut.appears(within: 10), "Settings does not offer sign-out")
         signOut.tap()
         XCTAssertTrue(
-            app.buttons["onboarding_log_in"].waitForExistence(timeout: 15),
+            app.buttons["onboarding_log_in"].appears(within: 15),
             "sign-out did not show onboarding"
         )
         app.buttons["onboarding_log_in"].tap()
         XCTAssertTrue(
-            app.buttons["sample_tab_home"].waitForExistence(timeout: 30),
+            app.buttons["sample_tab_home"].appears(within: 30),
             "the second account did not sign in"
         )
         expectTitles(["Second account note"])
@@ -215,7 +215,7 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
 
         expectTitles(["Groceries", "Milk, eggs, bread"])
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].appears(within: 10))
         app.buttons["sample_tab_home"].tap()
         expectTitles(["Groceries", "Milk, eggs, bread"])
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected after returning")
@@ -236,15 +236,15 @@ final class AuthenticatedHomeJourneyTests: UITestHTTPTestCase {
 
         let directBody = app.staticTexts["Direct body"]
         let nestedBody = app.staticTexts["Nested body"]
-        XCTAssertTrue(directBody.waitForExistence(timeout: 20), "the first shared-fixture body is missing")
+        XCTAssertTrue(directBody.appears(within: 20), "the first shared-fixture body is missing")
         XCTAssertTrue(nestedBody.exists, "the second shared-fixture body is missing")
         XCTAssertTrue(app.staticTexts["Direct"].exists, "the first note title is missing")
         XCTAssertTrue(app.staticTexts["Nested"].exists, "the second note title is missing")
         XCTAssertFalse(app.staticTexts["2026-03-01"].exists, "folder update time is shown as note content")
         app.buttons["sample_tab_folders"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["folders_tree_add_root"].appears(within: 10))
         app.buttons["sample_tab_home"].tap()
-        XCTAssertTrue(directBody.waitForExistence(timeout: 10), "the first body disappeared after tab return")
+        XCTAssertTrue(directBody.appears(within: 10), "the first body disappeared after tab return")
         XCTAssertTrue(nestedBody.exists, "the second body disappeared after tab return")
         XCTAssertTrue(app.buttons["sample_tab_home"].isSelected, "Home is not selected after the return")
         XCTAssertEqual(fixture.receipts.filter { $0.query == nil }.count, 1, "tab return reloaded Home")

@@ -36,7 +36,7 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         XCTAssertEqual(body.value as? String, "roadmap plain", "Typing with a mark toggled changed the text")
         format("formula").tap()
         let formulaSource = app.textFields["formula_source"]
-        XCTAssertTrue(formulaSource.waitForExistence(timeout: 10), "The formula editor did not appear")
+        XCTAssertTrue(formulaSource.appears(within: 10), "The formula editor did not appear")
         formulaSource.tap()
         formulaSource.typeText("x^2")
         let formulaConfirm = app.buttons["formula_confirm"]
@@ -44,19 +44,19 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         waitForExpectations(timeout: 10)
         formulaConfirm.tap()
         let renderedFormula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(renderedFormula.waitForExistence(timeout: 10), "The inserted formula did not render")
+        XCTAssertTrue(renderedFormula.appears(within: 10), "The inserted formula did not render")
         XCTAssertEqual(renderedFormula.value as? String, "x^2")
         app.buttons["editor_back"].tap()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 15), "Back did not return to Home")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 15), "Back did not return to Home")
         relaunchSameAccount()
         openHomeNote(containing: "Format draft")
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The restored draft did not reopen")
+        XCTAssertTrue(body.appears(within: 15), "The restored draft did not reopen")
         XCTAssertTrue((body.value as? String)?.contains("roadmap plain") == true, "The restored draft lost text")
-        XCTAssertTrue(renderedFormula.waitForExistence(timeout: 15), "The restored formula did not render")
+        XCTAssertTrue(renderedFormula.appears(within: 15), "The restored formula did not render")
         XCTAssertEqual(renderedFormula.value as? String, "x^2", "The restored formula source changed")
         renderedFormula.tap()
         let restoredSource = app.textFields["formula_source"]
-        XCTAssertTrue(restoredSource.waitForExistence(timeout: 10), "The restored formula did not open for editing")
+        XCTAssertTrue(restoredSource.appears(within: 10), "The restored formula did not open for editing")
         XCTAssertEqual(restoredSource.value as? String, "x^2", "The restored formula source is not editable")
         app.buttons["formula_cancel"].tap()
         body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: 10)).doubleTap()
@@ -72,13 +72,13 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         let body = try openMarkedNote()
         selectBoldWord(in: body)
         let copy = app.menuItems["Copy"].exists ? app.menuItems["Copy"] : app.buttons["Copy"]
-        XCTAssertTrue(copy.waitForExistence(timeout: 5), "The Copy action did not appear")
+        XCTAssertTrue(copy.appears(within: 5), "The Copy action did not appear")
         copy.tap()
 
         body.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
         body.press(forDuration: 1.2)
         let paste = app.menuItems["Paste"]
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "The Paste action did not appear")
+        XCTAssertTrue(paste.appears(within: 5), "The Paste action did not appear")
         paste.tap()
         let text = body.value as? String ?? ""
         XCTAssertEqual(text.components(separatedBy: Self.boldWord).count - 1, 2, "Paste altered the text")
@@ -94,7 +94,7 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         try launchSaveHome(scenario: syncSave, items: [item])
         openHomeNote(containing: Self.markedNoteName)
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The read-only note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The read-only note did not open")
         XCTAssertEqual(body.value as? String, "Discuss roadmap today\nSecond line", "The read-only text differs")
         body.tap()
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "A read-only note opened editable")
@@ -118,15 +118,15 @@ final class EditorFormatBoundaryTests: EditorJourneyTestCase {
         )
         openHomeNote(containing: Self.markedNoteName)
         let body = app.textViews["editor_body"]
-        XCTAssertTrue(body.waitForExistence(timeout: 15), "The marked note did not open")
+        XCTAssertTrue(body.appears(within: 15), "The marked note did not open")
         selectBoldWordAndFormat(body)
         XCTAssertTrue(waitForReceipt("PATCH", path: "/v1/notes/\(noteSyncID)"), "The edit was never sent")
         fixture.releaseHeldResponses()
-        XCTAssertTrue(app.buttons["editor_view_draft"].waitForExistence(timeout: 15), "No conflict dialog")
+        XCTAssertTrue(app.buttons["editor_view_draft"].appears(within: 15), "No conflict dialog")
         app.buttons["editor_view_draft"].tap()
 
         let draft = app.staticTexts["editor_draft_body"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 10), "The draft view did not open")
+        XCTAssertTrue(draft.appears(within: 10), "The draft view did not open")
         XCTAssertEqual(draft.label, "Discuss roadmap today\nSecond line", "The draft text differs")
         XCTAssertTrue(app.buttons["editor_copy_draft"].exists, "The draft view offers no Copy")
         XCTAssertFalse(app.buttons["editor_tool_format"].exists, "The draft view shows the toolbar")

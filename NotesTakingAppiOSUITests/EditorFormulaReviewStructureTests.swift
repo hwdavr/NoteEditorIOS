@@ -65,9 +65,14 @@ extension EditorReviewStructureTests {
         openHomeNote(containing: Self.reviewTitle)
         let body = app.textViews["editor_body"]
         XCTAssertTrue(body.waitForExistence(timeout: 15), "The editor body did not open")
-        XCTAssertTrue(body.exists)
         app.buttons["editor_tool_format"].tap()
-        markControl("formula").tap()
+        return openFormulaSheetFromFormatRow()
+    }
+
+    private func openFormulaSheetFromFormatRow() -> FormulaReviewSheetControls {
+        let formula = markControl("formula")
+        XCTAssertTrue(formula.appears(within: 5), "The format row does not offer a formula")
+        formula.tap()
         let source = app.textFields["formula_source"]
         XCTAssertTrue(source.waitForExistence(timeout: 5), "The formula source field did not appear")
         return FormulaReviewSheetControls(
@@ -87,10 +92,38 @@ extension EditorReviewStructureTests {
         }
     }
 
-    // state:formula-insert-empty
-    // note-editor#AC-114 note-editor#AC-121 note-editor#AC-123
-    func testFormulaInsertEmpty() throws {
-        let sheet = try openFormulaInsertionSheet()
+    // The insertion sheet's checks share one launch, because each needs the same note. Every step starts with an empty
+    // sheet. The insertion runs last: it changes the note.
+    // state:formula-insert-empty state:formula-insert-keyboard state:formula-invalid
+    // note-editor#AC-005 note-editor#AC-114 note-editor#AC-115 note-editor#AC-117 note-editor#AC-120
+    // note-editor#AC-121 note-editor#AC-122 note-editor#AC-123
+    // keyboard-open:formula_source keyboard-dismiss:formula_source
+    func testFormulaInsertionSheet() throws {
+        var sheet = try openFormulaInsertionSheet()
+        step("Empty sheet") { checkEmptySheet(sheet) }
+        step("Cancel with the keyboard open") { checkCancelReturnsToNote(sheet) }
+
+        sheet = openFormulaSheetFromFormatRow()
+        step("Invalid formula") { checkInvalidFormula(sheet) }
+        sheet = reopenFormulaSheet(sheet)
+        step("Wide preview") { checkWidePreviewScrolls(sheet) }
+        sheet = reopenFormulaSheet(sheet)
+        step("Tall preview") { checkTallPreviewScrolls(sheet) }
+        sheet = reopenFormulaSheet(sheet)
+        step("Insert a matrix") { checkMatrixInsertion(sheet) }
+    }
+
+    private func step(_ name: String, _ check: () -> Void) {
+        XCTContext.runActivity(named: name) { _ in check() }
+    }
+
+    private func reopenFormulaSheet(_ sheet: FormulaReviewSheetControls) -> FormulaReviewSheetControls {
+        sheet.cancel.tap()
+        XCTAssertTrue(sheet.source.waitForNonExistence(timeout: 5), "Cancel left the formula sheet open")
+        return openFormulaSheetFromFormatRow()
+    }
+
+    private func checkEmptySheet(_ sheet: FormulaReviewSheetControls) {
         XCTAssertEqual(sheet.source.value as? String, "Enter a formula", "The empty source placeholder is missing")
         XCTAssertFalse(sheet.confirm.isEnabled, "Insert is enabled for an empty formula")
         XCTAssertTrue(sheet.cancel.isHittable, "Cancel is not reachable")
@@ -104,11 +137,7 @@ extension EditorReviewStructureTests {
         captureFormulaState("formula-insert-empty")
     }
 
-    // state:formula-insert-keyboard
-    // note-editor#AC-005 note-editor#AC-115 note-editor#AC-120 note-editor#AC-122
-    // keyboard-open:formula_source
-    func testFormulaInsertKeyboard() throws {
-        let sheet = try openFormulaInsertionSheet()
+    private func checkMatrixInsertion(_ sheet: FormulaReviewSheetControls) {
         sheet.source.tap()
         sheet.source.typeText(#"\begin{pmatrix}\sum_{i=1}^{n}x_i\\\int_{0}^{1}f(x)\,dx\\\frac{a}{b}\end{pmatrix}"#)
         let keyboard = app.keyboards.firstMatch
@@ -129,9 +158,7 @@ extension EditorReviewStructureTests {
         XCTAssertGreaterThan(inNote.frame.height, 44, "The note does not draw the matrix over three rows")
     }
 
-    // note-editor#AC-120
-    func testFormulaWidePreviewScrolls() throws {
-        let sheet = try openFormulaInsertionSheet()
+    private func checkWidePreviewScrolls(_ sheet: FormulaReviewSheetControls) {
         sheet.source.tap()
         sheet.source.typeText(String(repeating: "a+b+c+d+", count: 8) + "e")
         XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a valid formula")
@@ -144,9 +171,7 @@ extension EditorReviewStructureTests {
         XCTAssertLessThan(preview.frame.minX, start, "The wide preview did not scroll")
     }
 
-    // note-editor#AC-120
-    func testFormulaTallPreviewScrolls() throws {
-        let sheet = try openFormulaInsertionSheet()
+    private func checkTallPreviewScrolls(_ sheet: FormulaReviewSheetControls) {
         sheet.source.tap()
         sheet.source.typeText("x")
         XCTAssertTrue(waitUntilEnabled(sheet.confirm), "Insert did not enable for a short formula")
@@ -176,9 +201,7 @@ extension EditorReviewStructureTests {
                        "The buttons moved down to the keyboard with a tall formula")
     }
 
-    // keyboard-dismiss:formula_source
-    func testFormulaSourceCancelDismissesKeyboardAndReturnsToNote() throws {
-        let sheet = try openFormulaInsertionSheet()
+    private func checkCancelReturnsToNote(_ sheet: FormulaReviewSheetControls) {
         sheet.source.tap()
         sheet.source.typeText("x^2")
         let keyboard = app.keyboards.firstMatch
@@ -196,10 +219,7 @@ extension EditorReviewStructureTests {
         assertWindowIs390x844()
     }
 
-    // state:formula-invalid
-    // note-editor#AC-114 note-editor#AC-117 note-editor#AC-121
-    func testFormulaInvalid() throws {
-        let sheet = try openFormulaInsertionSheet()
+    private func checkInvalidFormula(_ sheet: FormulaReviewSheetControls) {
         sheet.source.tap()
         sheet.source.typeText("\\frac{")
         let error = app.staticTexts["formula_error"]

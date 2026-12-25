@@ -3,6 +3,7 @@ import XCTest
 // MARK: Structure — note-editor UI_contract.md states UI-12 to UI-18 (More sheet, its pending and error states)
 
 /// The More sheet and its outcomes, reached through the More routes of EditorMoreActionsJourneyTests.
+/// The other states of this contract are checked in process, in EditorSheetLayoutTests.
 final class EditorMoreStateStructureTests: EditorJourneyTestCase {
     private let deferredRows = [
         "editor_more_share", "editor_more_add_comment", "editor_more_view_comments", "editor_more_export"
@@ -23,29 +24,6 @@ final class EditorMoreStateStructureTests: EditorJourneyTestCase {
             XCTAssertFalse(app.buttons[identifier].isEnabled, "Deferred row \(identifier) is enabled")
         }
         assertTopBarBehindScrim(app.buttons["editor_back"])
-        assertWindowIs390x844()
-    }
-
-    // state:editor-more-favorite
-    func testStructureOfEditorMoreFavorite() throws {
-        try launchMoreHome(
-            homePreview: try SharedScenario.load("home-preview-items.json"),
-            syncSave: try SharedScenario.load("note-editor-sync-save.json"),
-            items: [try moreNote(favorite: true)]
-        )
-        _ = openMoreOfEligibleNote()
-        let favorite = app.buttons["editor_more_favorite"]
-        XCTAssertTrue(waitUntilEnabled(favorite), "Favorite is not enabled for an eligible note")
-        XCTAssertTrue(
-            favorite.label.contains("Remove from Favorites"),
-            "The favorite row does not offer removal: \(favorite.label)"
-        )
-        for identifier in ["editor_more_move", "editor_more_rename", "editor_more_archive"] {
-            XCTAssertTrue(waitUntilEnabled(app.buttons[identifier]), "More action \(identifier) is not enabled")
-        }
-        for identifier in deferredRows {
-            XCTAssertFalse(app.buttons[identifier].isEnabled, "Deferred row \(identifier) is enabled")
-        }
         assertWindowIs390x844()
     }
 

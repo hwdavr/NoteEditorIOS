@@ -9,8 +9,6 @@ import Testing
 /// in `MainTabView`, which the tagged XCUITests check.
 @MainActor @Suite(.serialized)
 struct EditorReviewLayoutTests {
-    private static let topBarCentreBand: ClosedRange<CGFloat> = 40 ... 140
-    private static let bottomBarCentreBand: ClosedRange<CGFloat> = 740 ... 844
     private static let tools = ["add", "format", "checklist", "link", "mention", "comment", "smile", "undo", "redo"]
     private static let formatControls = [
         "body", "bold", "italic", "underline", "strike", "link", "code", "formula", "collapse"
@@ -44,7 +42,7 @@ struct EditorReviewLayoutTests {
 
         #expect(!screen.exists("editor_sync_status"), "A status shows before any edit")
         #expect(title.isEnabled && body.isEnabled, "The editable note is not editable")
-        try await expectTopBar(on: screen)
+        try await screen.expectTopBar()
         #expect(try await screen.element("editor_more").isEnabled, "More is disabled on an editable note")
         for tool in Self.tools {
             #expect(screen.exists("editor_tool_\(tool)"), "editor_tool_\(tool) is missing")
@@ -60,7 +58,7 @@ struct EditorReviewLayoutTests {
 
         let status = try await screen.element("editor_sync_status")
 
-        expectInside(status, of: screen)
+        screen.expectInside(status)
         #expect(screen.isHittable(try await screen.element("editor_back")), "Back is not reachable")
         #expect(screen.exists("editor_more"), "More is missing")
         #expect(screen.exists("editor_body"), "The body is missing at the largest text size")
@@ -76,11 +74,11 @@ struct EditorReviewLayoutTests {
         #expect(status.label.contains("Read-only"), "The status reads \"\(status.label)\"")
         #expect(!(try await screen.element("editor_title").isEnabled), "The read-only title is editable")
         #expect(!(try await screen.element("editor_body").isEnabled), "The read-only body is editable")
-        try await expectHistoryDisabled(on: screen)
+        try await screen.expectHistoryDisabled()
         for tool in Self.tools {
             #expect(!(try await screen.element("editor_tool_\(tool)").isEnabled), "editor_tool_\(tool) is enabled")
         }
-        try await expectTopBar(on: screen)
+        try await screen.expectTopBar()
     }
 
     // state:editor-status-unsupported
@@ -96,8 +94,8 @@ struct EditorReviewLayoutTests {
         #expect(!(try await screen.element("editor_title").isEnabled), "The unsupported title is editable")
         #expect(!body.isEnabled, "The unsupported body is editable")
         #expect(body.value == content, "The unsupported content changed")
-        try await expectHistoryDisabled(on: screen)
-        try await expectTopBar(on: screen)
+        try await screen.expectHistoryDisabled()
+        try await screen.expectTopBar()
     }
 
     // MARK: Format row and formatted text
@@ -113,9 +111,9 @@ struct EditorReviewLayoutTests {
         for control in Self.formatControls {
             #expect(screen.exists("editor_format_\(control)"), "editor_format_\(control) is missing")
         }
-        #expect(!screen.exists("editor_tool_add"), "The tools stayed beside the open row")
+        #expect(try await screen.disappears("editor_tool_add"), "The tools stayed beside the open row")
         #expect(screen.exists("editor_body"), "The body is missing while the row is open")
-        try await expectTopBar(on: screen)
+        try await screen.expectTopBar()
     }
 
     // state:editor-format-row-bold-cursor
@@ -129,7 +127,7 @@ struct EditorReviewLayoutTests {
 
         #expect(try await screen.element("editor_format_bold").value == "active", "Bold is not active")
         #expect(try await screen.element("editor_format_italic").value == "inactive", "Italic is active")
-        try await expectTopBar(on: screen)
+        try await screen.expectTopBar()
     }
 
     // state:editor-format-row-selection
@@ -142,8 +140,8 @@ struct EditorReviewLayoutTests {
         defer { screen.close() }
 
         #expect(try await screen.element("editor_format_bold").value == "active", "Bold is not active")
-        expectInside(try await screen.element("editor_format_collapse"), of: screen)
-        try await expectTopBar(on: screen)
+        screen.expectInside(try await screen.element("editor_format_collapse"))
+        try await screen.expectTopBar()
     }
 
     // state:editor-format-row-disabled
@@ -155,7 +153,7 @@ struct EditorReviewLayoutTests {
         screen.activate(format)
 
         #expect(!format.isEnabled, "Format is enabled on a read-only note")
-        try await expectHistoryDisabled(on: screen)
+        try await screen.expectHistoryDisabled()
         #expect(!screen.exists("editor_format_bold"), "The row opened on a read-only note")
         #expect(!(try await screen.element("editor_body").isEnabled), "The read-only body is editable")
         #expect(try await screen.element("editor_sync_status").label.contains("Read-only"), "Read-only is not shown")
@@ -173,7 +171,7 @@ struct EditorReviewLayoutTests {
         #expect(try await screen.element("editor_tool_format").isEnabled, "Format is disabled on the formatted note")
         #expect(!(try await screen.element("editor_tool_undo").isEnabled), "Undo is enabled before any edit")
         #expect(title.frame.minY < body.frame.minY, "The body is not below the title")
-        try await expectTopBar(on: screen)
+        try await screen.expectTopBar()
     }
 
     // state:editor-conflict-draft-formatted
@@ -184,8 +182,8 @@ struct EditorReviewLayoutTests {
         _ = try await screen.element("editor_draft_body")
 
         #expect(screen.exists("editor_copy_draft"), "Copy is missing")
-        #expect(!screen.exists("editor_tool_format"), "The conflict draft shows the toolbar")
-        try await expectTopBar(on: screen)
+        #expect(try await screen.disappears("editor_tool_format"), "The conflict draft shows the toolbar")
+        try await screen.expectTopBar()
     }
 }
 
@@ -199,43 +197,10 @@ private extension EditorReviewLayoutTests {
 
     func expectSkeleton(on screen: HostedScreen) async throws {
         let skeleton = try await screen.element("editor_loading_skeleton")
-        expectInside(skeleton, of: screen)
+        screen.expectInside(skeleton)
         #expect(screen.exists("editor_more"), "More is missing from the top bar")
-        #expect(!screen.exists("editor_title"), "The title shows before the note loads")
-        #expect(!screen.exists("editor_body"), "The body shows before the note loads")
-        try await expectTopBar(on: screen)
-    }
-
-    /// The back control is in the top bar, below the status bar, and nothing covers it.
-    func expectTopBar(on screen: HostedScreen, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        let back = try await screen.element("editor_back")
-        #expect(screen.isHittable(back), "editor_back is not hittable", sourceLocation: sourceLocation)
-        #expect(
-            Self.topBarCentreBand.contains(back.frame.midY),
-            "editor_back centre y \(back.frame.midY) is outside the top bar", sourceLocation: sourceLocation
-        )
-    }
-
-    /// Undo and Redo are disabled and sit in the bottom bar.
-    func expectHistoryDisabled(
-        on screen: HostedScreen, sourceLocation: SourceLocation = #_sourceLocation
-    ) async throws {
-        for identifier in ["editor_tool_undo", "editor_tool_redo"] {
-            let tool = try await screen.element(identifier)
-            #expect(!tool.isEnabled, "\(identifier) is enabled", sourceLocation: sourceLocation)
-            #expect(
-                Self.bottomBarCentreBand.contains(tool.frame.midY),
-                "\(identifier) centre y \(tool.frame.midY) is outside the bottom bar", sourceLocation: sourceLocation
-            )
-        }
-    }
-
-    func expectInside(
-        _ element: HostedScreen.Element, of screen: HostedScreen, sourceLocation: SourceLocation = #_sourceLocation
-    ) {
-        #expect(
-            screen.bounds.insetBy(dx: -0.5, dy: -0.5).contains(element.frame),
-            "\(element.identifier) \(element.frame) runs past the screen edge", sourceLocation: sourceLocation
-        )
+        #expect(try await screen.disappears("editor_title"), "The title shows before the note loads")
+        #expect(try await screen.disappears("editor_body"), "The body shows before the note loads")
+        try await screen.expectTopBar()
     }
 }

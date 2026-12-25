@@ -5,6 +5,7 @@ import XCTest
 /// The editor states that open from a plain Home note or a New note. Frames are checked on the 390 x 844 pt screen.
 /// Positions follow the state's layout file: the top bar holds back at y 62 to 118 and the bottom bar spans y 784 to
 /// 844 in design/mockup_editor-ready.layout.json. The device safe areas move both bars, so the checks use bands.
+/// The other states of this contract are checked in process, in EditorStateLayoutTests.
 final class EditorStateStructureTests: EditorJourneyTestCase {
     static let noteTitle = "Meeting notes"
     static let noteBody = "Discuss roadmap for the next release. Confirm priorities and share the updated timeline."
@@ -29,37 +30,6 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         fixture.releaseHeldResponses()
     }
 
-    // state:editor-ready
-    func testStructureOfEditorReady() throws {
-        let (title, body) = try openNote()
-        XCTAssertEqual(title.value as? String, Self.noteTitle, "The title is not the stored title")
-        XCTAssertEqual(body.value as? String, Self.noteBody, "The body is not the stored body")
-        XCTAssertTrue(title.isHittable, "The title is not hittable")
-        XCTAssertTrue(body.isHittable, "The body is not hittable")
-        XCTAssertLessThan(title.frame.minY, body.frame.minY, "The body is not below the title")
-        XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A sync status shows before any edit")
-        XCTAssertTrue(app.buttons["editor_more"].isEnabled, "More is disabled on an editable note")
-        let more = app.buttons["editor_more"].frame
-        XCTAssertEqual(more.width, 48, accuracy: 1, "More is not a 48 pt target")
-        XCTAssertEqual(more.height, 48, accuracy: 1, "More is not a 48 pt target")
-        assertTopBar(app.buttons["editor_back"])
-        assertToolbarDisabled()
-        assertWindowIs390x844()
-    }
-
-    // state:editor-new
-    func testStructureOfEditorNew() throws {
-        let scenario = try SharedScenario.load("home-preview-items.json")
-        let (title, body) = try launchNewDraftEditor(scenario: scenario, writeFailure: "none")
-        XCTAssertTrue(title.isHittable, "The empty title is not hittable")
-        XCTAssertTrue(body.isHittable, "The empty body is not hittable")
-        XCTAssertLessThan(title.frame.minY, body.frame.minY, "The body is not below the title")
-        XCTAssertFalse(app.staticTexts["editor_sync_status"].exists, "A sync status shows before the first edit")
-        assertTopBar(app.buttons["editor_back"])
-        assertToolbarDisabled()
-        assertWindowIs390x844()
-    }
-
     // state:editor-load-error
     func testStructureOfEditorLoadError() throws {
         _ = try openNote(detailStatus: 500, waitForEditor: false)
@@ -74,22 +44,6 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         XCTAssertFalse(app.textFields["editor_title"].exists, "The title shows in the load error state")
         XCTAssertFalse(app.buttons["editor_tool_undo"].exists, "The toolbar shows in the load error state")
         assertTopBar(app.buttons["editor_back"])
-        assertWindowIs390x844()
-    }
-
-    // state:editor-readonly
-    func testStructureOfEditorReadOnly() throws {
-        let (title, body) = try openNote(accessRole: "read_only")
-        XCTAssertFalse(title.isEnabled, "A read-only title is editable")
-        XCTAssertFalse(body.isEnabled, "A read-only body is editable")
-        XCTAssertTrue(
-            app.staticTexts["editor_sync_status"].label.contains("Read-only"),
-            "The read-only status is missing"
-        )
-        XCTAssertEqual(title.value as? String, Self.noteTitle, "The read-only title is not the stored title")
-        XCTAssertEqual(body.value as? String, Self.noteBody, "The read-only body is not the stored body")
-        assertTopBar(app.buttons["editor_back"])
-        assertToolbarDisabled()
         assertWindowIs390x844()
     }
 
@@ -129,14 +83,13 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
     private func openNote(
         title: String = EditorStateStructureTests.noteTitle,
         body: String = EditorStateStructureTests.noteBody,
-        accessRole: String = "full_access",
         detailStatus: Int = 200,
         hold: Bool = false,
         routes: [FixtureRoute] = [],
         waitForEditor: Bool = true
     ) throws -> (XCUIElement, XCUIElement) {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        let items = try structureItems(from: scenario, title: title, body: body, accessRole: accessRole)
+        let items = try structureItems(from: scenario, title: title, body: body)
         let scenarioName = "editor-structure"
         let home = try NotesFixture.homePreviewSteps(scenario: scenario, items: items)[0]
         let encoded = try JSONSerialization.data(withJSONObject: items)
@@ -169,7 +122,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
 
     /// The shared Home list with its first note replaced by the structure fixture note.
     private func structureItems(
-        from scenario: SharedScenario, title: String, body: String, accessRole: String
+        from scenario: SharedScenario, title: String, body: String
     ) throws -> [[String: Any]] {
         guard let mock = (scenario.json["apiMocks"] as? [[String: Any]])?.first,
               let sourceItems = mock["response"] as? [[String: Any]],
@@ -180,7 +133,7 @@ final class EditorStateStructureTests: EditorJourneyTestCase {
         selected["id"] = Self.noteID
         selected["name"] = title
         selected["content"] = body
-        selected["accessRole"] = accessRole
+        selected["accessRole"] = "full_access"
         return sourceItems.map { ($0["id"] as? String) == "note-1" ? selected : $0 }
     }
 

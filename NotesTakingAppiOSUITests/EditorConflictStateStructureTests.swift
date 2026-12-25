@@ -4,6 +4,7 @@ import XCTest
 
 /// The conflict frames, reached through the save route of EditorConflictJourneyTests. These checks cover each state's
 /// controls, their order and geometry; the journey classes own the behaviour.
+/// The other states of this contract are checked in process, in EditorStateLayoutTests.
 final class EditorConflictStateStructureTests: EditorJourneyTestCase {
     /// Opens the draft note and saves its edit, which the server answers with a conflict. The first save is held: the
     /// autosave fires 800 ms after an edit, and a 409 that arrives while the body is still being typed takes keyboard
@@ -42,51 +43,6 @@ final class EditorConflictStateStructureTests: EditorJourneyTestCase {
         XCTAssertGreaterThan(latest.frame.minX, draft.frame.minX, "View latest is not the trailing primary action")
         assertPairedDialogActions(draft, latest)
         assertTopBarBehindScrim(app.buttons["editor_back"])
-        assertWindowIs390x844()
-    }
-
-    // state:editor-conflict-draft
-    func testStructureOfEditorConflictDraft() throws {
-        try openConflictedDraft()
-        XCTAssertTrue(
-            element("editor_view_draft").waitForExistence(timeout: 15), "The conflict dialog did not offer View draft"
-        )
-        app.buttons["editor_view_draft"].tap()
-        let title = element("editor_draft_title")
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "The draft view did not open")
-        XCTAssertEqual(title.label, "Plan", "The draft title is not the edited title")
-        XCTAssertEqual(element("editor_draft_body").label, "First\nSecond", "The draft body is not the edited body")
-
-        let copy = app.buttons["editor_copy_draft"]
-        let latest = app.buttons["editor_view_latest"]
-        XCTAssertTrue(copy.waitForExistence(timeout: 10), "The draft view offers no Copy")
-        XCTAssertTrue(latest.exists, "The draft view offers no View latest")
-        XCTAssertTrue(copy.isEnabled && latest.isEnabled, "Copy or View latest is disabled")
-        XCTAssertLessThan(copy.frame.minX, latest.frame.minX, "Copy is not the leading primary action")
-        XCTAssertEqual(copy.frame.width, 171, accuracy: 9, "Copy is not half of the content row")
-        XCTAssertEqual(latest.frame.width, 171, accuracy: 9, "View latest is not half of the content row")
-        XCTAssertEqual(latest.frame.minX - copy.frame.maxX, 16, accuracy: 4, "Copy and View latest are not 16 pt apart")
-        XCTAssertFalse(app.buttons["editor_tool_undo"].exists, "The draft view shows the bottom toolbar")
-        assertTopBar(app.buttons["editor_back"])
-        assertWindowIs390x844()
-    }
-
-    // state:editor-conflict-latest
-    func testStructureOfEditorConflictLatest() throws {
-        try openConflictedDraft(afterEditor: [try latestStep()])
-        let latest = element("editor_view_latest")
-        XCTAssertTrue(latest.waitForExistence(timeout: 15), "The conflict dialog did not offer View latest")
-        latest.tap()
-        let title = app.textFields["editor_title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "The latest version did not open")
-        XCTAssertEqual(title.value as? String, "Server title", "The latest title is not the saved title")
-        XCTAssertEqual(app.textViews["editor_body"].value as? String, "Server text", "The latest body is not saved")
-        let draft = app.buttons["editor_view_draft"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 10), "The latest version offers no View draft")
-        XCTAssertTrue(draft.isEnabled, "View draft is disabled")
-        XCTAssertEqual(draft.frame.width, 358, accuracy: 18, "View draft does not span the content width")
-        assertToolbarDisabled()
-        assertTopBar(app.buttons["editor_back"])
         assertWindowIs390x844()
     }
 

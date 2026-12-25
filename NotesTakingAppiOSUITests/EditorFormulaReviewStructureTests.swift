@@ -87,19 +87,6 @@ extension EditorReviewStructureTests {
         }
     }
 
-    // state:formula-format-row
-    // note-editor#AC-058 note-editor#AC-059 note-editor#AC-060 note-editor#AC-061 note-editor#AC-062
-    func testFormulaFormatRow() throws {
-        let (_, body) = try launchFormulaReviewNote(content: formulaReviewBackgroundDocument())
-        app.buttons["editor_tool_format"].tap()
-        let formula = markControl("formula")
-        XCTAssertTrue(formula.waitForExistence(timeout: 5))
-        XCTAssertTrue(formula.isEnabled, "Formula is disabled on the editable note")
-        XCTAssertTrue(body.exists)
-        assertWindowIs390x844()
-        captureFormulaState("formula-format-row")
-    }
-
     // state:formula-insert-empty
     // note-editor#AC-114 note-editor#AC-121 note-editor#AC-123
     func testFormulaInsertEmpty() throws {
@@ -246,24 +233,8 @@ extension EditorReviewStructureTests {
         captureFormulaState("formula-edit-existing")
     }
 
-    // state:formula-rendered
-    // note-editor#AC-117
-    func testFormulaRendered() throws {
-        let (_, body) = try openFormulaReviewNote()
-        let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 10), "The rendered formula is missing")
-        XCTAssertEqual(formula.value as? String, "x^2")
-        XCTAssertLessThan(formula.frame.width, 80,
-                          "A short rendered formula should take its math width so surrounding text stays inline")
-        XCTAssertLessThanOrEqual(formula.frame.height, 32,
-                                 "A short rendered formula should not add a full-line attachment height")
-        XCTAssertLessThanOrEqual(formula.frame.width, body.frame.width)
-        assertWindowIs390x844()
-        captureFormulaState("formula-rendered")
-    }
-
     // state:formula-readonly
-    // note-editor#AC-112
+    // note-editor#AC-062 note-editor#AC-112
     func testFormulaReadonly() throws {
         let (title, body) = try openFormulaReviewNote(accessRole: "read_only")
         let formula = app.descendants(matching: .any)["editor_formula_rendered"].firstMatch

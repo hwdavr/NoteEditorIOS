@@ -2,7 +2,7 @@ import XCTest
 
 /// Structural checks of the note link states (UI_contract.md of note-editor-links) in the shipped app.
 final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
-    private enum Picker { case notes([(String, String)]), failing, held }
+    private enum Picker { case notes([(String, String)]), failing }
 
     private static let twoNotes = [("Groceries", "Milk and eggs"), ("", "Call the clinic")]
 
@@ -42,38 +42,11 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         XCTAssertEqual(body.value as? String, "See ", "Leaving the picker changed the note")
     }
 
-    // state:link-picker-loading note-editor#AC-126
-    func testLoading() throws {
-        try openPicker(.held)
-        let spinner = app.descendants(matching: .any).matching(identifier: "link_picker_loading").firstMatch
-        XCTAssertTrue(spinner.waitForExistence(timeout: 5))
-        assertStacked(["link_picker_back", "link_picker_search", "link_picker_message"])
-    }
-
-    // state:link-picker-empty note-editor#AC-126
-    func testEmpty() throws {
-        try openPicker(.notes([]))
-        assertStacked(["link_picker_back", "link_picker_search", "link_picker_message"])
-        XCTAssertEqual(rows.count, 0)
-        let search = app.textFields["link_picker_search"].frame
-        let middle = (search.maxY + app.windows.firstMatch.frame.maxY) / 2
-        XCTAssertEqual(app.staticTexts["link_picker_message"].frame.midY, middle, accuracy: 12,
-                       "The message is not centered below the search field")
-    }
-
     // state:link-picker-failed note-editor#AC-126
     func testFailed() throws {
         try openPicker(.failing)
         XCTAssertTrue(app.buttons["link_picker_retry"].waitForExistence(timeout: 10))
         assertStacked(["link_picker_back", "link_picker_search", "link_picker_message", "link_picker_retry"])
-    }
-
-    // state:editor-link-ready note-editor#AC-135
-    func testLinkedNoteShowsNoActions() throws {
-        let body = try linkANote()
-        XCTAssertEqual(body.value as? String, "See Groceries")
-        XCTAssertTrue(app.buttons["editor_tool_link"].exists)
-        XCTAssertFalse(app.otherElements["editor_link_bar"].exists)
     }
 
     // state:editor-link-cursor note-editor#AC-135
@@ -137,7 +110,6 @@ final class EditorLinkReviewStructureTests: EditorJourneyTestCase {
         let next: NotesStep = switch picker {
         case .notes: home
         case .failing: NotesStep(authorization: home.authorization, status: 500, body: Data(), hold: false)
-        case .held: NotesStep(authorization: home.authorization, status: 200, body: home.body, hold: true)
         }
         var steps = [home, next]
         if thenLost { steps.append(try homeStep(scenario, notes: [])) }

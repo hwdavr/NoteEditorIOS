@@ -6,6 +6,7 @@ import UIKit
 /// frames, values and enabled states an XCUITest reads, without launching the app.
 ///
 /// It proves how a state is laid out. Launch, navigation, networking and the software keyboard stay with the XCUITests.
+/// Never host a state that opens the keyboard by itself: the keyboard moves the screens of tests running beside it.
 @MainActor
 final class HostedScreen {
     @MainActor struct Element {
@@ -44,10 +45,21 @@ final class HostedScreen {
         window.rootViewController = nil
     }
 
-    /// The elements on screen now, by identifier.
+    /// The elements on screen now, by identifier; the first one where an identifier repeats.
     func elements() -> [String: Element] {
-        var found: [String: Element] = [:]
-        collect(window, into: &found)
+        Dictionary(allElements().filter { !$0.identifier.isEmpty }.map { ($0.identifier, $0) }) { first, _ in first }
+    }
+
+    /// Every element that carries `identifier`, such as the rows of a list.
+    func elements(named identifier: String) -> [Element] { allElements().filter { $0.identifier == identifier } }
+
+    /// Whether any element, named or not, has a label that contains `fragment`.
+    func showsText(_ fragment: String) -> Bool { allElements().contains { $0.label.contains(fragment) } }
+
+    private func allElements() -> [Element] {
+        var found: [Element] = []
+        var visited: Set<ObjectIdentifier> = []
+        collect(window, into: &found, visited: &visited)
         return found
     }
 
@@ -70,6 +82,16 @@ final class HostedScreen {
         return try #require(nil as Element?, "\(identifier) did not settle on screen; present: \(present)")
     }
 
+    /// Whether the element leaves the screen, for a state that replaces the one drawn first.
+    func disappears(_ identifier: String, timeout: Duration = .seconds(5)) async throws -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while exists(identifier) {
+            guard ContinuousClock.now < deadline else { return false }
+            try await Task.sleep(for: Self.pollInterval)
+        }
+        return true
+    }
+
     /// Whether a touch at the element's centre reaches that element, not something drawn over it.
     func isHittable(_ element: Element) -> Bool {
         let centre = CGPoint(x: element.frame.midX, y: element.frame.midY)
@@ -83,14 +105,13 @@ final class HostedScreen {
 
     /// Children come first: SwiftUI names a hosted UIKit view, such as a text field, while it builds the elements of
     /// the view's container.
-    private func collect(_ node: NSObject, into found: inout [String: Element]) {
-        for child in Self.children(of: node) { collect(child, into: &found) }
+    private func collect(_ node: NSObject, into found: inout [Element], visited: inout Set<ObjectIdentifier>) {
+        guard !node.accessibilityElementsHidden, visited.insert(ObjectIdentifier(node)).inserted else { return }
+        for child in Self.children(of: node) { collect(child, into: &found, visited: &visited) }
         if let view = node as? UIView {
-            for subview in view.subviews where !subview.isHidden { collect(subview, into: &found) }
+            for subview in view.subviews where !subview.isHidden { collect(subview, into: &found, visited: &visited) }
         }
-        if let identifier = Self.identifier(of: node), !identifier.isEmpty, found[identifier] == nil {
-            found[identifier] = Element(node: node, identifier: identifier)
-        }
+        found.append(Element(node: node, identifier: Self.identifier(of: node) ?? ""))
     }
 
     private static func children(of node: NSObject) -> [NSObject] {

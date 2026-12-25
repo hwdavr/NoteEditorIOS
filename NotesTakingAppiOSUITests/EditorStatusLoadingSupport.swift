@@ -132,6 +132,12 @@ extension EditorJourneyTestCase {
         UIAccessibility.isReduceMotionEnabled ? "static" : "animated"
     }
 
+    /// Temporary: the Reduce Motion tests are off in normal runs, where the simulator has the setting off. They still
+    /// run on a simulator that has it on, and a skipped test is not evidence for its criteria.
+    func skipUnlessReduceMotionIsOn() throws {
+        try XCTSkipUnless(expectedMotionState() == "static", "Reduce Motion is off on this simulator")
+    }
+
     /// The Home folder-strip placeholder band: 16 pt under the "recent folders" heading, 103 pt tall, in the margins.
     func homeStripCapture() -> Data {
         let window = app.windows.firstMatch

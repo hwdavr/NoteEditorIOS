@@ -24,8 +24,7 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
     // note-editor#AC-085
     func testEditorSkeletonIsStaticWhenReduceMotionIsOn() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        let mode = expectedMotionState()
-        XCTAssertEqual(mode, "static", "This test needs the Reduce Motion run; the run started with \(mode)")
+        try skipUnlessReduceMotionIsOn()
         _ = try openStatusNote(scenario: scenario, hold: true, waitForEditor: false)
         let skeleton = element("editor_loading_skeleton")
         XCTAssertTrue(skeleton.waitForExistence(timeout: 15), "The loading skeleton is missing")
@@ -70,8 +69,7 @@ final class EditorStatusLoadingMotionTests: EditorJourneyTestCase {
 
     // note-editor#AC-105
     func testEveryShimmerIsStaticWhenReduceMotionIsOn() throws {
-        let mode = expectedMotionState()
-        XCTAssertEqual(mode, "static", "This test needs the Reduce Motion run; the run started with \(mode)")
+        try skipUnlessReduceMotionIsOn()
         // Requests are answered in order: the held Home list first, then the held editor load of the status note.
         let scenario = try SharedScenario.load("home-preview-items.json")
         let items = try statusItems(scenario: scenario, body: Self.statusNoteBody, accessRole: "full_access")

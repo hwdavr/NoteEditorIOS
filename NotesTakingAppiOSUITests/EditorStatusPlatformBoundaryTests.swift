@@ -11,8 +11,7 @@ final class EditorStatusPlatformBoundaryTests: EditorJourneyTestCase {
     // note-editor#AC-096
     func testStatusAndSkeletonOnTheShippedAppWithReduceMotion() throws {
         let scenario = try SharedScenario.load("home-preview-items.json")
-        let mode = expectedMotionState()
-        XCTAssertEqual(mode, "static", "This boundary needs the Reduce Motion run; the run started with \(mode)")
+        try skipUnlessReduceMotionIsOn()
         let (title, body) = try openStatusNote(scenario: scenario, hold: true, routes: [heldStatusPatch()], waitForEditor: false)
 
         let skeleton = element("editor_loading_skeleton")

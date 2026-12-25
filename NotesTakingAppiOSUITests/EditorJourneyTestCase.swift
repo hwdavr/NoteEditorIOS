@@ -133,7 +133,7 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
     func openHomeNote(containing text: String) {
         let card = app.buttons.matching(identifier: "home_note_open")
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "No Home note shows \(text)")
+        XCTAssertTrue(card.appears(within: 15), "No Home note shows \(text)")
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
@@ -345,5 +345,18 @@ class EditorJourneyTestCase: UITestHTTPTestCase {
     /// The first element, of any type, whose label contains `fragment`.
     func textElement(containing fragment: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
+    }
+}
+
+extension XCUIElement {
+    /// Whether the element exists before the timeout. `waitForExistence` first looks after a full second; this looks
+    /// at once.
+    func appears(within timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !exists {
+            guard Date() < deadline else { return false }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return true
     }
 }

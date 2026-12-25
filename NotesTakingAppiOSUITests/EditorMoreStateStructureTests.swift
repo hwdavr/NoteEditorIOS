@@ -37,7 +37,7 @@ final class EditorMoreStateStructureTests: EditorJourneyTestCase {
         body.typeText("Guarded body")
         assertPendingSync()
         app.buttons["editor_more"].tap()
-        XCTAssertTrue(element("editor_more_sheet").waitForExistence(timeout: 10), "More did not open")
+        XCTAssertTrue(element("editor_more_sheet").appears(within: 10), "More did not open")
         for identifier in Self.moreMutationIDs + deferredRows {
             XCTAssertFalse(app.buttons[identifier].isEnabled, "\(identifier) is enabled in the guarded sheet")
         }
@@ -57,7 +57,7 @@ final class EditorMoreStateStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(
             waitForReceipt("PATCH", path: "/v1/items/\(moreNoteID)/favorite"), "The favorite request was never sent"
         )
-        XCTAssertTrue(element("item_action_progress").waitForExistence(timeout: 10), "Favorite shows no progress")
+        XCTAssertTrue(element("item_action_progress").appears(within: 10), "Favorite shows no progress")
         for identifier in ["editor_more_move", "editor_more_rename", "editor_more_archive"] {
             XCTAssertTrue(
                 waitUntilDisabled(app.buttons[identifier]), "\(identifier) stayed enabled while Favorite runs"
@@ -81,7 +81,7 @@ final class EditorMoreStateStructureTests: EditorJourneyTestCase {
         XCTAssertTrue(
             waitForReceipt("DELETE", path: "/v1/items/\(moreNoteID)"), "The archive request was never sent"
         )
-        XCTAssertTrue(element("item_action_progress").waitForExistence(timeout: 10), "Archive shows no progress")
+        XCTAssertTrue(element("item_action_progress").appears(within: 10), "Archive shows no progress")
         for identifier in ["editor_more_favorite", "editor_more_move", "editor_more_rename"] {
             XCTAssertTrue(
                 waitUntilDisabled(app.buttons[identifier]), "\(identifier) stayed enabled while Archive runs"
@@ -102,7 +102,7 @@ final class EditorMoreStateStructureTests: EditorJourneyTestCase {
         _ = openMoreOfEligibleNote()
         XCTAssertTrue(waitUntilEnabled(app.buttons["editor_more_favorite"]), "Favorite is not enabled")
         app.buttons["editor_more_favorite"].tap()
-        XCTAssertTrue(element("item_action_failed_dialog").waitForExistence(timeout: 15), "No failure dialog")
+        XCTAssertTrue(element("item_action_failed_dialog").appears(within: 15), "No failure dialog")
         XCTAssertTrue(textElement(containing: "update favorite").exists, "The dialog does not name the favorite")
         XCTAssertTrue(textElement(containing: "Nothing was changed").exists, "The dialog message is missing")
         XCTAssertTrue(app.buttons["item_action_failed_ok"].exists, "The dialog offers no OK")
@@ -120,7 +120,7 @@ final class EditorMoreStateStructureTests: EditorJourneyTestCase {
         _ = openMoreOfEligibleNote()
         XCTAssertTrue(waitUntilEnabled(app.buttons["editor_more_archive"]), "Archive is not enabled")
         app.buttons["editor_more_archive"].tap()
-        XCTAssertTrue(element("item_action_failed_dialog").waitForExistence(timeout: 15), "No failure dialog")
+        XCTAssertTrue(element("item_action_failed_dialog").appears(within: 15), "No failure dialog")
         XCTAssertTrue(textElement(containing: "archive note").exists, "The dialog does not name the archive")
         XCTAssertTrue(textElement(containing: "Nothing was changed").exists, "The dialog message is missing")
         XCTAssertTrue(app.buttons["item_action_failed_ok"].exists, "The dialog offers no OK")

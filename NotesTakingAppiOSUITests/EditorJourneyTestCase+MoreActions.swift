@@ -68,7 +68,7 @@ extension EditorJourneyTestCase {
         app.launchArguments = ["-UITesting", "-UITestAPIBaseURL", fixture.baseURL.absoluteString]
             + (try seededSession("authorizationCodeGrant")) + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["home_floating_add"].waitForExistence(timeout: 20), "Home did not open")
+        XCTAssertTrue(app.buttons["home_floating_add"].appears(within: 20), "Home did not open")
     }
 
     /// Polls until the element exists and is disabled, or the timeout passed.
@@ -84,11 +84,11 @@ extension EditorJourneyTestCase {
     /// Opens the eligible note named `name` and its More sheet; returns the sheet element.
     func openMoreOfEligibleNote(named name: String = "Groceries") -> XCUIElement {
         openHomeNote(containing: name)
-        XCTAssertTrue(app.textViews["editor_body"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.textViews["editor_body"].appears(within: 15),
                 "The production editor body did not appear")
         app.buttons["editor_more"].tap()
         let sheet = app.descendants(matching: .any)["editor_more_sheet"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "More did not open its action sheet")
+        XCTAssertTrue(sheet.appears(within: 10), "More did not open its action sheet")
         return sheet
     }
 }

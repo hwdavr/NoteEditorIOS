@@ -20,6 +20,7 @@ final class EditorBlocksReviewCaptureTests: EditorJourneyTestCase {
         body.typeText("\n")
         XCTAssertEqual(lines("bulleted").count, 3)
         XCTAssertTrue(waitForKeyboardSettled(keyboard))
+        XCTAssertTrue(app.buttons["editor_tool_add"].frame.maxY <= keyboard.frame.minY)
         Thread.sleep(forTimeInterval: 1)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "editor-blocks-keyboard"
@@ -60,7 +61,7 @@ final class EditorBlocksReviewCaptureTests: EditorJourneyTestCase {
         XCTAssertFalse(app.buttons["editor_block_code"].isEnabled)
     }
 
-    // state:editor-blocks-panel-advanced keyboard-open:editor_body note-editor#AC-160 note-editor#AC-187
+    // state:editor-blocks-panel-advanced note-editor#AC-160 note-editor#AC-187
     func testEditorBlocksPanelAdvanced() throws {
         let body = try openBlocksReviewNote([
             ("heading_1", "Goals"), ("paragraph", "Ship the update in January."), ("heading_2", "Scope"),
@@ -90,9 +91,11 @@ final class EditorBlocksReviewCaptureTests: EditorJourneyTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+}
 
+extension EditorJourneyTestCase {
     /// The note of the keyboard frame in the shipped editor.
-    private func openBlocksReviewNote(_ rows: [(String, String)] = [
+    func openBlocksReviewNote(_ rows: [(String, String)] = [
         ("heading_2", "Scope"), ("bulleted", "Both apps"), ("bulleted", "Shared content rules"),
         ("paragraph", "Notes from Monday are in the shared folder.")
     ]) throws -> XCUIElement {

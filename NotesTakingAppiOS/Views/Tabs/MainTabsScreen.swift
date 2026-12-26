@@ -71,7 +71,11 @@ struct MainTabsScreen: View {
     /// Over the whole screen, tab bar included, so the sheet reaches the screen edges as designed.
     @ViewBuilder private var foldersSheet: some View {
         if model.selectedTab == .folders, let folders = foldersModel, let sheet = folders.sheet {
-            BottomSheetOverlay(height: sheet.designHeight, onDismiss: folders.dismissSheet) {
+            BottomSheetOverlay(
+                height: sheet.designHeight,
+                holdsTextField: sheet.holdsTextField,
+                onDismiss: folders.dismissSheet
+            ) {
                 FoldersSheetContent(
                     sheet: sheet,
                     onChooseKind: { folders.chooseKind(isFolder: $0) },
@@ -87,7 +91,11 @@ struct MainTabsScreen: View {
     @ViewBuilder private var itemOverlays: some View {
         if let items = itemsModel {
             if let sheet = items.sheet {
-                BottomSheetOverlay(height: sheet.designHeight, onDismiss: items.dismiss) {
+                BottomSheetOverlay(
+                    height: sheet.designHeight,
+                    holdsTextField: sheet.holdsTextField,
+                    onDismiss: items.dismiss
+                ) {
                     ItemSheetContent(sheet: sheet, model: items)
                 }
             }
@@ -108,7 +116,7 @@ struct MainTabsScreen: View {
             tab(.settings, title: "tabs_settings_label", symbol: "gearshape", identifier: "sample_tab_settings")
         }
         .padding(5)
-        .background(.white, in: Capsule())
+        .background(ThemeColors.surface, in: Capsule())
         .padding(.horizontal, 16)
         .padding(.bottom, 18)
     }
@@ -118,7 +126,7 @@ struct MainTabsScreen: View {
         return Button { model.selectTab(value) } label: {
             VStack(spacing: 2) { Image(systemName: symbol); Text(title).font(.caption) }
                 .frame(maxWidth: .infinity, minHeight: model.selectedTab == .folders ? 50 : 54)
-                .foregroundStyle(active ? .white : AppColors.secondary)
+                .foregroundStyle(active ? ThemeColors.onPrimary : AppColors.secondary)
                 .background(
                     active ? (value == .home ? ThemeColors.primary : AppColors.primary) : AppColors.background,
                     in: Capsule()

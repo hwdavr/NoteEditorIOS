@@ -30,6 +30,7 @@ struct Shimmer: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// Set only inside `#Preview`, which needs a settled frame; no app or UI-test launch sets it.
     @Environment(\.shimmerPreviewStatic) private var previewStatic
+    @Environment(\.colorScheme) private var colorScheme
     @State private var sweeping = false
     @State private var width: CGFloat = 0
 
@@ -43,12 +44,12 @@ struct Shimmer: View {
 
     var body: some View {
         Rectangle()
-            .fill(base)
+            .fill(colorScheme == .dark ? ThemeColors.neutralFill : base)
             .overlay {
                 if !reduceMotion {
                     // The band moves by shifting the gradient's own points, so the drawing never extends past
                     // the surface and adds nothing to its layout or accessibility frame.
-                    LinearGradient(colors: [.clear, highlight, .clear],
+                    LinearGradient(colors: [.clear, colorScheme == .dark ? ThemeColors.border : highlight, .clear],
                                    startPoint: UnitPoint(x: shift, y: 0),
                                    endPoint: UnitPoint(x: 1 + shift, y: 1))
                         .accessibilityHidden(true)

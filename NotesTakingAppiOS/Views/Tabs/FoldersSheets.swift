@@ -89,7 +89,7 @@ struct FoldersSheetContent: View {
                 SheetCancelButton(identifier: "folders_add_cancel", action: onDismiss)
                 Button(action: onCreate) {
                     if sheet.creating {
-                        ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 50)
+                        ProgressView().tint(ThemeColors.onPrimary).frame(maxWidth: .infinity, minHeight: 50)
                     } else {
                         Text(sheet.failed ? "folders_add_retry_label" : "folders_create_label")
                             .fontWeight(.semibold)
@@ -170,9 +170,15 @@ struct BottomSheetOverlay<Content: View>: View {
     let height: CGFloat
     var scrim = Color.black.opacity(0.4)
     var topCornerRadius: CGFloat = 28
+    /// A sheet with a text field gives up its home-indicator band while the keyboard covers the indicator, so its
+    /// buttons end 12 above the keyboard (SC-009).
+    var holdsTextField = false
     let onDismiss: () -> Void
     @ViewBuilder let content: Content
     @State private var drag: CGFloat = 0
+    @State private var keyboardShown = false
+
+    private var coveredBand: CGFloat { holdsTextField && keyboardShown ? DesignChrome.homeIndicatorHeight : 0 }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -188,7 +194,7 @@ struct BottomSheetOverlay<Content: View>: View {
                     .padding(.top, 8)
                     .accessibilityHidden(true)
             }
-            .frame(height: height)
+            .frame(height: height - coveredBand)
             .background(
                 UnevenRoundedRectangle(topLeadingRadius: topCornerRadius, topTrailingRadius: topCornerRadius)
                     .fill(ThemeColors.background)
@@ -206,10 +212,15 @@ struct BottomSheetOverlay<Content: View>: View {
         .ignoresSafeArea(.container, edges: .all)
         .transition(.opacity)
         .accessibilityAddTraits(.isModal)
+        .onKeyboardVisibilityChange { keyboardShown = $0 }
     }
 }
 
 extension FoldersSheetUi {
+    var holdsTextField: Bool {
+        if case .name = self { true } else { false }
+    }
+
     /// The approved frames' sheet heights, which include the 34 pt home-indicator band the system draws.
     var designHeight: CGFloat {
         switch self {

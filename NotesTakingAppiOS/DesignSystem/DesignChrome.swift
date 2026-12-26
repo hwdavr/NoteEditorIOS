@@ -6,4 +6,6 @@ import SwiftUI
 enum DesignChrome {
     /// Height of the design frames' status-bar band; the first content row starts below it.
     static let statusBarHeight: CGFloat = 62
+    /// The home-indicator band the design frames keep under a sheet.
+    static let homeIndicatorHeight: CGFloat = 34
 }

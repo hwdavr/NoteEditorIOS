@@ -338,7 +338,7 @@ private final class FormulaFallbackProvider: NSTextAttachmentViewProvider {
         math.textAlignment = .left
         math.fontSize = fontSize
         math.backgroundColor = .clear
-        if attachment.dimmed { math.textColor = UIColor(ThemeColors.textSecondary) }
+        math.textColor = UIColor(attachment.dimmed ? ThemeColors.textSecondary : ThemeColors.formulaInk)
         math.isAccessibilityElement = false
         math.sizeToFit()
         scroll.accessibilityIdentifier = "editor_formula_render_scroll"

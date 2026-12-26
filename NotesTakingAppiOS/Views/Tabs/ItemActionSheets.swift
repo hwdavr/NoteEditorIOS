@@ -127,7 +127,7 @@ struct ItemSheetContent: View {
                 if edit.saving, let savingLabel {
                     Text(savingLabel).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
                 } else if edit.saving {
-                    ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 50)
+                    ProgressView().tint(ThemeColors.onPrimary).frame(maxWidth: .infinity, minHeight: 50)
                         .accessibilityLabel(Text("item_in_progress_label"))
                 } else {
                     Text(edit.failed ? "folders_add_retry_label" : "item_save_label")
@@ -254,6 +254,10 @@ private struct ItemEditField: View {
 }
 
 extension ItemSheetUi {
+    var holdsTextField: Bool {
+        if case .edit = self { true } else { false }
+    }
+
     /// The approved frames' sheet heights, which include the 34 pt home-indicator band the system draws.
     var designHeight: CGFloat {
         switch self {
@@ -263,14 +267,14 @@ extension ItemSheetUi {
     }
 }
 
-/// The filled primary button of the sheets. Only the fill fades when disabled, so the label stays white;
+/// The filled primary button of the sheets. Only the fill fades when disabled, so the label stays `onPrimary`;
 /// a custom style also avoids the system dimming that `.plain` adds.
 struct PrimaryFillButtonStyle: ButtonStyle {
     let faded: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.white)
+            .foregroundStyle(ThemeColors.onPrimary)
             .background(AppColors.primary.opacity(faded ? 0.5 : 1), in: RoundedRectangle(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }

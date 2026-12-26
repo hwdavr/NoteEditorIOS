@@ -14,7 +14,8 @@ struct SettingsScreen: View {
                     Text("tabs_settings_label").font(.system(size: 22, weight: .semibold))
                     Spacer()
                     Label(String(localized: "settings_pro_badge_label"), systemImage: "crown")
-                        .font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 6)
+                        .font(.caption.bold()).foregroundStyle(ThemeColors.onPrimary)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(AppColors.primary, in: Capsule())
                 }.frame(height: 32)
                 Color.clear.frame(height: 10)
@@ -29,16 +30,18 @@ struct SettingsScreen: View {
                         .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 4)
-                        .background(.white.opacity(0.25), in: Capsule()).overlay(Capsule().stroke(.white.opacity(0.65)))
+                        .background(ThemeColors.onPrimary.opacity(0.25), in: Capsule())
+                        .overlay(Capsule().stroke(ThemeColors.onPrimary.opacity(0.65)))
                 }
                 .frame(minHeight: 104, alignment: .top)
-                .foregroundStyle(.white)
+                .foregroundStyle(ThemeColors.onPrimary)
                 Color.clear.frame(height: 20)
                 sectionTitle("settings_account_heading").frame(height: 17, alignment: .leading)
                 Color.clear.frame(height: 5)
                 // Design account card: identity row 12 pt from the top, divider 12 pt below it, then the 48 pt
                 // Sign out row 3 pt under the divider and spanning the card inside an 8 pt inset.
-                AppCard(color: .white, spacing: 0, insets: EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8)) {
+                AppCard(color: ThemeColors.surface, spacing: 0,
+                        insets: EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8)) {
                     accountIdentity.padding(.horizontal, 8)
                     Divider().padding(.leading, 56).padding(.trailing, 8).padding(.top, 12)
                     signOutRow.padding(.top, 2)
@@ -55,7 +58,7 @@ struct SettingsScreen: View {
                 sectionTitle("settings_connected_apps_heading").frame(height: 17, alignment: .leading)
                 Color.clear.frame(height: 5)
                 AppCard(
-                    color: .white,
+                    color: ThemeColors.surface,
                     spacing: 12,
                     insets: EdgeInsets(top: 12, leading: 16, bottom: 16, trailing: 16)
                 ) {
@@ -66,7 +69,8 @@ struct SettingsScreen: View {
                             Text("settings_notion_status_label").font(.caption).foregroundStyle(AppColors.secondary)
                         }
                         Spacer()
-                        Text("settings_connect_button_label").font(.caption.bold()).foregroundStyle(.white)
+                        Text("settings_connect_button_label").font(.caption.bold())
+                            .foregroundStyle(ThemeColors.onPrimary)
                             .padding(.horizontal, 15).padding(.vertical, 9)
                             .background(AppColors.primary, in: Capsule())
                     }
@@ -80,7 +84,7 @@ struct SettingsScreen: View {
                 sectionTitle("settings_general_heading").frame(height: 17, alignment: .leading)
                 Color.clear.frame(height: 5)
                 AppCard(
-                    color: .white,
+                    color: ThemeColors.surface,
                     spacing: 12,
                     insets: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
                 ) {

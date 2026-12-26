@@ -11,22 +11,31 @@ enum ChecklistBox {
     static let bleed: CGFloat = 16
     static let disabledOpacity: CGFloat = 0.38
 
-    private static let ticked = draw(checked: true)
-    private static let unticked = draw(checked: false)
+    private static let ticked = themed(checked: true)
+    private static let unticked = themed(checked: false)
 
     static func image(checked: Bool) -> UIImage { checked ? ticked : unticked }
 
-    private static func draw(checked: Bool) -> UIImage {
+    /// One image with a drawing for each theme; an image view shows the one of its own appearance.
+    private static func themed(checked: Bool) -> UIImage {
+        let light = draw(checked: checked, style: .light)
+        light.imageAsset?.register(draw(checked: checked, style: .dark),
+                                   with: UITraitCollection(userInterfaceStyle: .dark))
+        return light
+    }
+
+    private static func draw(checked: Bool, style: UIUserInterfaceStyle) -> UIImage {
         let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        let appearance = UITraitCollection(userInterfaceStyle: style)
         return UIGraphicsImageRenderer(bounds: bounds).image { _ in
             guard checked else {
                 let outline = UIBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), cornerRadius: 5)
                 outline.lineWidth = 2
-                UIColor(ThemeColors.textSecondary).setStroke()
+                UIColor(ThemeColors.textSecondary).resolvedColor(with: appearance).setStroke()
                 outline.stroke()
                 return
             }
-            UIColor(ThemeColors.primary).setFill()
+            UIColor(ThemeColors.primary).resolvedColor(with: appearance).setFill()
             UIBezierPath(roundedRect: bounds, cornerRadius: 6).fill()
             // The design's check: 14 of the box's 20, drawn on a 24 grid.
             let unit: CGFloat = 14 / 24
@@ -37,7 +46,7 @@ enum ChecklistBox {
             check.lineWidth = 3 * unit
             check.lineCapStyle = .round
             check.lineJoinStyle = .round
-            UIColor(ThemeColors.onPrimary).setStroke()
+            UIColor(ThemeColors.onPrimary).resolvedColor(with: appearance).setStroke()
             check.stroke()
         }
     }

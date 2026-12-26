@@ -161,7 +161,7 @@ struct HomeContent: View {
             }
         }
     }
-    private static let cardColors = [AppColors.purple, Color.white, AppColors.mint, AppColors.yellow]
+    private static let cardColors = [AppColors.purple, ThemeColors.surface, AppColors.mint, AppColors.yellow]
     private static let noteCardMinHeights: [CGFloat] = [187, 129, 131, 165]
     private func noteGrid(_ items: [NoteTitleItem]) -> some View {
         let indexed = Array(items.enumerated())
@@ -282,7 +282,7 @@ private extension HomeContent {
         Button(action: onNewNote) {
         Image(systemName: "plus")
             .font(.system(size: 26))
-            .foregroundStyle(.white)
+            .foregroundStyle(ThemeColors.onPrimary)
             .frame(width: 56, height: 56)
             .background(ThemeColors.primary, in: RoundedRectangle(cornerRadius: 18))
         }
@@ -319,7 +319,7 @@ private struct HomeFolderCard: View {
                 .font(.system(size: 16))
                 .foregroundStyle(Self.iconColors[slot % Self.iconColors.count])
                 .frame(width: 36, height: 36)
-                .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                .background(ThemeColors.surface, in: RoundedRectangle(cornerRadius: 12))
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 6)
             Text(name)

@@ -74,7 +74,8 @@ struct MoveScreen: View {
             Text("item_move_load_error_label").font(.system(size: 13)).foregroundStyle(ThemeColors.error)
                 .accessibilityIdentifier("move_load_failed")
             Button(action: model.retryDestinations) {
-                Text("folders_add_retry_label").foregroundStyle(.white).padding(.horizontal, 24).frame(height: 44)
+                Text("folders_add_retry_label").foregroundStyle(ThemeColors.onPrimary)
+                    .padding(.horizontal, 24).frame(height: 44)
                     .background(AppColors.primary, in: RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
@@ -158,7 +159,7 @@ struct MoveScreen: View {
                     if move.moving && editorStyle {
                         Text("editor_moving_label").fontWeight(.semibold)
                     } else if move.moving {
-                        ProgressView().tint(.white).accessibilityLabel(Text("item_in_progress_label"))
+                        ProgressView().tint(ThemeColors.onPrimary).accessibilityLabel(Text("item_in_progress_label"))
                     } else {
                         Text(move.failed ? "folders_add_retry_label" : "item_move_label").fontWeight(.semibold)
                     }

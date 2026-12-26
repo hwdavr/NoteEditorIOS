@@ -58,7 +58,7 @@ struct MyNotesHeading: View {
                 Image(systemName: "plus")
                     .foregroundStyle(AppColors.primary)
                     .frame(width: 30, height: 30)
-                    .background(.white, in: Circle())
+                    .background(ThemeColors.surface, in: Circle())
                     .contentShape(Rectangle().inset(by: -9))
             }
             .opacity(enabled ? 1 : 0.4)

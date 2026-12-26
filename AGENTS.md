@@ -19,6 +19,7 @@ swiftshot run --project NotesTakingAppiOS.xcodeproj --scheme NotesTakingAppiOS -
 - Run a full UI suite only when there is a need, and only after the user approves that run.
 - The whole UI suite can run on 3 simulator clones:
   `xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build -only-testing:NotesTakingAppiOSUITests -parallel-testing-enabled YES -parallel-testing-worker-count 3`
+- Leave out the review capture tests: put `TEST_RUNNER_SKIP_REVIEW_CAPTURES=1` before `xcodebuild`. Report them as not run.
 - Journey runs: set `HARNESS_IOS_PARALLEL_WORKERS=3`.
 - A change to both apps runs the Android suite at the same time (separate devices).
 - Rerun each failure alone, serially, before judging it. Clones have had keyboard tests fail (cause not established).

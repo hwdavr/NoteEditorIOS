@@ -294,6 +294,7 @@ class UITestHTTPTestCase: XCTestCase {
     var launchArguments: [String] { [] }
 
     override func setUpWithError() throws {
+        try skipReviewCaptureIfAsked()
         continueAfterFailure = false
         try fixture.start()
         fixture.configure(for: launchArguments)
@@ -304,7 +305,6 @@ class UITestHTTPTestCase: XCTestCase {
     override func tearDown() {
         fixture.stop()
     }
-
 }
 
 // MARK: Helpers shared by the journey test classes

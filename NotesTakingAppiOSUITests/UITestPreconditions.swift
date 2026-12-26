@@ -110,3 +110,13 @@ extension UITestHTTPTestCase {
         )
     }
 }
+
+extension XCTestCase {
+    /// `TEST_RUNNER_SKIP_REVIEW_CAPTURES=1 xcodebuild test …` leaves out every `*ReviewCaptureTests` class. xcodebuild
+    /// drops the `TEST_RUNNER_` prefix. Without the setting they run, and a skipped capture is not evidence.
+    func skipReviewCaptureIfAsked() throws {
+        let asked = ProcessInfo.processInfo.environment["SKIP_REVIEW_CAPTURES"] == "1"
+        let isCapture = String(describing: type(of: self)).hasSuffix("ReviewCaptureTests")
+        try XCTSkipIf(asked && isCapture, "Review captures are left out of this run")
+    }
+}

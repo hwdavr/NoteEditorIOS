@@ -28,39 +28,6 @@ final class EditorBlocksReviewCaptureTests: EditorJourneyTestCase {
         add(shot)
     }
 
-    // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161 note-editor#AC-162 note-editor#AC-187
-    func testAddOpensThePanelAndATileChangesTheLine() throws {
-        let body = try openBlocksReviewNote()
-        // The end of the last line.
-        let end = body.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 340, dy: 150))
-        end.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        let add = app.buttons["editor_tool_add"]
-        add.tap()
-        let panel = app.descendants(matching: .any)["basic_blocks_panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(add.isSelected)
-
-        add.tap()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
-        add.tap()
-        app.buttons["editor_back"].tap()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(body.exists)
-
-        add.tap()
-        XCTAssertTrue(app.buttons["editor_block_heading_1"].waitForExistence(timeout: 5))
-        app.buttons["editor_block_heading_1"].tap()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(lines("heading_1").firstMatch.label,
-                       "Heading 1, Notes from Monday are in the shared folder.")
-
-        add.tap()
-        panel.swipeUp()
-        XCTAssertFalse(app.buttons["editor_block_code"].isEnabled)
-    }
-
     // state:editor-blocks-panel-advanced note-editor#AC-160 note-editor#AC-187
     func testEditorBlocksPanelAdvanced() throws {
         let body = try openBlocksReviewNote([

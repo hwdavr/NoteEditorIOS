@@ -99,7 +99,8 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
 
         add.tap()
         panel.swipeUp()
-        XCTAssertFalse(app.buttons["editor_block_code"].isEnabled)
+        XCTAssertTrue(app.buttons["editor_block_code"].isEnabled, "Code is the one advanced block that works")
+        XCTAssertFalse(app.buttons["editor_block_mermaid"].isEnabled)
     }
 
     // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161 document-blocks#AC-001
@@ -124,7 +125,8 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
         panel.swipeUp(velocity: .fast)
         panel.swipeUp(velocity: .fast)
         XCTAssertEqual(app.buttons["editor_block_quote"].frame.width, 358, accuracy: 4)
-        for name in ["code", "web_bookmark", "mermaid", "bar_chart", "line_chart", "pie_chart"] {
+        XCTAssertTrue(app.buttons["editor_block_code"].isEnabled, "Code is the one advanced block that works")
+        for name in ["web_bookmark", "mermaid", "bar_chart", "line_chart", "pie_chart"] {
             XCTAssertFalse(app.buttons["editor_block_\(name)"].isEnabled, name)
         }
     }

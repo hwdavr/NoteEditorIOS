@@ -34,7 +34,9 @@ private let basicTiles = [
     BlockTile(identifier: "editor_block_quote", label: "editor_block_quote", icon: "quote.opening", type: .quote)
 ]
 
-/// Shown so the user knows of them; none can be used yet.
+private let codeTile = "editor_block_code"
+
+/// Shown so the user knows of them; only Code can be used.
 private let advancedTiles = [
     BlockTile(identifier: "editor_block_code", label: "editor_block_code",
               icon: "chevron.left.forwardslash.chevron.right"),
@@ -48,14 +50,15 @@ private let advancedTiles = [
 /// The block types the Add tool offers, below the toolbar in the keyboard's place.
 struct EditorBlocksPanel: View {
     let onPick: (BlockType?) -> Void
+    let onCode: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 heading("editor_basic_blocks")
-                rows(basicTiles, enabled: true)
+                rows(basicTiles) { _ in true }
                 heading("editor_advanced_blocks")
-                rows(advancedTiles, enabled: false)
+                rows(advancedTiles) { $0.identifier == codeTile }
             }
             .padding(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
         }
@@ -71,11 +74,11 @@ struct EditorBlocksPanel: View {
     }
 
     /// Two tiles a row; a tile left alone at the end spans both columns.
-    private func rows(_ tiles: [BlockTile], enabled: Bool) -> some View {
+    private func rows(_ tiles: [BlockTile], enabled: @escaping (BlockTile) -> Bool) -> some View {
         ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { first in
             HStack(spacing: 8) {
                 ForEach(tiles[first..<min(first + 2, tiles.count)]) { tile in
-                    button(tile, enabled: enabled)
+                    button(tile, enabled: enabled(tile))
                 }
             }
         }
@@ -90,7 +93,7 @@ struct EditorBlocksPanel: View {
     }
 
     private func button(_ tile: BlockTile, enabled: Bool) -> some View {
-        Button { onPick(tile.type) } label: {
+        Button { if tile.identifier == codeTile { onCode() } else { onPick(tile.type) } } label: {
             HStack(spacing: 8) {
                 icon(tile.icon).frame(width: 20, height: 20)
                     .foregroundStyle(ThemeColors.textSecondary).accessibilityHidden(true)

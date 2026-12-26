@@ -158,7 +158,8 @@ private struct EditorDestination: View {
                                          bodyMarks: document?.styledText.spans ?? [],
                                          bodyFormulas: document?.styledText.formulas ?? [],
                                          bodyLinks: document?.styledText.links ?? [],
-                                         bodyBlocks: document?.styledText.blocks ?? [])
+                                         bodyBlocks: document?.styledText.blocks ?? [],
+                                         bodyCodes: document?.styledText.codes ?? [])
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
                 return

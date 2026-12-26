@@ -20,6 +20,7 @@ enum EditorAnnouncer {
         case .status(.readOnly): post(String(localized: "editor_read_only"), priority: .polite)
         case .status(.editingUnavailable): post(String(localized: "editor_unsupported_label"), priority: .polite)
         case .status: break
+        case .codeCopied: post(String(localized: "editor_code_copied"), priority: .polite)
         case .draftBanner: post(String(localized: "editor_draft_banner_title"), priority: .high)
         }
     }

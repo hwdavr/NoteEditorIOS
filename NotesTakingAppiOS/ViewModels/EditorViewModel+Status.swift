@@ -10,6 +10,7 @@ enum EditorStatus: Equatable, Sendable {
 enum EditorAnnouncement: Equatable, Sendable {
     case status(EditorStatus)
     case draftBanner
+    case codeCopied
 }
 
 /// Everything the presentation of the status and the draft banner depends on.

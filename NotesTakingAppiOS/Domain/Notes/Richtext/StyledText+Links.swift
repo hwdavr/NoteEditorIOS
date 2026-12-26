@@ -84,6 +84,8 @@ extension StyledText {
     /// A link can be added inside one line, where the range holds no formula and touches no other link.
     func canLink(_ selection: TextSelection) -> Bool {
         let range = selection.clamped(to: length)
+        // A link never goes in code.
+        if code(containing: range.start) != nil { return false }
         if range.isCollapsed { return !links.contains { range.start > $0.start && range.start < $0.end } }
         let selected = Array(text.utf16)[range.start..<range.end]
         return !selected.contains { $0 == 0x0A || $0 == 0xFFFC }
@@ -108,14 +110,14 @@ extension StyledText {
         }
         let link = LinkSpan(start: range.start, end: end, targetId: targetId)
         let linked = StyledText(text: labelled.text, spans: labelled.spans, formulas: labelled.formulas,
-                                links: labelled.links + [link], blocks: labelled.blocks)
+                                links: labelled.links + [link], blocks: labelled.blocks, codes: labelled.codes)
         return (linked, .caret(end))
     }
 
     /// Removes the link that starts at `start`; its text and marks stay.
     func removingLink(at start: Int) -> StyledText {
         StyledText(text: text, spans: spans, formulas: formulas, links: links.filter { $0.start != start },
-                   blocks: blocks)
+                   blocks: blocks, codes: codes)
     }
 
     /// Links clipped to `range`, relative to its start.

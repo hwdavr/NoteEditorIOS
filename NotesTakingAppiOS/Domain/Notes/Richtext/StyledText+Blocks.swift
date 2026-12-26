@@ -198,7 +198,7 @@ extension StyledText {
 
     /// Gives every touched line `type`, or body text when `nil`. A line that already has the type keeps its state.
     func settingBlockType(_ selection: TextSelection, to type: BlockType?) -> StyledText {
-        let touched = touchedLines(selection)
+        let touched = touchedLines(selection).filter { code(containing: $0) == nil }
         let others = blocks.filter { !touched.contains($0.start) }
         guard let type else { return with(blocks: others) }
         return with(blocks: others + touched.map { start in
@@ -252,6 +252,8 @@ extension StyledText {
             formulas: formulas.filter { range.contains($0.offset) }.map { $0.shifted(by: -range.lowerBound) },
             links: links(in: range),
             blocks: blocks.filter { $0.start >= range.lowerBound && $0.start <= range.upperBound }
+                .map { $0.shifted(by: -range.lowerBound) },
+            codes: codes.filter { $0.start >= range.lowerBound && $0.end <= range.upperBound }
                 .map { $0.shifted(by: -range.lowerBound) }
         )
     }

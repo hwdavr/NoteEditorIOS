@@ -18,7 +18,9 @@ extension StyledText {
         blocks.enumerated().compactMap { index, block in
             guard !block.isOpen else { return nil }
             let start = lineRange(from: block.start).upperBound
-            let end = index + 1 < blocks.count ? blocks[index + 1].start - 1 : length
+            var end = index + 1 < blocks.count ? blocks[index + 1].start - 1 : length
+            // A code block is not a body line, so a toggle hides nothing past it.
+            if let code = codes.first(where: { $0.start > block.start }) { end = min(end, code.start - 1) }
             return end > start ? HiddenLines(toggle: block.start, start: start, end: end) : nil
         }
     }

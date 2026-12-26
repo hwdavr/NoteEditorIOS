@@ -108,6 +108,8 @@ struct StyledLine: Sendable {
     let links: [LinkSpan]
     /// The type of a line that is not body text, with its start at 0; `nil` for body text.
     var block: LineBlock?
+    /// Set when the line stands for a whole code block, whose text keeps its line breaks.
+    var code: CodeRange?
 }
 
 struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
@@ -116,6 +118,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     let formulas: [FormulaElement]
     let links: [LinkSpan]
     let blocks: [LineBlock]
+    let codes: [CodeRange]
     /// UTF-16 length of `text`.
     let length: Int
 
@@ -127,24 +130,29 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     /// back to the earlier span, equal neighbours merged and line breaks removed from spans.
     init(
         text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = [], links: [LinkSpan] = [],
-        blocks: [LineBlock] = []
+        blocks: [LineBlock] = [], codes: [CodeRange] = []
     ) {
         self.text = text
         let units = Array(text.utf16)
         length = units.count
-        self.spans = spans.isEmpty ? [] : Self.normalized(spans, units: units)
         precondition(Self.formulasAreValid(formulas, text: text))
-        self.formulas = formulas.sorted { $0.offset < $1.offset }
-        self.links = links.isEmpty ? [] : Self.normalizedLinks(links, units: units)
-        self.blocks = blocks.isEmpty ? [] : Self.normalizedBlocks(blocks, units: units)
+        let ranges = codes.isEmpty ? [] : Self.normalizedCodes(codes, units: units)
+        self.codes = ranges
+        // Code holds no marks, formulas, links or line types.
+        func outside(_ offset: Int) -> Bool { !ranges.contains { $0.holds(offset) } }
+        self.spans = (spans.isEmpty ? [] : Self.normalized(spans, units: units)).filter { outside($0.start) }
+        self.formulas = formulas.sorted { $0.offset < $1.offset }.filter { outside($0.offset) }
+        self.links = (links.isEmpty ? [] : Self.normalizedLinks(links, units: units)).filter { outside($0.start) }
+        self.blocks = (blocks.isEmpty ? [] : Self.normalizedBlocks(blocks, units: units)).filter { outside($0.start) }
     }
 
     /// Callers guarantee that `spans` already satisfy the invariants.
     private init(
         trusted text: String, length: Int, spans: [MarkSpan], formulas: [FormulaElement], links: [LinkSpan],
-        blocks: [LineBlock]
+        blocks: [LineBlock], codes: [CodeRange]
     ) {
         self.text = text
+        self.codes = codes
         self.length = length
         self.spans = spans
         self.formulas = formulas
@@ -211,6 +219,11 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
         var index = 0
         let typed = Dictionary(uniqueKeysWithValues: blocks.map { ($0.start, $0.moved(to: 0)) })
         while lineStart <= units.count {
+            if let code = codes.first(where: { $0.start == lineStart }) {
+                result.append(StyledLine(text: codeText(code), spans: [], links: [], code: code))
+                lineStart = code.end + 1
+                continue
+            }
             var lineEnd = lineStart
             while lineEnd < units.count && units[lineEnd] != Self.lineBreak { lineEnd += 1 }
             var lineSpans: [MarkSpan] = []
@@ -235,19 +248,27 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
             trusted: text + separator + other.text, length: shift + other.length, spans: spans + moved,
             formulas: formulas + other.formulas.map { $0.shifted(by: shift) },
             links: links + other.links.map { $0.shifted(by: shift) },
-            blocks: blocks + other.blocks.map { $0.shifted(by: shift) }
+            blocks: blocks + other.blocks.map { $0.shifted(by: shift) },
+            codes: codes + other.codes.map { code in
+                // A second copy of a block needs an identity of its own.
+                let id = self.code(id: code.id) == nil ? code.id : UUID().uuidString
+                return CodeRange(id: id, start: code.start + shift, end: code.end + shift, language: code.language)
+            }
         )
     }
 
     /// The same marks over replaced text of the same length.
     func with(text newText: String) -> StyledText {
-        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas, links: links, blocks: blocks)
+        StyledText(trusted: newText, length: length, spans: spans, formulas: formulas, links: links, blocks: blocks,
+                   codes: codes)
     }
 
     /// The same text with other line types.
     func with(blocks newItems: [LineBlock]) -> StyledText {
         StyledText(trusted: text, length: length, spans: spans, formulas: formulas, links: links,
-                   blocks: Self.normalizedBlocks(newItems, units: Array(text.utf16)))
+                   blocks: Self.normalizedBlocks(newItems, units: Array(text.utf16))
+                       .filter { code(containing: $0.start) == nil },
+                   codes: codes)
     }
 
     // MARK: Lookups
@@ -350,7 +371,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
     func replacing(
         affected: Range<Int>, with pieces: [MarkSpan], shift: Int, text newText: String, length newLength: Int,
         formulas newFormulas: [FormulaElement]? = nil, links newLinks: [LinkSpan]? = nil,
-        blocks newItems: [LineBlock]? = nil
+        blocks newItems: [LineBlock]? = nil, codes newCodes: [CodeRange]? = nil
     ) -> StyledText {
         var result = spans
         result.replaceSubrange(affected, with: pieces)
@@ -373,6 +394,6 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
             }
         }
         return StyledText(trusted: newText, length: newLength, spans: result, formulas: newFormulas ?? formulas,
-                          links: newLinks ?? links, blocks: newItems ?? blocks)
+                          links: newLinks ?? links, blocks: newItems ?? blocks, codes: newCodes ?? codes)
     }
 }

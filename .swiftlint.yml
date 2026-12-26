@@ -3,5 +3,6 @@ excluded:
   - .build
   - .harness/harness/ast-checker/.build
   - harness/ast-checker/.build
+  - ../harness-core/platforms/ios/harness/ast-checker/.build
   - DerivedData
   - .swiftshot/DerivedData

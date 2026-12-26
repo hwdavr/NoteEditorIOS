@@ -9,6 +9,8 @@ struct EditorScreen: View {
 
     var body: some View {
         EditorContent(model: model, focused: $focused, bodyFocused: $bodyFocused)
+            .modifier(CodeBlockPresentation(model: model, bodyFocused: $bodyFocused,
+                                            dismissKeyboard: dismissKeyboard))
             // The panel takes the keyboard's place; a tap on the title or the text closes it.
             .onChange(of: model.blocksPanelShown) { _, shown in if shown { dismissKeyboard() } }
             .onChange(of: bodyFocused) { _, typing in if typing { model.showBlocksPanel(false) } }
@@ -57,6 +59,22 @@ struct EditorScreen: View {
 
     private func dismissMore() {
         if !model.actionRunning { model.showMore(false) }
+    }
+}
+
+/// The options sheet of a code block, and the keyboard around it.
+private struct CodeBlockPresentation: ViewModifier {
+    let model: EditorViewModel
+    var bodyFocused: Binding<Bool>
+    let dismissKeyboard: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.state.codeSheet != nil) { _, shown in if shown { dismissKeyboard() } }
+            .onChange(of: model.state.keyboardRequest) { _, _ in bodyFocused.wrappedValue = true }
+            .overlay {
+                if let block = model.state.codeSheet { CodeOptionsOverlay(model: model, block: block) }
+            }
     }
 }
 
@@ -152,7 +170,9 @@ private struct EditorContent: View {
                 .frame(maxWidth: .infinity, minHeight: compact ? 0 : 54, alignment: .top)
                 .padding(.top, compact ? 4 : 7)
                 .padding(.bottom, compact && toolbar ? 4 : 0)
-                if toolbar && model.blocksPanelShown { EditorBlocksPanel(onPick: model.setBlockType) }
+                if toolbar && model.blocksPanelShown {
+                    EditorBlocksPanel(onPick: model.setBlockType, onCode: model.insertCode)
+                }
             }
         }
         .accessibilityHidden(hasDialog)
@@ -242,7 +262,14 @@ private struct EditorPage: View {
                       prompt: Text("editor_title_placeholder").foregroundStyle(ThemeColors.textSecondary))
                 .font(.system(size: titleSize, weight: .bold)).disabled(!model.editable)
                 .focused(focused, equals: .title).accessibilityIdentifier("editor_title")
-            if recovering {
+            if !model.state.body.codes.isEmpty {
+                EditorSegments(model: model, bodyFocused: bodyFocused, size: bodySize,
+                               lineSpacing: recovering ? 7 : 4)
+                if recovering {
+                    EditorButton(label: "editor_view_draft", identifier: "editor_view_draft", primary: true,
+                                   action: model.viewDraft)
+                }
+            } else if recovering {
                 // As tall as its text, so View draft follows it.
                 // The recovery frames set the body in 24 pt lines (7 pt spacing, 3.5 pt above and below).
                 hiddenBody.hidden()

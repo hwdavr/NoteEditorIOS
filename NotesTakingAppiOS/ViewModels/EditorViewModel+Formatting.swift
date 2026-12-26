@@ -31,7 +31,10 @@ extension EditorViewModel {
     func replaceBody(_ body: StyledText) {
         history.clear()
         state.body = body
-        state.selection = .caret(body.length)
+        // Not inside a block, where the toolbar would offer nothing.
+        state.selection = body.endOfText
+        state.focusedPart = nil
+        state.codeSheet = nil
         state.typingOverride = nil
         state.replaceToken += 1
         prepareFormulaRendering(body)
@@ -81,7 +84,7 @@ extension EditorViewModel {
     }
 
     func openFormula(editingOffset: Int? = nil) {
-        guard formatEnabled, state.formulaSheet == nil else { return }
+        guard formatEnabled, editingOffset != nil || !selectionInCode, state.formulaSheet == nil else { return }
         guard let editingOffset else {
             state.formulaSheet = FormulaSheetState(source: "", selection: state.selection, editingOffset: nil)
             return
@@ -163,6 +166,7 @@ extension EditorViewModel {
 
     /// Moving the selection without changing the text drops the marks set for new typing.
     func selectionChanged(_ selection: TextSelection) {
+        let selection = state.body.inOnePart(selection)
         guard selection != state.selection else { return }
         history.breakTypingRun()
         state.selection = selection
@@ -213,6 +217,7 @@ extension EditorViewModel {
         let body = state.body
         guard let (result, selection) = forward ? history.redo(body) : history.undo(body) else { return }
         edit(title: state.title, body: result, change: BodyChange(selection: selection, typingOverride: nil))
+        if state.focusedPart != nil { state.focusedPart = result.part(containing: selection.start)?.id }
     }
 
     func openFormatRow() {

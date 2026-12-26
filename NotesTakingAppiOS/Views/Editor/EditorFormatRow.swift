@@ -34,8 +34,15 @@ struct EditorFormatRow: View {
         switch control.action {
         case .link: model.linkEnabled
         case .collapse: model.formatEnabled
-        default: model.formatEnabled
+        default: model.textToolsEnabled
         }
+    }
+
+    /// A control that is off on its own, while the row is not: Link where no link can go, and all but Collapse in code.
+    private func isDimmed(_ control: FormatControl) -> Bool {
+        guard model.formatEnabled else { return false }
+        if case .collapse = control.action { return false }
+        return control.action.isLink ? !model.linkEnabled : model.selectionInCode
     }
 
     private func perform(_ control: FormatControl) {
@@ -61,7 +68,7 @@ struct EditorFormatRow: View {
         .buttonStyle(UndimmedButtonStyle())
         .disabled(!enabled(control))
         // The whole row is already dimmed when nothing can be formatted.
-        .opacity(control.action.isLink && model.formatEnabled && !model.linkEnabled ? 0.38 : 1)
+        .opacity(isDimmed(control) ? 0.38 : 1)
         .accessibilityLabel(Text(control.label))
         .accessibilityValue(stateText(control, active: active))
         .selectedTrait(active)

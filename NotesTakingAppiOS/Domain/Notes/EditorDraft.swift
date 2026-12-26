@@ -10,26 +10,14 @@ struct EditorDraft: Equatable, Sendable, StyledBodyContent {
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
     var bodyBlocks: [LineBlock] = []
+    var bodyCodes: [CodeRange] = []
+}
 
-    init(
-        title: String, body: String, generation: UInt64, sync: DraftSync? = nil,
-        bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [], bodyLinks: [LinkSpan] = [],
-        bodyBlocks: [LineBlock] = []
-    ) {
-        self.title = title
-        self.body = body
-        self.generation = generation
-        self.sync = sync
-        self.bodyMarks = bodyMarks
-        self.bodyFormulas = bodyFormulas
-        self.bodyLinks = bodyLinks
-        self.bodyBlocks = bodyBlocks
-    }
-
+extension EditorDraft {
     init(title: String, styledBody: StyledText, generation: UInt64, sync: DraftSync? = nil) {
         self.init(title: title, body: styledBody.text, generation: generation, sync: sync,
                   bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas, bodyLinks: styledBody.links,
-                  bodyBlocks: styledBody.blocks)
+                  bodyBlocks: styledBody.blocks, bodyCodes: styledBody.codes)
     }
 }
 
@@ -63,10 +51,12 @@ protocol StyledBodyContent {
     var bodyFormulas: [FormulaElement] { get }
     var bodyLinks: [LinkSpan] { get }
     var bodyBlocks: [LineBlock] { get }
+    var bodyCodes: [CodeRange] { get }
 }
 
 extension StyledBodyContent {
     var styledBody: StyledText {
-        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks, blocks: bodyBlocks)
+        StyledText(text: body, spans: bodyMarks, formulas: bodyFormulas, links: bodyLinks, blocks: bodyBlocks,
+                   codes: bodyCodes)
     }
 }

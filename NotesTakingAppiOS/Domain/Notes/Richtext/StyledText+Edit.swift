@@ -17,6 +17,9 @@ extension StyledText {
     func toggling(_ mark: Mark, selection: TextSelection, typingOverride: MarkSet?) -> StyledEdit {
         let range = selection.clamped(to: length)
         let flag = MarkSet(mark)
+        if code(containing: range.start) != nil {
+            return StyledEdit(text: self, typingOverride: nil, touchedSpans: 0)
+        }
         if range.isCollapsed {
             let natural = naturalMarks(at: range.start)
             let toggled = (typingOverride ?? natural).symmetricDifference(flag)
@@ -30,6 +33,9 @@ extension StyledText {
     /// Body: removes every mark from a selection; at a cursor it makes new typing plain.
     func clearing(selection: TextSelection) -> StyledEdit {
         let range = selection.clamped(to: length)
+        if code(containing: range.start) != nil {
+            return StyledEdit(text: self, typingOverride: nil, touchedSpans: 0)
+        }
         if range.isCollapsed { return StyledEdit(text: self, typingOverride: [], touchedSpans: 0) }
         return remarking(range.start..<range.end) { _ in [] }
     }
@@ -70,7 +76,7 @@ extension StyledText {
             let keep = selection == newSelection.clamped(to: new.count) ? typingOverride : nil
             return StyledEdit(text: with(text: newText), typingOverride: keep, touchedSpans: 0)
         }
-        let change = Self.derive(old: old, new: new, oldSelection: selection, newSelection: newSelection)
+        let change = derivedChange(old: old, new: new, oldSelection: selection, newSelection: newSelection)
         let inserted = change.start..<(change.start + change.insertedCount)
         let removedEnd = change.start + change.removedCount
         let marks = insertionMarks(change, selection: selection, typingOverride: typingOverride)
@@ -100,16 +106,15 @@ extension StyledText {
         }
         let keptFormulas = formulas.compactMap { formula -> FormulaElement? in
             if formula.offset < change.start { return formula }
-            if formula.offset >= removedEnd { return formula.shifted(by: shift) }
-            return nil
+            return formula.offset >= removedEnd ? formula.shifted(by: shift) : nil
         }
+        let lines = shiftedBlocks(by: change, inserted: new[inserted], pasted: pasted)
         let edited = replacing(
             affected: low..<high, with: pieces, shift: shift, text: newText, length: new.count,
             formulas: keptFormulas,
             links: Self.normalizedLinks(Self.shiftedLinks(links, by: change), units: new),
-            blocks: Self.normalizedBlocks(
-                shiftedBlocks(by: change, inserted: new[inserted], pasted: pasted), units: new
-            )
+            blocks: Self.normalizedBlocks(lines, units: new),
+            codes: Self.normalizedCodes(shiftedCodes(by: change), units: new)
         )
         return StyledEdit(
             text: edited, typingOverride: continuesLine ? marks : nil,
@@ -133,7 +138,7 @@ extension StyledText {
             return nil
         }
         let result = StyledText(text: next, spans: edited.spans, formulas: kept + [formula], links: edited.links,
-                                blocks: edited.blocks)
+                                blocks: edited.blocks, codes: edited.codes)
         return (result, cursor)
     }
 
@@ -143,7 +148,7 @@ extension StyledText {
         let updated = formulas.map {
             $0.offset == offset ? FormulaElement(offset: offset, source: source, originalPayload: payload) : $0
         }
-        return StyledText(text: text, spans: spans, formulas: updated, links: links, blocks: blocks)
+        return StyledText(text: text, spans: spans, formulas: updated, links: links, blocks: blocks, codes: codes)
     }
 
     /// An edit known only as the new text: the changed range is the one left after the longest common start and end.
@@ -167,10 +172,32 @@ extension StyledText {
         let insertedCount: Int
     }
 
+    /// As `derive`, but in a body with code only the part that held the cursor is compared, so a repeated line can
+    /// never move the change across a block.
+    func derivedChange(
+        old: [UInt16], new: [UInt16], oldSelection: TextSelection, newSelection: TextSelection
+    ) -> Change {
+        guard !codes.isEmpty, let part = part(containing: oldSelection.start), oldSelection.end <= part.end,
+              case let tail = old.count - part.end, new.count - tail >= part.start,
+              new[..<part.start].elementsEqual(old[..<part.start]),
+              new[(new.count - tail)...].elementsEqual(old[part.end...]) else {
+            return Self.derive(old: old, new: new, oldSelection: oldSelection, newSelection: newSelection)
+        }
+        func local(_ selection: TextSelection, _ length: Int) -> TextSelection {
+            TextSelection(start: selection.start - part.start, end: selection.end - part.start).clamped(to: length)
+        }
+        let oldPart = Array(old[part.start..<part.end])
+        let newPart = Array(new[part.start..<(new.count - tail)])
+        let change = Self.derive(old: oldPart, new: newPart, oldSelection: local(oldSelection, oldPart.count),
+                                 newSelection: local(newSelection, newPart.count))
+        return Change(start: change.start + part.start, removedCount: change.removedCount,
+                      insertedCount: change.insertedCount)
+    }
+
     /// A pure insertion takes the override, else the natural marks at its position; a replacement takes the marks
     /// of the first removed character; a deletion inserts nothing.
     private func insertionMarks(_ change: Change, selection: TextSelection, typingOverride: MarkSet?) -> MarkSet {
-        guard change.insertedCount > 0 else { return [] }
+        guard change.insertedCount > 0, code(containing: change.start) == nil else { return [] }
         if change.removedCount > 0 { return marks(at: change.start) }
         if selection.isCollapsed, selection.start == change.start, let typingOverride { return typingOverride }
         return naturalMarks(at: change.start)

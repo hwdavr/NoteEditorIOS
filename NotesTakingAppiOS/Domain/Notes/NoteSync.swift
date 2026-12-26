@@ -15,6 +15,7 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
     var bodyBlocks: [LineBlock] = []
+    var bodyCodes: [CodeRange] = []
 
     /// What Copy draft puts on the pasteboard: plain text, never marks, with each formula as its source.
     var copyText: String {
@@ -27,7 +28,7 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
 
     init(
         title: String, body: String, bodyMarks: [MarkSpan] = [], bodyFormulas: [FormulaElement] = [],
-        bodyLinks: [LinkSpan] = [], bodyBlocks: [LineBlock] = []
+        bodyLinks: [LinkSpan] = [], bodyBlocks: [LineBlock] = [], bodyCodes: [CodeRange] = []
     ) {
         self.title = title
         self.body = body
@@ -35,17 +36,18 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
         self.bodyFormulas = bodyFormulas
         self.bodyLinks = bodyLinks
         self.bodyBlocks = bodyBlocks
+        self.bodyCodes = bodyCodes
     }
 
     init(title: String, styledBody: StyledText) {
         self.init(title: title, body: styledBody.text, bodyMarks: styledBody.spans, bodyFormulas: styledBody.formulas,
-                  bodyLinks: styledBody.links, bodyBlocks: styledBody.blocks)
+                  bodyLinks: styledBody.links, bodyBlocks: styledBody.blocks, bodyCodes: styledBody.codes)
     }
 }
 
 extension DraftText: Codable {
     private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks
-        case bodyBlocks = "bodyItems" }
+        case bodyBlocks = "bodyItems", bodyCodes }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -62,6 +64,10 @@ extension DraftText: Codable {
         }
         bodyBlocks = try Self.positioned(container, .bodyBlocks, "Invalid line type positions") {
             StyledText.blocksAreValid($0, text: body)
+        }
+        // As for links, invalid ranges fail closed, so a code block is never silently turned into text.
+        bodyCodes = try Self.positioned(container, .bodyCodes, "Invalid code positions") {
+            StyledText.codesAreValid($0, text: body)
         }
     }
 
@@ -86,6 +92,7 @@ extension DraftText: Codable {
         if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
         if !bodyLinks.isEmpty { try container.encode(bodyLinks, forKey: .bodyLinks) }
         if !bodyBlocks.isEmpty { try container.encode(bodyBlocks, forKey: .bodyBlocks) }
+        if !bodyCodes.isEmpty { try container.encode(bodyCodes, forKey: .bodyCodes) }
     }
 }
 

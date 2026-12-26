@@ -28,20 +28,19 @@ private struct EditorDraftPayload: Codable {
     let bodyFormulas: [FormulaElement]
     let bodyLinks: [LinkSpan]
     let bodyBlocks: [LineBlock]
+    let bodyCodes: [CodeRange]
     let generation: UInt64
     var sync: DraftSync?
 
-    init(
-        title: String, body: String, bodyMarks: [MarkSpan], bodyFormulas: [FormulaElement],
-        bodyLinks: [LinkSpan], bodyBlocks: [LineBlock], generation: UInt64, sync: DraftSync?
-    ) {
-        self.title = title
-        self.body = body
-        self.bodyMarks = bodyMarks
-        self.bodyFormulas = bodyFormulas
-        self.bodyLinks = bodyLinks
-        self.bodyBlocks = bodyBlocks
-        self.generation = generation
+    init(_ draft: EditorDraft, sync: DraftSync?) {
+        title = draft.title
+        body = draft.body
+        bodyMarks = draft.bodyMarks
+        bodyFormulas = draft.bodyFormulas
+        bodyLinks = draft.bodyLinks
+        bodyBlocks = draft.bodyBlocks
+        bodyCodes = draft.bodyCodes
+        generation = draft.generation
         self.sync = sync
     }
 
@@ -54,6 +53,7 @@ private struct EditorDraftPayload: Codable {
         bodyFormulas = text.bodyFormulas
         bodyLinks = text.bodyLinks
         bodyBlocks = text.bodyBlocks
+        bodyCodes = text.bodyCodes
         generation = try container.decode(UInt64.self, forKey: .generation)
         sync = try container.decodeIfPresent(DraftSync.self, forKey: .sync)
     }
@@ -62,7 +62,7 @@ private struct EditorDraftPayload: Codable {
     func encode(to encoder: any Encoder) throws {
         let text = DraftText(
             title: title, body: body, bodyMarks: bodyMarks, bodyFormulas: bodyFormulas, bodyLinks: bodyLinks,
-            bodyBlocks: bodyBlocks
+            bodyBlocks: bodyBlocks, bodyCodes: bodyCodes
         )
         try text.encode(to: encoder)
         var container = encoder.container(keyedBy: PayloadKey.self)
@@ -133,10 +133,7 @@ actor EditorDraftStore: EditorDraftRepository {
                 throw EditorDraftError.staleGeneration
             }
             let key = try secret ?? createKeyAfterPreparingDirectory(subject: subject)
-            let payload = EditorDraftPayload(
-                title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
-                bodyLinks: draft.bodyLinks, bodyBlocks: draft.bodyBlocks, generation: draft.generation, sync: draft.sync
-            )
+            let payload = EditorDraftPayload(draft, sync: draft.sync)
             let record = try seal(payload, id: id, subject: subject, key: key)
             container.records.removeAll { $0.id == id }
             container.records.append(record)
@@ -153,10 +150,7 @@ actor EditorDraftStore: EditorDraftRepository {
             let draft = try open(record, subject: subject, key: secret)
             guard var sync = draft.sync, let kept = sync.kept else { return }
             sync.kept = nil
-            let payload = EditorDraftPayload(
-                title: draft.title, body: draft.body, bodyMarks: draft.bodyMarks, bodyFormulas: draft.bodyFormulas,
-                bodyLinks: draft.bodyLinks, bodyBlocks: draft.bodyBlocks, generation: draft.generation, sync: sync
-            )
+            let payload = EditorDraftPayload(draft, sync: sync)
             container.history = try (container.history ?? []) + [seal(kept, id: id, subject: subject, key: secret)]
             let updated = try seal(payload, id: id, subject: subject, key: secret)
             container.records.removeAll { $0.id == id }
@@ -231,7 +225,7 @@ actor EditorDraftStore: EditorDraftRepository {
             return EditorDraft(
                 title: payload.title, body: payload.body, generation: payload.generation, sync: payload.sync,
                 bodyMarks: payload.bodyMarks, bodyFormulas: payload.bodyFormulas,
-                bodyLinks: payload.bodyLinks, bodyBlocks: payload.bodyBlocks
+                bodyLinks: payload.bodyLinks, bodyBlocks: payload.bodyBlocks, bodyCodes: payload.bodyCodes
             )
         } catch { throw EditorDraftError.corrupted }
     }

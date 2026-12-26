@@ -54,8 +54,7 @@ struct EditorToolbar: View {
 
     private func isEnabled(_ tool: Tool) -> Bool {
         switch tool {
-        case .add, .format: model.formatEnabled
-        case .checklist: model.formatEnabled
+        case .add, .format, .checklist: model.textToolsEnabled
         case .link: model.linkEnabled
         case .undo: model.canUndo
         case .redo: model.canRedo

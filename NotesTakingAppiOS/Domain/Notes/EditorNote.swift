@@ -14,10 +14,17 @@ struct NoteDocument: Equatable, Sendable {
         let links: [LinkSpan]
         /// The type of a line that is not body text, with its start at 0; `nil` for body text.
         let block: LineBlock?
+        /// Set for a code block, whose `text` keeps its line breaks and whose ranges are those of this paragraph.
+        let code: Code?
+
+        struct Code: Equatable, Sendable {
+            /// `nil` for a block stored without a language.
+            let language: String?
+        }
 
         init(
             id: String?, text: String, spans: [MarkSpan] = [], formulas: [FormulaElement] = [],
-            links: [LinkSpan] = [], block: LineBlock? = nil
+            links: [LinkSpan] = [], block: LineBlock? = nil, code: Code? = nil
         ) {
             self.id = id
             self.text = text
@@ -26,6 +33,7 @@ struct NoteDocument: Equatable, Sendable {
             self.formulas = styled.formulas
             self.links = styled.links
             self.block = block
+            self.code = code
         }
     }
 
@@ -41,7 +49,12 @@ struct NoteDocument: Equatable, Sendable {
         var formulas: [FormulaElement] = []
         var links: [LinkSpan] = []
         var blocks: [LineBlock] = []
+        var codes: [CodeRange] = []
         for paragraph in paragraphs {
+            if let code = paragraph.code, let id = paragraph.id {
+                codes.append(CodeRange(id: id, start: offset, end: offset + paragraph.text.utf16.count,
+                                       language: code.language))
+            }
             if let block = paragraph.block { blocks.append(block.moved(to: offset)) }
             links += paragraph.links.map { $0.shifted(by: offset) }
             spans += paragraph.spans.map {
@@ -50,7 +63,7 @@ struct NoteDocument: Equatable, Sendable {
             formulas += paragraph.formulas.map { $0.shifted(by: offset) }
             offset += paragraph.text.utf16.count + 1
         }
-        return StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks)
+        return StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks, codes: codes)
     }
 
     /// `nil` for rich, unknown, malformed or ambiguous content, which must stay read-only.
@@ -83,10 +96,12 @@ struct NoteDocument: Equatable, Sendable {
     func saving(_ styled: StyledText, newID: () -> String = { UUID().uuidString }) throws -> String {
         if !styled.formulas.isEmpty { return try savingFormulas(styled, newID: newID) }
         let formatted = styled.lines()
-        let lines = formatted.map(\.text)
+        // A code block keeps its own identity, so only text lines are matched with stored text lines.
+        let textLines = formatted.filter { $0.code == nil }.map(\.text)
+        let stored = paragraphs.filter { $0.code == nil }
         var removed = Set<Int>()
         var inserted = Set<Int>()
-        for change in lines.difference(from: paragraphs.map(\.text)) {
+        for change in textLines.difference(from: stored.map(\.text)) {
             switch change {
             case .remove(let offset, _, _): removed.insert(offset)
             case .insert(let offset, _, _): inserted.insert(offset)
@@ -94,16 +109,22 @@ struct NoteDocument: Equatable, Sendable {
         }
         var old = 0
         var blocks: [SavedBlock] = []
-        for index in lines.indices {
+        var index = 0
+        for line in formatted {
+            if let code = line.code {
+                blocks.append(.init(id: code.id, line: line))
+                continue
+            }
             // Removed lines with no replacement at this position are dropped.
             while removed.contains(old) && !inserted.contains(index) { old += 1 }
             var id: String?
             // Either both sides changed (an edit in place) or neither did (the same line).
-            if old < paragraphs.count, removed.contains(old) == inserted.contains(index) {
-                id = paragraphs[old].id
+            if old < stored.count, removed.contains(old) == inserted.contains(index) {
+                id = stored[old].id
                 old += 1
             }
-            blocks.append(.init(id: id ?? newID(), line: formatted[index]))
+            blocks.append(.init(id: id ?? newID(), line: line))
+            index += 1
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -116,7 +137,8 @@ struct NoteDocument: Equatable, Sendable {
 
     /// Preserve original formula JSON verbatim, including unknown fields and numeric precision.
     private func savingFormulas(_ styled: StyledText, newID: () -> String) throws -> String {
-        let ordinary = StyledText(text: styled.text, spans: styled.spans, links: styled.links, blocks: styled.blocks)
+        let ordinary = StyledText(text: styled.text, spans: styled.spans, links: styled.links, blocks: styled.blocks,
+                                  codes: styled.codes)
         let template = try saving(ordinary, newID: newID)
         guard let root = try JSONSerialization.jsonObject(with: Data(template.utf8)) as? [String: Any],
               let blocks = root["blocks"] as? [[String: Any]] else {
@@ -130,6 +152,11 @@ struct NoteDocument: Equatable, Sendable {
         for index in lines.indices {
             let line = lines[index]
             let units = Array(line.text.utf16)
+            if let code = line.code {
+                result.append(try Self.encodedString(SavedBlock(id: code.id, line: line), using: encoder))
+                offset += units.count + 1
+                continue
+            }
             let formulas = styled.formulas.filter { $0.offset >= offset && $0.offset < offset + units.count }
             var children: [String] = []
             var start = 0
@@ -180,7 +207,21 @@ struct NoteDocument: Equatable, Sendable {
         return try encodedString(id, using: encoder)
     }
 
+    /// A code block of one run of unmarked text; anything else that saving would lose fails closed.
+    private static func codeParagraph(_ block: [String: Any]) -> Paragraph? {
+        guard Set(block.keys).isSubset(of: ["id", "type", "language", "children", "checked"]),
+              let id = block["id"] as? String, !id.isEmpty,
+              flag(block, "checked", default: false) == false,
+              block["language"] == nil || block["language"] is String,
+              let children = block["children"] as? [[String: Any]], children.count == 1,
+              Set(children[0].keys).isSubset(of: ["text", "marks"]),
+              let text = children[0]["text"] as? String,
+              children[0]["marks"] == nil || (children[0]["marks"] as? [Any])?.isEmpty == true else { return nil }
+        return Paragraph(id: id, text: text, code: .init(language: block["language"] as? String))
+    }
+
     private static func paragraph(_ block: [String: Any], raw: String) -> Paragraph? {
+        if block["type"] as? String == SavedBlock.code { return codeParagraph(block) }
         guard Set(block.keys).isSubset(of: ["id", "type", "children", "checked", "expanded"]),
               let id = block["id"] as? String, !id.isEmpty,
               let kind = lineKind(block),
@@ -290,8 +331,11 @@ private struct SavedChild: Encodable {
 
 private struct SavedBlock: Encodable {
     static let paragraph = "paragraph"
+    static let code = "code"
     let id: String
     let type: String
+    /// Written for a code block that has one.
+    let language: String?
     let children: [SavedChild]
     let checked: Bool
     /// Written for a toggle only.
@@ -299,7 +343,8 @@ private struct SavedBlock: Encodable {
 
     init(id: String, line: StyledLine) {
         self.id = id
-        type = Self.type(of: line)
+        type = line.code == nil ? Self.type(of: line) : Self.code
+        language = line.code?.language
         children = NoteDocument.children(of: line)
         checked = line.block?.checked ?? false
         expanded = Self.expanded(of: line)

@@ -48,6 +48,9 @@ struct EditHistory {
         let before: TextSelection
         var after: TextSelection
         let formatLength: Int?
+        /// Blocks are few and small, so each step keeps all of them as they were and as they became.
+        let codesBefore: [CodeRange]
+        var codesAfter: [CodeRange]
         var instant: Duration
 
         func apply(to body: StyledText, forward: Bool) -> StyledText {
@@ -80,7 +83,8 @@ struct EditHistory {
             let blocks = body.blocks.filter { $0.start < start }
                 + body.blocks.filter { $0.start > end }.map { $0.shifted(by: shift) }
                 + slice.blocks.map { $0.shifted(by: start) }
-            return StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks)
+            return StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks,
+                              codes: forward ? codesAfter : codesBefore)
         }
     }
 
@@ -135,11 +139,13 @@ struct EditHistory {
             var combined = last
             combined.inserted.append(inserted)
             combined.after = after
+            combined.codesAfter = new.codes
             combined.instant = now
             past[past.count - 1] = combined
         } else {
             past.append(Step(start: changeStart, removed: removed, inserted: inserted, before: before, after: after,
-                             formatLength: format ? change.removedCount : nil, instant: now))
+                             formatLength: format ? change.removedCount : nil, codesBefore: old.codes,
+                             codesAfter: new.codes, instant: now))
             if past.count > 100 { past.removeFirst() }
         }
         future.removeAll()

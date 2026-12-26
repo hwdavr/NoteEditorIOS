@@ -11,13 +11,13 @@ extension EditorViewModel {
 
     /// A tile of the blocks panel: every touched line takes the type, or becomes body text, and the panel closes.
     func setBlockType(_ type: BlockType?) {
-        if formatEnabled { applyItems(state.body.settingBlockType(state.selection, to: type)) }
+        if textToolsEnabled { applyItems(state.body.settingBlockType(state.selection, to: type)) }
         showBlocksPanel(false)
     }
 
     /// The touched lines become items, or plain lines when all of them are items.
     func toggleChecklist() {
-        guard formatEnabled else { return }
+        guard textToolsEnabled else { return }
         applyItems(state.body.togglingChecklist(state.selection))
     }
 

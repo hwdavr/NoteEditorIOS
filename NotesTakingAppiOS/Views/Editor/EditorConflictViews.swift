@@ -103,16 +103,20 @@ struct ConflictDraftView: View {
                         .foregroundStyle(ThemeColors.textSecondary)
                     Text(model.state.draftText?.title ?? "").font(.system(size: titleSize, weight: .bold))
                         .accessibilityIdentifier("editor_draft_title")
-                    BlockText(text: draftBody, style: MarkStyle(size: bodySize, lineSpacing: 7),
-                                  supported: supported, identifier: "editor_draft_body")
-                        .tint(ThemeColors.primary)
-                        .environment(\.openURL, OpenURLAction { url in
-                            guard let target = NoteLinkURL.target(of: url) else { return .discarded }
-                            Task { await model.openLink(target) }
-                            return .handled
-                        })
+                    if draftBody.codes.isEmpty {
+                        text(draftBody)
+                    } else {
+                        // Each run of text and each block has its own selection.
+                        ForEach(draftBody.parts) { part in
+                            if let code = part.code {
+                                card(code)
+                            } else {
+                                text(draftBody.slice(part.range)).textSelection(.enabled)
+                            }
+                        }
+                    }
                 }
-                .textSelection(.enabled)
+                .selectableAsOne(draftBody.codes.isEmpty)
                 HStack(spacing: 16) {
                     EditorButton(label: "editor_copy_label", identifier: "editor_copy_draft", primary: true,
                                    action: copy)
@@ -129,12 +133,40 @@ struct ConflictDraftView: View {
         }
     }
 
+    private func text(_ body: StyledText) -> some View {
+        BlockText(text: body, style: MarkStyle(size: bodySize, lineSpacing: 7),
+                      supported: supported, identifier: "editor_draft_body")
+            .tint(ThemeColors.primary)
+            .environment(\.openURL, OpenURLAction { url in
+                guard let target = NoteLinkURL.target(of: url) else { return .discarded }
+                Task { await model.openLink(target) }
+                return .handled
+            })
+    }
+
+    private func card(_ range: CodeRange) -> some View {
+        let code = draftBody.codeText(range)
+        return CodeCard(code: code, copied: model.state.copiedBlock == range.id,
+                        showOptions: { model.showCodeOptions(range.id) }, field: { metrics in
+            CodeField(text: code, selection: nil, editable: false, size: metrics.size,
+                      lineHeight: metrics.lineHeight, focused: .constant(false), onEdit: { _, _, _ in },
+                      onSelection: { _ in }, label: CodeCardText.name)
+        })
+    }
+
     /// Kept off other devices: the text is the user's unsaved note content.
     private func copy() {
         guard model.state.draftText != nil else { return }
         let body = model.draftPlainText
         UIPasteboard.general.setItems([[UTType.plainText.identifier: body]],
                                       options: [.localOnly: true])
+    }
+}
+
+private extension View {
+    /// One selection area over everything, unless the parts have their own.
+    @ViewBuilder func selectableAsOne(_ enabled: Bool) -> some View {
+        if enabled { textSelection(.enabled) } else { self }
     }
 }
 

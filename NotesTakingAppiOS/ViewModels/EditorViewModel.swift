@@ -18,6 +18,7 @@ struct EditorInitialNote: Sendable, StyledBodyContent {
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
     var bodyBlocks: [LineBlock] = []
+    var bodyCodes: [CodeRange] = []
 }
 
 struct EditorDependencies: Sendable {
@@ -85,6 +86,13 @@ struct EditorState {
     var draftText: DraftText?
     var isFavorite = false
     var more = false
+    /// The part of a body with code that holds the cursor, and the field to focus.
+    var focusedPart: String?
+    /// Goes up when the keyboard should open on `focusedPart`.
+    var keyboardRequest = 0
+    /// The block whose options sheet is open.
+    var codeSheet: String?
+    var copiedBlock: String?
 }
 
 /// Writes every edit to the local draft first, then synchronizes it; see `EditorViewModel+Sync`.
@@ -119,6 +127,7 @@ final class EditorViewModel {
     @ObservationIgnored var writeTail: Task<Void, Never>?
     @ObservationIgnored var syncDelay: Task<Void, Never>?
     var history = EditHistory()
+    @ObservationIgnored var copiedDelay: Task<Void, Never>?
     var syncing = false
     var formulaValidationGeneration: UInt64 = 0
     @ObservationIgnored var leaving = false
@@ -220,6 +229,7 @@ final class EditorViewModel {
         sync.version == nil && sync.sent == nil
             && state.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && state.body.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.body.blocks.isEmpty
+            && state.body.codes.isEmpty
     }
 
     /// Writes are serialized; `true` once the current text and sync data are stored.

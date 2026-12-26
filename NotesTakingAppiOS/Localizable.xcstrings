@@ -1468,6 +1468,12 @@
         }
       }
     },
+    "editor_code_add_line_label": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Add a line"}}}},
+    "editor_code_block_label": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Code, %@"}}}},
+    "editor_code_copied": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Copied"}}}},
+    "editor_code_delete": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Delete"}}}},
+    "editor_code_language_plain": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Plain Text"}}}},
+    "editor_code_options_label": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Code options"}}}},
     "editor_block_heading_1": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 1"}}}},
     "editor_block_heading_2": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 2"}}}},
     "editor_block_heading_3": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Heading 3"}}}},

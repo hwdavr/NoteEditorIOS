@@ -63,8 +63,8 @@ struct FoldersSheetContent: View {
                 subtitle: "folders_add_sheet_subtitle_label",
                 identifier: "folders_add_heading"
             )
-            optionRow("folder", "folders_new_folder_option_label", "folders_add_new_folder") { onChooseKind(true) }
-            optionRow("doc.text", "folders_new_note_option_label", "folders_add_new_note") { onChooseKind(false) }
+            SheetOptionRow("folder", "folders_new_folder_option_label", "folders_add_new_folder") { onChooseKind(true) }
+            SheetOptionRow("doc.text", "folders_new_note_option_label", "folders_add_new_note") { onChooseKind(false) }
         }
     }
 
@@ -104,19 +104,35 @@ struct FoldersSheetContent: View {
         }
     }
 
-    private func optionRow(
-        _ symbol: String,
-        _ title: LocalizedStringKey,
-        _ identifier: String,
+}
+
+/// One 52 pt row of an option sheet: an icon and its name.
+struct SheetOptionRow: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let identifier: String
+    var tint = ThemeColors.textPrimary
+    let action: () -> Void
+
+    init(
+        _ symbol: String, _ title: LocalizedStringKey, _ identifier: String, tint: Color = ThemeColors.textPrimary,
         action: @escaping () -> Void
-    ) -> some View {
+    ) {
+        self.symbol = symbol
+        self.title = title
+        self.identifier = identifier
+        self.tint = tint
+        self.action = action
+    }
+
+    var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: symbol).font(.system(size: 17)).frame(width: 20)
                 Text(title)
             }
                 .font(.system(size: 16))
-                .foregroundStyle(ThemeColors.textPrimary)
+                .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 .contentShape(Rectangle())
         }

@@ -31,6 +31,12 @@ struct FormattedTextView: UIViewRepresentable {
     var onToggle: (Int) -> Void = { _ in }
     /// Backspace before the first character; `true` when it ended an item.
     var onBackspaceAtStart: () -> Bool = { false }
+    /// Forward Delete after the last character; `true` when it did something in place of the field.
+    var onDeleteForwardAtEnd: () -> Bool = { false }
+    /// False for a field of a note with code whose cursor is elsewhere; it then keeps its own.
+    var holdsSelection = true
+    /// The field is as tall as its text and takes the cursor when `focused` turns true, as one of several does.
+    var isPart = false
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -41,7 +47,8 @@ struct FormattedTextView: UIViewRepresentable {
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
         view.keyboardDismissMode = .interactive
-        view.alwaysBounceVertical = true
+        view.alwaysBounceVertical = !isPart
+        view.isScrollEnabled = !isPart
         view.allowsEditingTextAttributes = false
         view.adjustsFontForContentSizeCategory = false
         view.accessibilityIdentifier = "editor_body"
@@ -58,7 +65,10 @@ struct FormattedTextView: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: EditorBodyView, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 100, height: proposal.height ?? 44)
+        let width = proposal.width ?? 100
+        guard isPart else { return CGSize(width: width, height: proposal.height ?? 44) }
+        let fitted = uiView.textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: max(fitted.height, size + lineSpacing))
     }
 
     func updateUIView(_ container: EditorBodyView, context: Context) {
@@ -71,18 +81,21 @@ struct FormattedTextView: UIViewRepresentable {
         container.onTick = { [weak coordinator] in coordinator?.parent.onTick?($0) }
         container.onToggle = { [weak coordinator] in coordinator?.parent.onToggle($0) }
         view.onBackspaceAtStart = onBackspaceAtStart
+        view.onDeleteForwardAtEnd = onDeleteForwardAtEnd
         view.history.undoAvailable = canUndo
         view.history.redoAvailable = canRedo
         view.history.undoAction = onUndo
         view.history.redoAction = onRedo
         view.isEditable = editable
-        view.isSelectable = editable
+        // In a note with code the text of a read-only note can still be selected, as its code can.
+        view.isSelectable = editable || isPart
         guard !view.isComposing else { return }
         coordinator.render(in: view)
         container.setNeedsLayout()
         view.exposeLinks(body.links, open: onLinkTap)
         // UIKit handles taps and focus transfers. Only an explicit dismissal needs a bridge from SwiftUI.
         let shouldDismiss = coordinator.wasFocused && !focused
+        if !coordinator.wasFocused && focused { view.takeFocus { [weak coordinator] in coordinator?.parent.focused } }
         coordinator.wasFocused = focused
         guard shouldDismiss else { return }
         DispatchQueue.main.async { [weak view, weak coordinator] in
@@ -118,7 +131,7 @@ struct FormattedTextView: UIViewRepresentable {
                 view.text != body.text || rendered.formulas != body.formulas ||
                 rendered.hiddenLines != body.hiddenLines {
                 storage.setAttributedString(style.attributedString(body))
-                view.selectedRange = Self.range(parent.selection, length: body.length)
+                if parent.holdsSelection { view.selectedRange = Self.range(parent.selection, length: body.length) }
             } else if rendered != body {
                 let ranges = body.changedRanges(from: rendered)
                 if !ranges.isEmpty {
@@ -138,7 +151,7 @@ struct FormattedTextView: UIViewRepresentable {
             renderedToken = parent.replaceToken
             renderedFormulaRevision = parent.formulaRenderRevision
             let wanted = Self.range(parent.selection, length: body.length)
-            if view.selectedRange != wanted && !changing { view.selectedRange = wanted }
+            if parent.holdsSelection && view.selectedRange != wanted && !changing { view.selectedRange = wanted }
             view.typingAttributes = style.typingAttributes(parent.typingMarks, in: body, at: wanted.location)
         }
 
@@ -198,7 +211,15 @@ struct FormattedTextView: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
-        func textViewDidBeginEditing(_ textView: UITextView) { parent.focused = true }
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            parent.focused = true
+            guard parent.isPart else { return }
+            // A tap may leave the cursor where it was, which is not reported as a move; report it once settled.
+            DispatchQueue.main.async { [weak self, weak textView] in
+                guard let self, let textView, textView.isFirstResponder else { return }
+                textViewDidChangeSelection(textView)
+            }
+        }
 
         func textViewDidEndEditing(_ textView: UITextView) { parent.focused = false }
 
@@ -232,22 +253,33 @@ struct FormattedTextView: UIViewRepresentable {
 }
 
 /// Copy, cut and paste carry plain text only, so marks never travel through the pasteboard.
-final class PlainTextView: UITextView {
+class PlainTextView: UITextView {
     let history = EditorUndoManager()
     private var retainedContentStorage: NSTextContentStorage?
 
-    static func makeTextKit2() -> PlainTextView {
+    /// `type` lets a subclass, such as the code field's view, be built on the same text system.
+    static func makeTextKit2<View: PlainTextView>(_ type: View.Type = PlainTextView.self) -> View {
         let storage = NSTextContentStorage()
         let layout = NSTextLayoutManager()
         storage.addTextLayoutManager(layout)
         let container = NSTextContainer()
         layout.textContainer = container
-        let view = PlainTextView(frame: .zero, textContainer: container)
+        let view = type.init(frame: .zero, textContainer: container)
         view.retainedContentStorage = storage
         return view
     }
     private(set) var pasting = false
+
+    required override init(frame: CGRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
     var onBackspaceAtStart: () -> Bool = { false }
+    var onDeleteForwardAtEnd: () -> Bool = { false }
     var onLayout: (() -> Void)?
 
     /// Called on scrolling too.
@@ -261,6 +293,19 @@ final class PlainTextView: UITextView {
             return
         }
         super.deleteBackward()
+    }
+
+    /// A hardware keyboard's forward Delete has no edit to make at the end of the text.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let forward = presses.contains { $0.key?.keyCode == .keyboardDeleteForward }
+        if forward && deleteForwardAtEnd() { return }
+        super.pressesBegan(presses, with: event)
+    }
+
+    /// `true` when the cursor was after the last character and the body changed in place of the field.
+    func deleteForwardAtEnd() -> Bool {
+        isEditable && markedTextRange == nil
+            && selectedRange == NSRange(location: textStorage.length, length: 0) && onDeleteForwardAtEnd()
     }
 
     /// What a screen reader is offered in place of the view, in a note that cannot be changed and has links.
@@ -345,6 +390,21 @@ final class PlainTextView: UITextView {
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(paste(_:)) { return isEditable && UIPasteboard.general.hasStrings }
         return super.canPerformAction(action, withSender: sender)
+    }
+}
+
+extension UITextView {
+    /// Takes the cursor at once, so the field losing it never closes the keyboard in between. A view not yet in a
+    /// window takes it on the next turn, if it is still wanted.
+    func takeFocus(while wanted: @escaping () -> Bool?) {
+        guard !isFirstResponder else { return }
+        if window != nil {
+            becomeFirstResponder()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                if wanted() == true { self?.becomeFirstResponder() }
+            }
+        }
     }
 }
 

@@ -16,6 +16,7 @@ final class DarkThemeJourneyTests: EditorJourneyTestCase {
 
         setDeviceTheme(.dark)
         assertScreenIsDark("editor-with-keyboard", in: app)
+        XCTAssertEqual(app.state, XCUIApplication.State.runningForeground, "The app stopped on the theme change")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard closed")
         XCTAssertEqual(textField.value as? String, "Milk and tea", "The typed text was not kept")
         textField.typeText("!")

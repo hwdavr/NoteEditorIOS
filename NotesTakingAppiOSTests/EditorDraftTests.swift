@@ -87,7 +87,7 @@ struct EditorDraftLeaveRecoveryTests {
             note: EditorInitialNote(id: "note-1", title: "Saved title", body: "Saved body",
                                     access: .editable, isNew: false, isFavorite: false),
             drafts: drafts,
-            formulaService: NativeFormulaService(), onBack: onBack
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: onBack
         )
     }
 
@@ -133,7 +133,7 @@ struct EditorDraftLeaveRecoveryTests {
             note: EditorInitialNote(id: "note-1", title: "", body: "", access: .editable,
                                     isNew: true, isFavorite: false),
             drafts: EditorDraftUseCase(repository: repository, identity: identity),
-            formulaService: NativeFormulaService(), onBack: {}
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: {}
         )
 
         await model.load()
@@ -155,7 +155,7 @@ struct EditorDraftLeaveRecoveryTests {
             note: EditorInitialNote(id: "note-1", title: "Original", body: "Body", access: .readOnly,
                                     isNew: false, isFavorite: false),
             drafts: EditorDraftUseCase(repository: repository, identity: identity),
-            formulaService: NativeFormulaService(), onBack: { backCount += 1 }
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: { backCount += 1 }
         )
 
         await model.load()
@@ -192,7 +192,7 @@ private func makeStatusModel(
     let note = EditorInitialNote(id: "note-1", title: "Saved title", body: "Saved body",
                                  access: access, isNew: isNew, isFavorite: false)
     return EditorViewModel(note: note, drafts: EditorDraftUseCase(repository: repository, identity: identity),
-                           formulaService: NativeFormulaService(), onBack: {})
+                           formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: {})
 }
 
 private func presentationInput(

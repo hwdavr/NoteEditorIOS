@@ -19,7 +19,8 @@ struct NoteEditorCodeViewModelTests {
             version: 1, content: content, bodyCodes: document.styledText.codes
         )
         let model = EditorViewModel(note: note, drafts: EditorDraftUseCase(repository: drafts, identity: identity),
-                                    formulaService: NativeFormulaService(), onBack: {})
+                                    formulaService: NativeFormulaService(),
+                                    highlighter: FakeCodeHighlighter(), onBack: {})
         await model.load()
         return model
     }

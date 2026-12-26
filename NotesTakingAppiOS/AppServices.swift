@@ -11,6 +11,7 @@ final class AppServices {
     let noteTitleRepository: NoteTitleRepository
     let itemChanger: ItemChanging
     let collectionsRepository: CollectionsRepository
+    private let codeHighlighter = JavaScriptCodeHighlighter()
     private var editorNotes: (any EditorNoteRepository)?
     private var editorDrafts: (any EditorDraftRepository)?
     private var editorSync: (any NoteSyncRepository)?
@@ -122,6 +123,7 @@ final class AppServices {
         return EditorDependencies(
             load: load,
             formulaService: NativeFormulaService(),
+            highlighter: codeHighlighter,
             drafts: EditorDraftUseCase(repository: editorDrafts, identity: identity),
             sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) },
             linkCandidates: LoadLinkCandidates(repository: noteTitleRepository, identity: identity)

@@ -3,7 +3,10 @@ import SwiftUI
 /// One code block: its language, its options and its numbered lines, which do not wrap (code-blocks#AC-011, AC-012).
 struct CodeCard<Field: View>: View {
     let code: String
+    let language: CodeLanguage
     let copied: Bool
+    /// `nil` where the language cannot be changed; the header then only names it.
+    var chooseLanguage: (() -> Void)?
     let showOptions: () -> Void
     @ViewBuilder let field: (CodeMetrics) -> Field
 
@@ -24,7 +27,7 @@ struct CodeCard<Field: View>: View {
         .background(ThemeColors.background, in: RoundedRectangle(cornerRadius: 18))
         .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(ThemeColors.border, lineWidth: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: CodeCardText.name))
+        .accessibilityLabel(Text(verbatim: CodeCardText.name(language)))
         .accessibilityIdentifier("code_block")
     }
 
@@ -33,13 +36,35 @@ struct CodeCard<Field: View>: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            Text("editor_code_language_plain")
-                .font(.system(size: size, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                .accessibilityIdentifier("code_language")
+            languageName
             controls
         }
         .padding(.leading, 16)
+    }
+
+    @ViewBuilder private var languageName: some View {
+        if let chooseLanguage {
+            Button(action: chooseLanguage) {
+                HStack(spacing: 4) {
+                    name
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .frame(minWidth: 48, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(UndimmedButtonStyle())
+            .accessibilityIdentifier("code_language")
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            name
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .accessibilityIdentifier("code_language")
+        }
+    }
+
+    private var name: some View {
+        Text(language.title).font(.system(size: 14, weight: .semibold))
     }
 
     private var controls: some View {
@@ -82,8 +107,14 @@ struct CodeMetrics {
 
 enum CodeCardText {
     /// "Code, Plain Text": what a screen reader calls a block and its field.
-    static var name: String {
-        String(format: String(localized: "editor_code_block_label"),
-               String(localized: "editor_code_language_plain"))
+    static func name(_ language: CodeLanguage) -> String {
+        String(format: String(localized: "editor_code_block_label"), String(localized: language.title))
+    }
+}
+
+extension CodeLanguage {
+    var title: LocalizedStringResource {
+        let key = "editor_code_language_" + (self == .plaintext ? "plain" : rawValue)
+        return LocalizedStringResource(String.LocalizationValue(key))
     }
 }

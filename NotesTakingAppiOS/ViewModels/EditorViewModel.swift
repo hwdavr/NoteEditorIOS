@@ -24,6 +24,7 @@ struct EditorInitialNote: Sendable, StyledBodyContent {
 struct EditorDependencies: Sendable {
     let load: LoadEditorNote
     let formulaService: any FormulaService
+    let highlighter: any CodeHighlighting
     let drafts: EditorDraftUseCase
     let sync: SyncEditorNote?
     var linkCandidates: LoadLinkCandidates?
@@ -92,17 +93,27 @@ struct EditorState {
     var keyboardRequest = 0
     /// The block whose options sheet is open.
     var codeSheet: String?
+    /// The block whose language choice is open, and the colors of the shown blocks by identity.
+    var languageSheet: String?
+    var highlights: [String: CodeHighlight] = [:]
     var copiedBlock: String?
 }
 
 /// Writes every edit to the local draft first, then synchronizes it; see `EditorViewModel+Sync`.
 @MainActor @Observable
 final class EditorViewModel {
-    var state = EditorState() { didSet { presentationChanged() } }
+    var state = EditorState() {
+        didSet {
+            presentationChanged()
+            highlightShownCode()
+        }
+    }
     let note: EditorInitialNote
     @ObservationIgnored let drafts: EditorDraftUseCase
     @ObservationIgnored let send: SyncEditorNote?
     @ObservationIgnored let formulaService: any FormulaService
+    @ObservationIgnored let highlighter: any CodeHighlighting
+    @ObservationIgnored var highlighting: Task<Void, Never>?
     @ObservationIgnored var formulaRenderModels: [String: AnyObject] = [:]
     @ObservationIgnored let loader: LoadEditorNote?
     @ObservationIgnored let linkCandidates: LoadLinkCandidates?
@@ -136,7 +147,8 @@ final class EditorViewModel {
     init(note: EditorInitialNote, drafts: EditorDraftUseCase,
          send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
          onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
-         formulaService: any FormulaService, linkCandidates: LoadLinkCandidates? = nil,
+         formulaService: any FormulaService, highlighter: any CodeHighlighting,
+         linkCandidates: LoadLinkCandidates? = nil,
          onOpenNote: @escaping (String) -> Void = { _ in }, onBack: @escaping () -> Void) {
         self.note = note
         self.drafts = drafts
@@ -150,6 +162,7 @@ final class EditorViewModel {
         self.onBack = onBack
         self.items = items
         parentId = note.parentId
+        self.highlighter = highlighter
         state.isFavorite = note.isFavorite
         items?.onChanged = { [weak self] _ in self?.actionApplied() }
     }

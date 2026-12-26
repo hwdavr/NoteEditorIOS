@@ -172,7 +172,8 @@ private struct EditorDestination: View {
             note: note, drafts: dependencies.drafts, send: dependencies.sync, loader: dependencies.load,
             items: makeItems(),
             onSessionEnded: onSessionEnded, onSaved: onSaved,
-            formulaService: dependencies.formulaService, linkCandidates: dependencies.linkCandidates,
+            formulaService: dependencies.formulaService, highlighter: dependencies.highlighter,
+            linkCandidates: dependencies.linkCandidates,
             onOpenNote: { linked = .existing($0, false) }, onBack: onBack
         )
     }

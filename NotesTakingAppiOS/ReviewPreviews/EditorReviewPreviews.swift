@@ -160,7 +160,7 @@ struct EditorReviewFixture {
                 collections: SheetReviewCollections(mode: folders),
                 onSessionEnded: { _ in }
             ),
-            formulaService: formulaService, onBack: {}
+            formulaService: formulaService, highlighter: JavaScriptCodeHighlighter(), onBack: {}
         )
     }
 }

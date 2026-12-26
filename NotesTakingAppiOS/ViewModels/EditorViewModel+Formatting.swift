@@ -35,6 +35,7 @@ extension EditorViewModel {
         state.selection = body.endOfText
         state.focusedPart = nil
         state.codeSheet = nil
+        state.languageSheet = nil
         state.typingOverride = nil
         state.replaceToken += 1
         prepareFormulaRendering(body)

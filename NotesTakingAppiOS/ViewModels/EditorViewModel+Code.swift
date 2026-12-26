@@ -89,6 +89,21 @@ extension EditorViewModel {
     }
 
     /// Opening the sheet closes the keyboard, and it stays closed afterwards.
+    func showCodeLanguages(_ id: String) {
+        guard formatEnabled else { return }
+        state.languageSheet = id
+    }
+
+    func dismissCodeLanguages() { state.languageSheet = nil }
+
+    /// The language the user picked for a block; choosing the one it has changes nothing.
+    func chooseLanguage(_ language: CodeLanguage, for id: String) {
+        state.languageSheet = nil
+        guard formatEnabled, let text = state.body.settingCodeLanguage(id, language.rawValue) else { return }
+        applyBlockEdit(BodyEdit(text: text, selection: state.selection))
+    }
+
+    /// Opening the sheet closes the keyboard, and it stays closed afterwards.
     func showCodeOptions(_ id: String) { state.codeSheet = id }
 
     func dismissCodeOptions() { state.codeSheet = nil }
@@ -110,6 +125,37 @@ extension EditorViewModel {
             try? await Task.sleep(for: duration)
             if !Task.isCancelled { state.copiedBlock = nil }
         }
+    }
+
+    /// Keeps the colors of the shown code blocks up to date, without typing ever waiting for it: while a block is
+    /// being colored, later changes are picked up by the same pass when it gets to them.
+    func highlightShownCode() {
+        guard highlighting == nil, staleRange() != nil else { return }
+        highlighting = Task {
+            while let range = staleRange() {
+                let code = shownBody.codeText(range)
+                let language = CodeLanguage(stored: range.language)
+                // Code that cannot be colored is kept with no ranges, so it is shown plain and not tried again.
+                let tokens = await highlighter.highlight(code, language: language) ?? []
+                state.highlights[range.id] = CodeHighlight(code: code, language: language, tokens: tokens)
+            }
+            highlighting = nil
+        }
+    }
+
+    /// The first shown block whose colors do not match its code and language.
+    private func staleRange() -> CodeRange? {
+        let body = shownBody
+        return body.codes.first { range in
+            let known = state.highlights[range.id]
+            return known?.language != CodeLanguage(stored: range.language)
+                || known?.code.utf16.elementsEqual(body.codeText(range).utf16) != true
+        }
+    }
+
+    /// The ranges to draw over a block's code.
+    func codeTokens(_ id: String, over code: String) -> [CodeToken] {
+        state.highlights[id]?.tokens(for: code) ?? []
     }
 
     /// Asks the screen to open the keyboard on the part that holds the cursor.

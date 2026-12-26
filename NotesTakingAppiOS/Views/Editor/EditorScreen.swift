@@ -62,7 +62,7 @@ struct EditorScreen: View {
     }
 }
 
-/// The options sheet of a code block, and the keyboard around it.
+/// The sheets of a code block, and the keyboard around them.
 private struct CodeBlockPresentation: ViewModifier {
     let model: EditorViewModel
     var bodyFocused: Binding<Bool>
@@ -71,9 +71,11 @@ private struct CodeBlockPresentation: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: model.state.codeSheet != nil) { _, shown in if shown { dismissKeyboard() } }
+            .onChange(of: model.state.languageSheet != nil) { _, shown in if shown { dismissKeyboard() } }
             .onChange(of: model.state.keyboardRequest) { _, _ in bodyFocused.wrappedValue = true }
             .overlay {
                 if let block = model.state.codeSheet { CodeOptionsOverlay(model: model, block: block) }
+                if let block = model.state.languageSheet { CodeLanguageOverlay(model: model, block: block) }
             }
     }
 }

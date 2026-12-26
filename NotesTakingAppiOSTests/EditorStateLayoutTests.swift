@@ -191,7 +191,7 @@ struct EditorStateLayoutTests {
         return EditorViewModel(
             note: note, drafts: EditorDraftUseCase(repository: drafts, identity: identity),
             send: SyncEditorNote(repository: sync, load: loader, identity: identity), loader: loader,
-            formulaService: NativeFormulaService(), onBack: {}
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: {}
         )
     }
 }

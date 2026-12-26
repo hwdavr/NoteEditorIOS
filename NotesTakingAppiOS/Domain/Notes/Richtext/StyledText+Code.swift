@@ -170,6 +170,17 @@ extension StyledText {
                         selection: .caret(end + 1))
     }
 
+    /// The block in another language; `nil` when there is no such block or it already stores that name.
+    func settingCodeLanguage(_ id: String, _ language: String) -> StyledText? {
+        guard let block = code(id: id), block.language != language else { return nil }
+        let changed = codes.map { code in
+            var code = code
+            if code.id == id { code.language = language }
+            return code
+        }
+        return splicing(at: block.start, removing: 0, inserting: "", codes: changed)
+    }
+
     /// Deletes a block with its lines; `nil` when there is no such block.
     func removingCodeBlock(_ id: String) -> BodyEdit? {
         guard let code = code(id: id) else { return nil }

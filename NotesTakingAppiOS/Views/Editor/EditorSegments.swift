@@ -64,14 +64,16 @@ struct EditorSegments: View {
 
     private func card(_ part: BodyPart, _ code: CodeRange) -> some View {
         let text = model.state.body.codeText(code)
-        return CodeCard(code: text, copied: model.state.copiedBlock == code.id,
+        let language = CodeLanguage(stored: code.language)
+        return CodeCard(code: text, language: language, copied: model.state.copiedBlock == code.id,
+                        chooseLanguage: model.formatEnabled ? { model.showCodeLanguages(code.id) } : nil,
                         showOptions: { model.showCodeOptions(code.id) }, field: { metrics in
             CodeField(
                 text: text, selection: model.selection(in: part), editable: model.editable,
                 size: metrics.size, lineHeight: metrics.lineHeight, focused: focus(part.id),
                 onEdit: { model.partChanged(part.id, text: $0, selection: $1, pasted: $2) },
                 onSelection: { model.partSelectionChanged(part.id, $0) },
-                label: CodeCardText.name
+                label: CodeCardText.name(language), tokens: model.codeTokens(code.id, over: text)
             )
         })
     }

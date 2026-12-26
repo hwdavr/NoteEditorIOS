@@ -146,11 +146,13 @@ struct ConflictDraftView: View {
 
     private func card(_ range: CodeRange) -> some View {
         let code = draftBody.codeText(range)
-        return CodeCard(code: code, copied: model.state.copiedBlock == range.id,
+        let language = CodeLanguage(stored: range.language)
+        return CodeCard(code: code, language: language, copied: model.state.copiedBlock == range.id,
                         showOptions: { model.showCodeOptions(range.id) }, field: { metrics in
             CodeField(text: code, selection: nil, editable: false, size: metrics.size,
                       lineHeight: metrics.lineHeight, focused: .constant(false), onEdit: { _, _, _ in },
-                      onSelection: { _ in }, label: CodeCardText.name)
+                      onSelection: { _ in }, label: CodeCardText.name(language),
+                      tokens: model.codeTokens(range.id, over: code))
         })
     }
 

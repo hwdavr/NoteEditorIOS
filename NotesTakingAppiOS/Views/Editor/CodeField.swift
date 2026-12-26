@@ -19,6 +19,8 @@ struct CodeField: UIViewRepresentable {
     var onBackspaceAtStart: () -> Void = {}
     /// What a screen reader calls the field.
     var label = ""
+    /// The colored ranges of `text`.
+    var tokens: [CodeToken] = []
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -73,6 +75,7 @@ struct CodeField: UIViewRepresentable {
                 textView.show(parent.text, size: parent.size, lineHeight: parent.lineHeight)
                 redrawn = true
             }
+            if textView.colored != parent.tokens { textView.color(parent.tokens) }
             if let selection = parent.selection?.clamped(to: textView.textStorage.length) {
                 let wanted = NSRange(location: selection.start, length: selection.end - selection.start)
                 if textView.selectedRange != wanted && !changing {
@@ -126,6 +129,8 @@ struct CodeField: UIViewRepresentable {
             if !view.textView.isComposing { view.textView.restoreSpace(in: known, unless: typedPeriod) }
             typedPeriod = nil
             known = textView.text
+            // Typed text takes a neighbor's color, so the next render colors the code afresh.
+            view.textView.colored = nil
             view.contentChanged()
             guard !view.textView.isComposing else { return }
             parent.onEdit(view.textView.text, Self.selection(of: textView), view.textView.pasting)
@@ -150,6 +155,8 @@ struct CodeField: UIViewRepresentable {
 final class CodeTextView: PlainTextView {
     private(set) var codeSize: CGFloat = 0
     private(set) var lineHeight: CGFloat = 0
+    /// The ranges the text is colored with; `nil` once an edit may have changed the colors on screen.
+    var colored: [CodeToken]? = []
 
     static func make() -> CodeTextView {
         let view = makeTextKit2(CodeTextView.self)
@@ -189,6 +196,21 @@ final class CodeTextView: PlainTextView {
         ]
         textStorage.setAttributedString(NSAttributedString(string: code, attributes: attributes))
         typingAttributes = attributes
+        colored = []
+    }
+
+    /// Changes only the colors, never the text; never called while text is uncommitted.
+    func color(_ tokens: [CodeToken]) {
+        let length = textStorage.length
+        textStorage.beginEditing()
+        textStorage.addAttribute(.foregroundColor, value: UIColor(ThemeColors.textPrimary),
+                                 range: NSRange(location: 0, length: length))
+        for token in tokens where token.end <= length {
+            textStorage.addAttribute(.foregroundColor, value: UIColor(token.kind.color),
+                                     range: NSRange(location: token.start, length: token.end - token.start))
+        }
+        textStorage.endEditing()
+        colored = tokens
     }
 
     /// The keyboard's double-space period turns the space before the cursor into a period, whatever the input traits
@@ -210,6 +232,16 @@ final class CodeTextView: PlainTextView {
         let fitted = sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
         // An empty block still has its first line.
         return CGSize(width: fitted.width, height: max(fitted.height, lineHeight))
+    }
+}
+
+extension CodeTokenKind {
+    var color: Color {
+        switch self {
+        case .keyword: ThemeColors.iconGlobe
+        case .string: ThemeColors.iconPlane
+        case .comment: ThemeColors.textSecondary
+        }
     }
 }
 

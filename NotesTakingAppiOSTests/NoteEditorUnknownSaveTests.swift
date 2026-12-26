@@ -21,7 +21,7 @@ struct NoteEditorUnknownSaveTests {
             loader: loader,
             onSessionEnded: {},
             onSaved: {},
-            formulaService: NativeFormulaService(), onBack: {}
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: {}
         )
     }
 

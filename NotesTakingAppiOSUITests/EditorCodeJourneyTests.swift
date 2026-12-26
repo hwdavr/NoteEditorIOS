@@ -114,6 +114,7 @@ final class EditorCodeJourneyTests: EditorJourneyTestCase {
     func testAReadOnlyNoteOffersOnlyCopy() throws {
         try open(try codeItem([code("c1", "x"), code("c2", ""), code("c3", "1\n2\n3")], access: "read_only"))
         XCTAssertTrue(codeField.appears(within: 10))
+        XCTAssertFalse(app.buttons["code_language"].exists, "A read-only note offers to change the language")
         // An empty block has its first line; each further line is one line height more.
         let fields = app.textViews.matching(identifier: "code_block_input")
         XCTAssertEqual(fields.element(boundBy: 1).frame.height, fields.element(boundBy: 0).frame.height, accuracy: 1)

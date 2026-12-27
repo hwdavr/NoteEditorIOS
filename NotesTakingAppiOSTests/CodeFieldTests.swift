@@ -1,6 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
+import Vision
 @testable import NotesTakingAppiOS
 
 /// The real `CodeField` in a window, two of them with text between, as a note with code holds them. Input methods are
@@ -62,6 +63,30 @@ struct CodeFieldTests {
         #expect(view.text == "// 你好")
         #expect(note.model.texts[0] == "// 你好")
         #expect(note.model.selections[0] == .caret(5))
+    }
+
+    /// code-blocks#AC-011
+    @Test func linesAreNumberedFromOneAndAnEmptyBlockShowsOne() throws {
+        #expect(try drawnNumbers("a\nb\nc") == ["1", "2", "3"])
+        #expect(try drawnNumbers("") == ["1"])
+    }
+
+    /// The numbers as the card draws them, read from the picture: they are hidden from accessibility.
+    private func drawnNumbers(_ code: String) throws -> [String] {
+        let card = CodeCard(code: code, language: .plaintext, copied: false, showOptions: {},
+                            field: { _ in Color.clear.frame(height: 1) })
+        let renderer = ImageRenderer(content: card.frame(width: 358))
+        // Text recognition needs large glyphs to read a lone digit.
+        renderer.scale = 6
+        let drawn = try #require(renderer.cgImage)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: drawn).perform([request])
+        return (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+            .compactMap { $0.topCandidates(1).first?.string }
+            // The header names the language; only the numbers are digits.
+            .filter { Int($0) != nil }
     }
 
     /// code-blocks#AC-012

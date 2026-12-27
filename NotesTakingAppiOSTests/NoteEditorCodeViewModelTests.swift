@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import NotesTakingAppiOS
 
 /// The editor's state with code blocks: which part has the cursor, what the tools offer and what is saved.
@@ -45,7 +46,7 @@ struct NoteEditorCodeViewModelTests {
         #expect(model.state.selection == TextSelection(start: 0, end: 2))
     }
 
-    /// code-blocks#AC-009 code-blocks#AC-010 code-blocks#AC-050
+    /// code-blocks#AC-009 code-blocks#AC-010
     @Test func inCodeOnlyUndoAndRedoWork() async throws {
         let model = try await makeModel()
         model.partSelectionChanged("c1", .caret(1))
@@ -63,7 +64,7 @@ struct NoteEditorCodeViewModelTests {
         #expect(model.textToolsEnabled)
     }
 
-    /// code-blocks#AC-036 code-blocks#AC-025 code-blocks#AC-029
+    /// code-blocks#AC-036 code-blocks#AC-025 code-blocks#AC-026
     @Test func typingInABlockChangesItAloneAndIsKeptInTheDraft() async throws {
         let drafts = NECovDraftRepository()
         let model = try await makeModel(drafts: drafts)
@@ -76,7 +77,7 @@ struct NoteEditorCodeViewModelTests {
         #expect(await settle { await drafts.entries["note-1"]?.bodyCodes == expected })
     }
 
-    /// code-blocks#AC-001 code-blocks#AC-014 code-blocks#AC-024
+    /// code-blocks#AC-001 code-blocks#AC-014
     @Test func theCodeTileTakesTheCursorAndCanBeUndone() async throws {
         let model = try await makeModel()
         model.partSelectionChanged("text:head", .caret(2))
@@ -154,5 +155,61 @@ struct NoteEditorCodeViewModelTests {
         #expect(announced == [.codeCopied])
         await model.copiedDelay?.value
         #expect(model.state.copiedBlock == nil)
+    }
+
+    /// The editor of the same note with a service behind it, as the app saves it.
+    private func makeSavingModel(_ service: NECovSyncRepository, stored: NECovEditorNoteRepository) async throws
+        -> EditorViewModel {
+        let document = try #require(NoteDocument(content: content))
+        let loader = LoadEditorNote(repository: stored, identity: identity)
+        let model = EditorViewModel(
+            note: EditorInitialNote(
+                id: "note-1", title: "Plan", body: document.text, access: .editable, isNew: false, isFavorite: false,
+                version: 1, content: content, bodyCodes: document.styledText.codes
+            ),
+            drafts: EditorDraftUseCase(repository: NECovDraftRepository(), identity: identity),
+            send: SyncEditorNote(repository: service, load: loader, identity: identity),
+            loader: loader, onSessionEnded: {}, onSaved: {},
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: {}
+        )
+        await model.load()
+        return model
+    }
+
+    /// code-blocks#AC-024
+    @Test func aFailedSaveOfACodeOnlyChangeShowsAnErrorAndRetrySendsTheCode() async throws {
+        let service = NECovSyncRepository(replies: [.failure(.unavailable)])
+        let stored = NECovEditorNoteRepository(.failure(.unavailable))
+        let model = try await makeSavingModel(service, stored: stored)
+
+        model.partChanged("c1", text: "xyz", selection: .caret(3))
+        #expect(await settle { model.state.saveError })
+        await stored.setResult(.success(
+            EditorNote(id: "note-1", title: "Plan", rawContent: content, access: .full, version: 1)
+        ))
+        model.retrySave()
+
+        #expect(await settle { model.sync.version == 2 })
+        #expect(!model.state.saveError)
+        let sent = await service.calls
+        #expect(sent.count == 2)
+        #expect(sent.last?.expectedVersion == 1)
+        #expect(sent.last?.snapshot.content.contains(#""text":"xyz""#) == true)
+    }
+
+    /// code-blocks#AC-035
+    @Test func copyDraftPutsTheTextAndTheCodeOnThePasteboard() async throws {
+        let service = NECovSyncRepository(replies: [.conflict])
+        let model = try await makeSavingModel(service, stored: NECovEditorNoteRepository(.failure(.unavailable)))
+        model.partChanged("c1", text: "val a = 1\n  a", selection: .caret(13))
+        #expect(await settle { model.state.conflict == .dialog })
+        model.viewDraft()
+        let screen = try HostedScreen(ConflictDraftView(model: model))
+        defer { screen.close() }
+        UIPasteboard.general.items = []
+
+        screen.activate(try await screen.element("editor_copy_draft"))
+
+        #expect(await settle { UIPasteboard.general.string == "ab\nval a = 1\n  a" })
     }
 }

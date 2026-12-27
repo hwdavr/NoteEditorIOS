@@ -6,7 +6,9 @@ import os
 /// and the code reaches them as an argument, never as part of a script. JavaScriptCore offers no public time limit, so
 /// only the size of a block bounds a run; it runs off the main actor, apart from typing.
 actor JavaScriptCodeHighlighter: CodeHighlighting {
-    private static let log = Logger(subsystem: "NotesTakingAppiOS", category: "CodeHighlighting")
+    private static let log = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.example.notesapp", category: "CodeHighlighting"
+    )
     private static let scripts = ["highlight.min", "highlight-tokens"]
 
     private let bundle: Bundle

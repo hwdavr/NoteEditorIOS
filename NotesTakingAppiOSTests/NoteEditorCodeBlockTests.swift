@@ -101,7 +101,7 @@ struct NoteEditorCodeBlockTests {
         #expect(!body.canLink(inCode))
     }
 
-    /// code-blocks#AC-014 code-blocks#AC-024
+    /// code-blocks#AC-014 code-blocks#AC-023
     @Test func addingABlockIsOneUndoStep() {
         var history = EditHistory()
         let plain = StyledText(text: "a")
@@ -126,7 +126,7 @@ struct NoteEditorCodeBlockTests {
         #expect(edit.text.blocks.first?.isOpen == true)
     }
 
-    /// code-blocks#AC-029
+    /// code-blocks#AC-026
     @Test func theRecoveryDraftKeepsBlocksAndRefusesRangesThatDoNotFit() throws {
         let code = CodeRange(id: "c1", start: 2, end: 5, language: nil)
         let body = StyledText(text: "a\nx\ny\nz", codes: [code])

@@ -54,7 +54,7 @@ final class EditorCodeJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(add.frame.maxY, closedBottom, accuracy: 1, "The toolbar did not go back down")
     }
 
-    // code-blocks#AC-025 code-blocks#AC-029
+    // code-blocks#AC-025 code-blocks#AC-026
     func testACodeDraftSurvivesLeavingAndRestart() throws {
         try open(try codeItem([paragraph("p1", "Intro"), code("c1", "a")]), refetches: 3, outcomes: ["saved"],
                  heldPatch: 0)
@@ -78,7 +78,7 @@ final class EditorCodeJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(textField.value as? String, "Intro")
     }
 
-    // state:code-block-conflict code-blocks#AC-027 code-blocks#AC-029
+    // state:code-block-conflict code-blocks#AC-026 code-blocks#AC-027
     func testAConflictingDraftShowsItsCodeWithCopyOnly() throws {
         try open(try codeItem([paragraph("p1", "Intro"), code("c1", "a")]), outcomes: ["conflict"], heldPatch: 0,
                  afterEditor: [try latestStep()])

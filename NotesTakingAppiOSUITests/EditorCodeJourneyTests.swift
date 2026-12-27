@@ -1,6 +1,7 @@
 import XCTest
 
 /// Code blocks in the shipped app: adding, saving and recovering them, their options, and the real keyboard and finger.
+/// The shared editor fixture launches the app under test through its `XCUIApplication`.
 final class EditorCodeJourneyTests: EditorJourneyTestCase {
     // state:code-block-keyboard code-blocks#AC-001 code-blocks#AC-009 code-blocks#AC-014 code-blocks#AC-025
     // code-blocks#AC-026 document-blocks#AC-001 note-editor#AC-029 note-editor#AC-030 note-editor#AC-160

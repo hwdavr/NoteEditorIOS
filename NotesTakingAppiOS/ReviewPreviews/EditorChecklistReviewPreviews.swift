@@ -28,10 +28,24 @@ private extension EditorReviewFixture {
 }
 
 // The first item is ticked in the editor, so the note is pending and Undo is available, as in the frame.
-#Preview("editor-checklist-ready") {
-    editorReview(.checklist(ticked: false)) { model in
-        if let first = model.state.body.blocks.first { model.toggleTick(at: first.start) }
-    }
+
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func editorChecklistReviewStates() -> ReviewStateTable {
+    [
+        "editor-checklist-ready": {
+            AnyView(
+                editorReview(.checklist(ticked: false)) { model in
+                    if let first = model.state.body.blocks.first { model.toggleTick(at: first.start) }
+                }
+            )
+        },
+        "editor-checklist-readonly": { AnyView(editorReview(.checklist(access: .readOnly))) }
+    ]
 }
-#Preview("editor-checklist-readonly") { editorReview(.checklist(access: .readOnly)) }
+
+@MainActor func editorChecklistReviewState(_ id: String) -> AnyView? { editorChecklistReviewStates()[id]?() }
+
+#Preview("editor-checklist-ready") { editorChecklistReviewState("editor-checklist-ready") }
+#Preview("editor-checklist-dark") { editorChecklistReviewState("editor-checklist-ready").preferredColorScheme(.dark) }
+#Preview("editor-checklist-readonly") { editorChecklistReviewState("editor-checklist-readonly") }
 #endif

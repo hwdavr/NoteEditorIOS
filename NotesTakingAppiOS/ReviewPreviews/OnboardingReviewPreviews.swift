@@ -82,27 +82,66 @@ private struct ReviewTitleRepository: NoteTitleRepository {
     settingsReviewPreview()
 }
 
-#Preview("launch-restoring-session") { SessionRestoringScreen().environment(\.reviewStaticProgress, true) }
-#Preview("onboarding-ready") { onboardingStatusReviewPreview(.ready) }
-#Preview("onboarding-authentication-pending") { onboardingStatusReviewPreview(.pending) }
-#Preview("onboarding-authentication-error") { onboardingStatusReviewPreview(.failed) }
-#Preview("onboarding-session-expired") { onboardingStatusReviewPreview(.expired) }
-#Preview("home-signed-in") { homeReviewPreview(.pending, loadsHomeOnAppear: false) }
-#Preview("home-loading-titles") { homeReviewPreview(.pending) }
-#Preview("home-loaded-titles") { homeReviewPreview(.titles) }
-#Preview("home-empty-titles") { homeReviewPreview(.empty) }
-#Preview("home-title-load-error") { homeReviewPreview(.failure) }
-#Preview("folders-signed-in-preview") {
-    reviewTabsContent(model: onboardingReviewTabsModel(.folders), homeModel: onboardingReviewHome(.titles))
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func onboardingReviewStates() -> ReviewStateTable {
+    [
+        "launch-restoring-session": { AnyView(SessionRestoringScreen().environment(\.reviewStaticProgress, true)) },
+        "onboarding-ready": { AnyView(onboardingStatusReviewPreview(.ready)) },
+        "onboarding-authentication-pending": { AnyView(onboardingStatusReviewPreview(.pending)) },
+        "onboarding-authentication-error": { AnyView(onboardingStatusReviewPreview(.failed)) },
+        "onboarding-session-expired": { AnyView(onboardingStatusReviewPreview(.expired)) },
+        "home-signed-in": { AnyView(homeReviewPreview(.pending, loadsHomeOnAppear: false)) },
+        "home-loading-titles": { AnyView(homeReviewPreview(.pending)) },
+        "home-loaded-titles": { AnyView(homeReviewPreview(.titles)) },
+        "home-empty-titles": { AnyView(homeReviewPreview(.empty)) },
+        "home-title-load-error": { AnyView(homeReviewPreview(.failure)) },
+        "folders-signed-in-preview": {
+            AnyView(
+                reviewTabsContent(model: onboardingReviewTabsModel(.folders), homeModel: onboardingReviewHome(.titles))
+            )
+        },
+        "settings-signed-in": { AnyView(signedInSettingsReviewPreview()) },
+        "signed-in-account": { AnyView(signedInSettingsReviewPreview()) },
+        "settings-signed-in-single-identity": {
+            AnyView(
+                settingsReviewPreview(account: AccountDisplayModel(name: nil, email: "alex.morgan@example.com"))
+            )
+        },
+        "settings-signed-in-profile-unavailable": {
+            AnyView(
+                settingsReviewPreview(account: AccountDisplayModel(name: nil, email: nil))
+            )
+        },
+        "settings-signing-out": { AnyView(settingsReviewPreview(signOutStatus: .pending)) },
+        "settings-sign-out-error": { AnyView(settingsReviewPreview(signOutStatus: .failed)) }
+    ]
 }
-#Preview("settings-signed-in") { signedInSettingsReviewPreview() }
-#Preview("signed-in-account") { signedInSettingsReviewPreview() }
-#Preview("settings-signed-in-single-identity") {
-    settingsReviewPreview(account: AccountDisplayModel(name: nil, email: "alex.morgan@example.com"))
+
+@MainActor func onboardingReviewState(_ id: String) -> AnyView? { onboardingReviewStates()[id]?() }
+
+#Preview("launch-restoring-session") { onboardingReviewState("launch-restoring-session") }
+#Preview("restoring-dark") { onboardingReviewState("launch-restoring-session").preferredColorScheme(.dark) }
+#Preview("onboarding-ready") { onboardingReviewState("onboarding-ready") }
+#Preview("onboarding-ready-dark") { onboardingReviewState("onboarding-ready").preferredColorScheme(.dark) }
+#Preview("onboarding-authentication-pending") { onboardingReviewState("onboarding-authentication-pending") }
+#Preview("onboarding-pending-dark") {
+    onboardingReviewState("onboarding-authentication-pending").preferredColorScheme(.dark)
 }
-#Preview("settings-signed-in-profile-unavailable") {
-    settingsReviewPreview(account: AccountDisplayModel(name: nil, email: nil))
+#Preview("onboarding-authentication-error") { onboardingReviewState("onboarding-authentication-error") }
+#Preview("onboarding-error-dark") {
+    onboardingReviewState("onboarding-authentication-error").preferredColorScheme(.dark)
 }
-#Preview("settings-signing-out") { settingsReviewPreview(signOutStatus: .pending) }
-#Preview("settings-sign-out-error") { settingsReviewPreview(signOutStatus: .failed) }
+#Preview("onboarding-session-expired") { onboardingReviewState("onboarding-session-expired") }
+#Preview("home-signed-in") { onboardingReviewState("home-signed-in") }
+#Preview("home-loading-titles") { onboardingReviewState("home-loading-titles") }
+#Preview("home-loaded-titles") { onboardingReviewState("home-loaded-titles") }
+#Preview("home-empty-titles") { onboardingReviewState("home-empty-titles") }
+#Preview("home-title-load-error") { onboardingReviewState("home-title-load-error") }
+#Preview("folders-signed-in-preview") { onboardingReviewState("folders-signed-in-preview") }
+#Preview("settings-signed-in") { onboardingReviewState("settings-signed-in") }
+#Preview("signed-in-account") { onboardingReviewState("signed-in-account") }
+#Preview("settings-signed-in-single-identity") { onboardingReviewState("settings-signed-in-single-identity") }
+#Preview("settings-signed-in-profile-unavailable") { onboardingReviewState("settings-signed-in-profile-unavailable") }
+#Preview("settings-signing-out") { onboardingReviewState("settings-signing-out") }
+#Preview("settings-sign-out-error") { onboardingReviewState("settings-sign-out-error") }
 #endif

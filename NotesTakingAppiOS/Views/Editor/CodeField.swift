@@ -275,6 +275,10 @@ final class CodeScrollView: UIScrollView {
         }
     }
 
+    /// UIKit asks this view to show the selection with room far past the cursor, which jumps a long block sideways
+    /// under a finger. Only `revealCaret` moves the code, and no further than the cursor needs.
+    override func scrollRectToVisible(_ rect: CGRect, animated: Bool) {}
+
     /// Lays the code out again after it changed, then keeps the cursor in sight.
     func contentChanged() {
         setNeedsLayout()
@@ -287,7 +291,7 @@ final class CodeScrollView: UIScrollView {
         guard textView.isFirstResponder, bounds.width > 0, let range = textView.selectedTextRange else { return }
         let caret = textView.caretRect(for: range.end)
         guard caret.minX.isFinite else { return }
-        scrollRectToVisible(caret.insetBy(dx: -Self.caretMargin, dy: 0), animated: false)
+        super.scrollRectToVisible(caret.insetBy(dx: -Self.caretMargin, dy: 0), animated: false)
         // The note around the block scrolls too, so the line being typed stays above the keyboard.
         var ancestor = superview
         while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }

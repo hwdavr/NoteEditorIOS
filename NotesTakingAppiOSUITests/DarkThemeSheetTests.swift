@@ -40,16 +40,19 @@ final class DarkThemeSheetTests: SheetActionsUITestCase {
         app.buttons["folders_add_new_folder"].tap()
         XCTAssertTrue(app.textFields["folders_add_name_field"].appears(within: 5))
         assertTwelveAboveKeyboard([app.buttons["folders_add_create"], app.buttons["folders_add_cancel"]], in: app)
+        assertClearOfKeyboard("folders_add_create")
     }
 
     // app-navigation-and-settings#AC-009 intent#SC-009 keyboard-open:sheet_rename_field
     func testTheRenameSheetEndsTwelveAboveTheKeyboard() throws {
         try assertEditSheetGap(action: "item_action_rename", field: "sheet_rename_field")
+        assertClearOfKeyboard("sheet_save")
     }
 
     // app-navigation-and-settings#AC-009 intent#SC-009 keyboard-open:sheet_description_field
     func testTheDescriptionSheetEndsTwelveAboveTheKeyboard() throws {
         try assertEditSheetGap(action: "item_action_description", field: "sheet_description_field")
+        assertClearOfKeyboard("sheet_save")
     }
 
     private func assertEditSheetGap(action: String, field: String) throws {
@@ -58,5 +61,11 @@ final class DarkThemeSheetTests: SheetActionsUITestCase {
         app.buttons[action].tap()
         element(field).tap()
         assertTwelveAboveKeyboard([app.buttons["sheet_save"], app.buttons["sheet_cancel"]], in: app)
+    }
+
+    private func assertClearOfKeyboard(_ identifier: String) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "No software keyboard")
+        XCTAssertTrue(app.buttons[identifier].frame.maxY <= keyboard.frame.minY, "\(identifier) is under the keyboard")
     }
 }

@@ -25,6 +25,25 @@ final class EditorCodeKeyboardBoundaryTests: EditorJourneyTestCase {
         XCTAssertEqual(textField.value as? String, "x. ", "The period shortcut is not active on this device")
     }
 
+    // code-blocks#AC-006
+    /// A long line makes the block scroll sideways. A tap on a short line's visible end leaves the block where it is.
+    func testTappingAVisiblePlaceDoesNotScrollTheCodeSideways() throws {
+        let code = [
+            "fun releaseTag(version: String, build: Int): String {", "    // Tag format agreed with both apps and CI",
+            "    return \"release/$version+$build\"", "}"
+        ].joined(separator: "\n")
+        try open(try codeItem([paragraph("p1", "Check the tag before release."), self.code("c1", code),
+                               paragraph("p2", "Run this after the tag is pushed.")]))
+        XCTAssertTrue(codeField.appears(within: 10))
+        XCTAssertGreaterThan(codeField.frame.maxX, app.frame.maxX, "The first line is not longer than the card")
+        let start = codeField.frame.minX
+
+        codeField.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 310, dy: 50)).tap()
+        _ = shownKeyboard()
+
+        XCTAssertEqual(codeField.frame.minX, start, accuracy: 1, "The tap scrolled the block sideways")
+    }
+
     /// Presses each named key of the software keyboard shown by `application`, failing loudly when a key is missing.
     private func pressSoftwareKeys(_ names: [String], on application: XCUIApplication) {
         for name in names {

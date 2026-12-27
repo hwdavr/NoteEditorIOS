@@ -33,10 +33,16 @@ enum UITestLaunchConfiguration {
     static let uiTestingArgument = "-UITesting"
     static let apiBaseURLArgument = "-UITestAPIBaseURL"
     static let keepAnimationsArgument = "-UITestKeepAnimations"
+    static let keepThemeArgument = "-UITestKeepTheme"
 
     /// UI tests run without animations to save time, unless the test observes motion.
     static func disablesAnimations(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
         arguments.contains(uiTestingArgument) && !arguments.contains(keepAnimationsArgument)
+    }
+
+    /// A UI test starts with no saved theme, unless it observes that a choice was kept.
+    static func resetsTheme(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        arguments.contains(uiTestingArgument) && !arguments.contains(keepThemeArgument)
     }
 
     static var isUITesting: Bool {

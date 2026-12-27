@@ -152,129 +152,184 @@ private extension MainTabsScreen {
     }
 }
 
-#Preview("folders-folder-actions-enabled") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
-        $0.open(ReviewTargets.personal)
-    })
-    .environment(\.reviewStaticProgress, true)
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func sheetActionsReviewStates() -> ReviewStateTable {
+    sheetActionsReviewStatesPart1().merging(sheetActionsReviewStatesPart2()) { first, _ in first }
 }
 
-#Preview("folders-note-actions-enabled") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
-        $0.open(ReviewTargets.itinerary)
-    })
-    .environment(\.reviewStaticProgress, true)
+@MainActor private func sheetActionsReviewStatesPart1() -> ReviewStateTable {
+    [
+        "folders-folder-actions-enabled": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
+                    $0.open(ReviewTargets.personal)
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-note-actions-enabled": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
+                    $0.open(ReviewTargets.itinerary)
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-actions-pending": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .pending) {
+                    $0.open(ReviewTargets.personal)
+                    $0.archive()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-rename-sheet": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
+                    $0.open(ReviewTargets.personal)
+                    $0.startRename()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-rename-failed": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
+                    $0.open(ReviewTargets.personal)
+                    $0.startRename()
+                    $0.changeValue("Personal Trips")
+                    $0.save()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-description-sheet": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
+                    $0.open(ReviewTargets.personal)
+                    $0.startDescription()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-description-failed": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
+                    $0.open(ReviewTargets.personal)
+                    $0.startDescription()
+                    $0.changeValue("Family notes and trip ideas.")
+                    $0.save()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-move-picker": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
+                    $0.open(ReviewTargets.itinerary)
+                    $0.openMove()
+                    await loaded($0)
+                    $0.select("work")
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        }
+    ]
 }
 
-#Preview("folders-actions-pending") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .pending) {
-        $0.open(ReviewTargets.personal)
-        $0.archive()
-    })
-    .environment(\.reviewStaticProgress, true)
+@MainActor private func sheetActionsReviewStatesPart2() -> ReviewStateTable {
+    [
+        "folders-move-picker-loading": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .loading) {
+                    $0.open(ReviewTargets.itinerary)
+                    $0.openMove()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-move-picker-failed": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
+                    $0.open(ReviewTargets.itinerary)
+                    $0.openMove()
+                    await loaded($0)
+                    $0.select("work")
+                    $0.confirmMove()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-move-picker-empty": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .empty) {
+                    $0.open(ReviewTargets.topLevel)
+                    $0.openMove()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "folders-action-error-dialog": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
+                    $0.open(ReviewTargets.personal)
+                    $0.toggleFavorite()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "home-note-options-enabled": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.home, .ready) {
+                    $0.open(ReviewTargets.nested)
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "home-rename-sheet": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.home, .ready) {
+                    $0.open(ReviewTargets.nested)
+                    $0.startRename()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        },
+        "home-note-options-pending": {
+            AnyView(
+                MainTabsScreen(scene: SheetReviewScene(.home, .pending) {
+                    $0.open(ReviewTargets.nested)
+                    $0.archive()
+                })
+                .environment(\.reviewStaticProgress, true)
+            )
+        }
+    ]
 }
 
-#Preview("folders-rename-sheet") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
-        $0.open(ReviewTargets.personal)
-        $0.startRename()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
+@MainActor func sheetActionsReviewState(_ id: String) -> AnyView? { sheetActionsReviewStates()[id]?() }
 
-#Preview("folders-rename-failed") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
-        $0.open(ReviewTargets.personal)
-        $0.startRename()
-        $0.changeValue("Personal Trips")
-        $0.save()
-    })
-    .environment(\.reviewStaticProgress, true)
+#Preview("folders-folder-actions-enabled") { sheetActionsReviewState("folders-folder-actions-enabled") }
+#Preview("folders-note-actions-enabled") { sheetActionsReviewState("folders-note-actions-enabled") }
+#Preview("item-options-dark") { sheetActionsReviewState("folders-note-actions-enabled").preferredColorScheme(.dark) }
+#Preview("folders-actions-pending") { sheetActionsReviewState("folders-actions-pending") }
+#Preview("folders-rename-sheet") { sheetActionsReviewState("folders-rename-sheet") }
+#Preview("rename-dialog-dark") { sheetActionsReviewState("folders-rename-sheet").preferredColorScheme(.dark) }
+#Preview("folders-rename-failed") { sheetActionsReviewState("folders-rename-failed") }
+#Preview("folders-description-sheet") { sheetActionsReviewState("folders-description-sheet") }
+#Preview("description-dialog-dark") { sheetActionsReviewState("folders-description-sheet").preferredColorScheme(.dark) }
+#Preview("folders-description-failed") { sheetActionsReviewState("folders-description-failed") }
+#Preview("folders-move-picker") { sheetActionsReviewState("folders-move-picker") }
+#Preview("move-dark") { sheetActionsReviewState("folders-move-picker").preferredColorScheme(.dark) }
+#Preview("folders-move-picker-loading") { sheetActionsReviewState("folders-move-picker-loading") }
+#Preview("folders-move-picker-failed") { sheetActionsReviewState("folders-move-picker-failed") }
+#Preview("folders-move-picker-empty") { sheetActionsReviewState("folders-move-picker-empty") }
+#Preview("folders-action-error-dialog") { sheetActionsReviewState("folders-action-error-dialog") }
+#Preview("item-error-dialog-dark") {
+    sheetActionsReviewState("folders-action-error-dialog").preferredColorScheme(.dark)
 }
-
-#Preview("folders-description-sheet") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
-        $0.open(ReviewTargets.personal)
-        $0.startDescription()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("folders-description-failed") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
-        $0.open(ReviewTargets.personal)
-        $0.startDescription()
-        $0.changeValue("Family notes and trip ideas.")
-        $0.save()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("folders-move-picker") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .ready) {
-        $0.open(ReviewTargets.itinerary)
-        $0.openMove()
-        await loaded($0)
-        $0.select("work")
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("folders-move-picker-loading") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .loading) {
-        $0.open(ReviewTargets.itinerary)
-        $0.openMove()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("folders-move-picker-failed") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
-        $0.open(ReviewTargets.itinerary)
-        $0.openMove()
-        await loaded($0)
-        $0.select("work")
-        $0.confirmMove()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("folders-move-picker-empty") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .empty) {
-        $0.open(ReviewTargets.topLevel)
-        $0.openMove()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("folders-action-error-dialog") {
-    MainTabsScreen(scene: SheetReviewScene(.folders, .failing) {
-        $0.open(ReviewTargets.personal)
-        $0.toggleFavorite()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("home-note-options-enabled") {
-    MainTabsScreen(scene: SheetReviewScene(.home, .ready) {
-        $0.open(ReviewTargets.nested)
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("home-rename-sheet") {
-    MainTabsScreen(scene: SheetReviewScene(.home, .ready) {
-        $0.open(ReviewTargets.nested)
-        $0.startRename()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
-
-#Preview("home-note-options-pending") {
-    MainTabsScreen(scene: SheetReviewScene(.home, .pending) {
-        $0.open(ReviewTargets.nested)
-        $0.archive()
-    })
-    .environment(\.reviewStaticProgress, true)
-}
+#Preview("home-note-options-enabled") { sheetActionsReviewState("home-note-options-enabled") }
+#Preview("home-rename-sheet") { sheetActionsReviewState("home-rename-sheet") }
+#Preview("home-note-options-pending") { sheetActionsReviewState("home-note-options-pending") }
 #endif

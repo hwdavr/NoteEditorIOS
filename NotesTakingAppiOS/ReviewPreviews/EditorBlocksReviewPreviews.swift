@@ -4,7 +4,7 @@ import SwiftUI
 // Review captures for block types (UI_contract.md of note-editor-blocks). The keyboard state and the scrolled panel
 // are captured by EditorBlocksReviewCaptureTests.
 
-private struct ReviewLine {
+struct ReviewLine {
     let text: String
     var type: BlockType?
     var checked = false
@@ -18,7 +18,7 @@ private struct ReviewLine {
     }
 }
 
-private extension EditorReviewFixture {
+extension EditorReviewFixture {
     static func blocks(_ lines: [ReviewLine], access: EditorInitialNote.Access = .editable) -> EditorReviewFixture {
         var start = 0
         var found: [LineBlock] = []
@@ -77,12 +77,29 @@ private extension EditorReviewFixture {
         if panel { model.showBlocksPanel(true) }
     }
 }
-#Preview("editor-blocks-ready") { readyReview() }
-#Preview("editor-blocks-panel") { readyReview(panel: true) }
-#Preview("editor-blocks-more") {
-    editorReview(.blocksMore) { model in
-        if let first = model.state.body.blocks.first { model.toggleTick(at: first.start) }
-    }
+
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func editorBlocksReviewStates() -> ReviewStateTable {
+    [
+        "editor-blocks-ready": { AnyView(readyReview()) },
+        "editor-blocks-panel": { AnyView(readyReview(panel: true)) },
+        "editor-blocks-more": {
+            AnyView(
+                editorReview(.blocksMore) { model in
+                    if let first = model.state.body.blocks.first { model.toggleTick(at: first.start) }
+                }
+            )
+        },
+        "editor-blocks-readonly": { AnyView(editorReview(.blocksReadOnly)) }
+    ]
 }
-#Preview("editor-blocks-readonly") { editorReview(.blocksReadOnly) }
+
+@MainActor func editorBlocksReviewState(_ id: String) -> AnyView? { editorBlocksReviewStates()[id]?() }
+
+#Preview("editor-blocks-ready") { editorBlocksReviewState("editor-blocks-ready") }
+#Preview("editor-blocks-dark") { editorBlocksReviewState("editor-blocks-ready").preferredColorScheme(.dark) }
+#Preview("editor-blocks-panel") { editorBlocksReviewState("editor-blocks-panel") }
+#Preview("editor-blocks-more") { editorBlocksReviewState("editor-blocks-more") }
+#Preview("editor-blocks-more-dark") { editorBlocksReviewState("editor-blocks-more").preferredColorScheme(.dark) }
+#Preview("editor-blocks-readonly") { editorBlocksReviewState("editor-blocks-readonly") }
 #endif

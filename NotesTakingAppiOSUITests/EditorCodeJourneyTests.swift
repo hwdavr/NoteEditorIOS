@@ -22,7 +22,8 @@ final class EditorCodeJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(codeField.value as? String, "val x")
         XCTAssertEqual(codeField.label, "Code, Plain Text", "The field is not named for a screen reader")
         XCTAssertEqual(app.buttons["code_more"].label, "Code options")
-        XCTAssertLessThanOrEqual(codeField.frame.maxY, keyboard.frame.minY, "The keyboard covers the code")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No software keyboard")
+        XCTAssertTrue(codeField.frame.maxY <= keyboard.frame.minY, "The keyboard covers the code")
         XCTAssertFalse(app.buttons["editor_tool_format"].isEnabled, "Format is on inside code")
         XCTAssertFalse(app.buttons["editor_tool_add"].isEnabled, "Add is on inside code")
         // Code has no suggestion bar, and the keyboard element then starts at its keys, below the keyboard's edge.
@@ -31,6 +32,25 @@ final class EditorCodeJourneyTests: EditorJourneyTestCase {
         XCTAssertTrue(app.buttons["editor_tool_undo"].isEnabled, "Undo is off inside code")
         XCTAssertTrue(waitForSave(containing: "\"text\":\"val x\""), "The code was never saved")
         XCTAssertTrue(waitForSave(containing: "\"type\":\"code\""), "It was not saved as a code block")
+    }
+
+    // code-blocks#AC-006 keyboard-dismiss:code_block_input
+    func testSwipingDownClosesTheKeyboardFromCodeAndPutsTheToolbarBack() throws {
+        try open(try codeItem([paragraph("p1", "Intro"), code("c1", "a")]))
+        let add = app.buttons["editor_tool_add"]
+        XCTAssertTrue(add.appears(within: 10))
+        let closedBottom = add.frame.maxY
+        codeField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No software keyboard")
+        let keyboard = shownKeyboard()
+        XCTAssertTrue(add.frame.maxY <= keyboard.frame.minY, "The keyboard covers the toolbar")
+
+        // Drag from the text above the code down across the keyboard to the bottom edge of the screen.
+        textField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
+            forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "The keyboard stayed open")
+        XCTAssertEqual(add.frame.maxY, closedBottom, accuracy: 1, "The toolbar did not go back down")
     }
 
     // code-blocks#AC-025 code-blocks#AC-029
@@ -85,6 +105,9 @@ final class EditorCodeJourneyTests: EditorJourneyTestCase {
         app.buttons["code_more"].tap()
         XCTAssertEqual(app.buttons["code_option_copy"].label, "Copy")
         XCTAssertEqual(app.buttons["code_option_delete"].label, "Delete")
+        let heading = element("code_options_heading")
+        XCTAssertTrue(heading.label.contains("Code options"), "The sheet has no heading")
+        XCTAssertTrue(heading.label.contains("Kotlin"), "The sheet does not name the block's language")
         app.buttons["code_option_copy"].tap()
         XCTAssertTrue(element("code_copied").appears(within: 5), "Copied is not shown")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "Copy opened the keyboard")

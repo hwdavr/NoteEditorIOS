@@ -96,12 +96,34 @@ private func treeReviewPreview(
     }
 }
 
-#Preview("folders-tree-ready") { treeReviewPreview(.loaded(TreeFixture.ready), action: .expandPersonal) }
-#Preview("folders-tree-loading") { treeReviewPreview(.loading) }
-#Preview("folders-tree-failed") { treeReviewPreview(.failure) }
-#Preview("folders-tree-empty") { treeReviewPreview(.loaded(TreeFixture.empty), action: .expandPersonal) }
-#Preview("folders-add-sheet") { treeReviewPreview(.loaded(TreeFixture.ready), action: .addSheet) }
-#Preview("folders-add-name-folder") { treeReviewPreview(.loaded(TreeFixture.ready), action: .nameFolder) }
-#Preview("folders-add-name-note") { treeReviewPreview(.loaded(TreeFixture.ready), action: .nameNote) }
-#Preview("folders-add-name-failed") { treeReviewPreview(.loaded(TreeFixture.ready), action: .createFolder) }
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func foldersTreeReviewStates() -> ReviewStateTable {
+    [
+        "folders-tree-ready": { AnyView(treeReviewPreview(.loaded(TreeFixture.ready), action: .expandPersonal)) },
+        "folders-tree-loading": { AnyView(treeReviewPreview(.loading)) },
+        "folders-tree-failed": { AnyView(treeReviewPreview(.failure)) },
+        "folders-tree-empty": { AnyView(treeReviewPreview(.loaded(TreeFixture.empty), action: .expandPersonal)) },
+        "folders-add-sheet": { AnyView(treeReviewPreview(.loaded(TreeFixture.ready), action: .addSheet)) },
+        "folders-add-name-folder": { AnyView(treeReviewPreview(.loaded(TreeFixture.ready), action: .nameFolder)) },
+        "folders-add-name-note": { AnyView(treeReviewPreview(.loaded(TreeFixture.ready), action: .nameNote)) },
+        "folders-add-name-failed": { AnyView(treeReviewPreview(.loaded(TreeFixture.ready), action: .createFolder)) }
+    ]
+}
+
+@MainActor func foldersTreeReviewState(_ id: String) -> AnyView? { foldersTreeReviewStates()[id]?() }
+
+#Preview("folders-tree-ready") { foldersTreeReviewState("folders-tree-ready") }
+#Preview("folders-ready-dark") { foldersTreeReviewState("folders-tree-ready").preferredColorScheme(.dark) }
+#Preview("folders-tree-loading") { foldersTreeReviewState("folders-tree-loading") }
+#Preview("folders-loading-dark") { foldersTreeReviewState("folders-tree-loading").preferredColorScheme(.dark) }
+#Preview("folders-tree-failed") { foldersTreeReviewState("folders-tree-failed") }
+#Preview("folders-error-dark") { foldersTreeReviewState("folders-tree-failed").preferredColorScheme(.dark) }
+#Preview("folders-tree-empty") { foldersTreeReviewState("folders-tree-empty") }
+#Preview("folders-empty-dark") { foldersTreeReviewState("folders-tree-empty").preferredColorScheme(.dark) }
+#Preview("folders-add-sheet") { foldersTreeReviewState("folders-add-sheet") }
+#Preview("add-sheet-dark") { foldersTreeReviewState("folders-add-sheet").preferredColorScheme(.dark) }
+#Preview("folders-add-name-folder") { foldersTreeReviewState("folders-add-name-folder") }
+#Preview("folders-add-name-note") { foldersTreeReviewState("folders-add-name-note") }
+#Preview("add-name-dark") { foldersTreeReviewState("folders-add-name-note").preferredColorScheme(.dark) }
+#Preview("folders-add-name-failed") { foldersTreeReviewState("folders-add-name-failed") }
 #endif

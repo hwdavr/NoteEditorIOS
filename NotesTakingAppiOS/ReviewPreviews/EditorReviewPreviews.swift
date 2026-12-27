@@ -29,53 +29,6 @@ private enum ReviewText {
         """
 }
 
-/// The one local draft of a preview, or a store that cannot read or write.
-struct EditorReviewDrafts: EditorDraftRepository {
-    enum Mode: Sendable { case ready, loadFails, writeFails }
-
-    var mode = Mode.ready
-    var draft: EditorDraft?
-
-    func list(for identity: SessionIdentity) async throws -> [EditorDraftEntry] { [] }
-
-    func load(id: String, for identity: SessionIdentity) async throws -> EditorDraft? {
-        if mode == .loadFails { throw EditorDraftError.storageFailure }
-        return draft
-    }
-
-    func persist(_ draft: EditorDraft, id: String, for identity: SessionIdentity) async throws {
-        if mode == .writeFails { throw EditorDraftError.storageFailure }
-    }
-
-    func discard(id: String, generation: UInt64, for identity: SessionIdentity) async throws -> Bool { true }
-
-    func archiveConflictDraft(id: String, for identity: SessionIdentity) async throws {}
-}
-
-/// The latest saved version of a conflicted note; `nil` fails to load.
-private struct EditorReviewNotes: EditorNoteRepository {
-    let latest: EditorNote?
-    var failure = EditorNoteError.unavailable
-
-    func load(id: String, for identity: SessionIdentity) async throws -> EditorNote {
-        guard let latest else { throw failure }
-        return latest
-    }
-}
-
-/// Every save fails.
-private struct EditorReviewSync: NoteSyncRepository {
-    func create(id: String, _ snapshot: NoteSnapshot, for identity: SessionIdentity) async throws -> NoteSaveOutcome {
-        throw EditorNoteError.unavailable
-    }
-
-    func save(
-        id: String, _ snapshot: NoteSnapshot, expectedVersion: Int64, for identity: SessionIdentity
-    ) async throws -> NoteSaveOutcome {
-        throw EditorNoteError.unavailable
-    }
-}
-
 struct EditorReviewFixture {
     var title = ReviewText.title
     var body = ReviewText.body
@@ -83,6 +36,7 @@ struct EditorReviewFixture {
     var bodyFormulas: [FormulaElement] = []
     var bodyLinks: [LinkSpan] = []
     var bodyBlocks: [LineBlock] = []
+    var bodyCodes: [CodeRange] = []
     var loadFailure = EditorNoteError.unavailable
     var access = EditorInitialNote.Access.editable
     var isNew = false
@@ -99,7 +53,7 @@ struct EditorReviewFixture {
         EditorInitialNote(
             id: "review-note", title: title, body: body, access: access, isNew: isNew, isFavorite: isFavorite,
             version: isNew ? nil : 1, content: body, parentId: parentId, bodyMarks: bodyMarks,
-            bodyFormulas: bodyFormulas, bodyLinks: bodyLinks, bodyBlocks: bodyBlocks
+            bodyFormulas: bodyFormulas, bodyLinks: bodyLinks, bodyBlocks: bodyBlocks, bodyCodes: bodyCodes
         )
     }
 
@@ -230,95 +184,9 @@ private struct EditorReviewStack: View {
 }
 
 // Set after the load: a draft store that never answers keeps Swiftshot from settling.
-#Preview("editor-loading") { editorReview(EditorReviewFixture()) { $0.state.phase = .loading } }
-#Preview("editor-ready") { editorReview() }
-#Preview("editor-new") { editorReview(EditorReviewFixture(title: "", body: "", isNew: true, parentId: nil)) }
-#Preview("editor-load-error") {
-    editorReview(EditorReviewFixture(drafts: EditorReviewDrafts(mode: .loadFails)))
-}
-#Preview("editor-save-error") {
-    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body), savesFail: true))
-}
-#Preview("editor-readonly") { editorReview(EditorReviewFixture(access: .readOnly)) }
-#Preview("editor-unsupported") {
-    editorReview(EditorReviewFixture(access: .unsupported))
-}
-#Preview("editor-conflict") { editorReview(.conflicted()) }
-#Preview("editor-conflict-draft") { editorReview(.conflicted()) { $0.viewDraft() } }
-#Preview("editor-conflict-latest") { editorReview(.conflicted()) { $0.viewLatest() } }
-#Preview("editor-conflict-error") { editorReview(.conflicted(latestLoads: false)) { $0.viewLatest() } }
-#Preview("editor-more-sheet") { editorReview(.behindSheet()) { $0.showMore(true) } }
-#Preview("editor-more-favorite") {
-    editorReview(EditorReviewFixture(body: ReviewText.sheetBody, isFavorite: true)) { $0.showMore(true) }
-}
-#Preview("editor-more-guarded") {
-    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.sheetBody))) {
-        $0.showMore(true)
-    }
-}
-#Preview("editor-more-favorite-pending") { editorPendingMoreReview(.favorite) }
-#Preview("editor-more-archive-pending") { editorPendingMoreReview(.archive) }
-#Preview("editor-more-favorite-error") {
-    editorReview(.behindSheet(changes: .failing)) { $0.perform(.favorite) }
-}
-#Preview("editor-more-archive-error") {
-    editorReview(.behindSheet(changes: .failing)) { $0.perform(.archive) }
-}
-#Preview("editor-rename") { editorRenameReview(title: "Nested") }
-#Preview("editor-rename-changed") { editorRenameReview(value: "Project notes") }
-#Preview("editor-rename-pending") {
-    editorRenameReview(value: "Project notes", changes: .pending, saves: true)
-}
-#Preview("editor-rename-error") {
-    editorRenameReview(title: "Personal", value: "Personal Trips", changes: .failing, saves: true)
-}
-#Preview("editor-move-ready") { editorMoveReview() }
-#Preview("editor-move-loading") { editorMoveReview(folders: .loading) }
-#Preview("editor-move-empty") { editorMoveReview(parentId: nil, folders: .empty) }
-#Preview("editor-move-pending") {
-    editorMoveReview(title: ReviewText.title, changes: .pending, confirms: true)
-}
-#Preview("editor-move-error") { editorMoveReview(changes: .failing, confirms: true) }
-#Preview("editor-draft-write-error") {
-    editorReview(EditorReviewFixture(body: ReviewText.shortBody, drafts: EditorReviewDrafts(mode: .writeFails))) {
-        $0.setBody(ReviewText.body)
-        $0.leave()
-    }
-}
-#Preview("editor-pending-sync") {
-    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
-}
-#Preview("editor-new-pending-sync") {
-    editorReview(EditorReviewFixture.newPending)
-}
 
 // US-1 states: loading skeleton, top-bar statuses and the draft banner (UI-01 to UI-10).
-#Preview("editor-skeleton-shimmer") { editorReview { $0.state.phase = .loading } }
-#Preview("editor-skeleton-static") {
-    editorReview { $0.state.phase = .loading }.environment(\.shimmerPreviewStatic, true)
-}
-#Preview("editor-status-saving") { editorReview { $0.state.status = .writing } }
-#Preview("editor-status-pending") {
-    editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
-}
-#Preview("editor-status-none") { editorReview() }
 // The largest text size makes the status longer than the space between Back and More.
-#Preview("editor-status-truncated") {
-    editorReview(EditorReviewFixture(access: .unsupported)).dynamicTypeSize(.accessibility5)
-}
-#Preview("editor-new-status-pending") {
-    editorReview(EditorReviewFixture(
-        title: "", body: "", isNew: true, parentId: nil,
-        drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: "", generation: 1))
-    ))
-}
-#Preview("editor-status-readonly") { editorReview(EditorReviewFixture(access: .readOnly)) }
-#Preview("editor-status-unsupported") { editorReview(EditorReviewFixture(access: .unsupported)) }
-#Preview("editor-draft-banner") {
-    editorReview(EditorReviewFixture(body: ReviewText.shortBody, drafts: EditorReviewDrafts(mode: .writeFails))) {
-        $0.setBody(ReviewText.body)
-    }
-}
 
 // US-2 states: nine-tool rail with Format, the format row, formatted body and formatted conflict draft
 // (UI-14 to UI-20). The keyboard states UI-21 to UI-23 are verified on the device.
@@ -348,52 +216,197 @@ private func selection(ofWord word: String) -> TextSelection {
     await waitForSaved(model)
 }
 
-#Preview("editor-toolbar-format") {
-    editorReview { await markPending($0, text: ReviewText.body) }
-}
-#Preview("editor-format-row-cursor") {
-    editorReview(.formatted) {
-        await markPending($0)
-        $0.selectionChanged(caret(inWord: "roadmap"))
-        $0.openFormatRow()
-    }
-}
-#Preview("editor-format-row-bold-cursor") {
-    editorReview(.formatted) {
-        await markPending($0)
-        $0.selectionChanged(caret(inWord: "roadmap", offset: 3))
-        $0.openFormatRow()
-    }
-}
-#Preview("editor-format-row-selection") {
-    editorReview(.formatted) {
-        await markPending($0)
-        $0.selectionChanged(selection(ofWord: "updated"))
-        $0.openFormatRow()
-    }
-}
-#Preview("editor-format-row-disabled") {
-    editorReview(EditorReviewFixture(
-        body: ReviewText.formattedBody, bodyMarks: ReviewText.formattedMarks, access: .readOnly
-    )) { $0.state.formatRowOpen = true }
-}
-#Preview("editor-formatted-body") {
-    editorReview(.formatted) { await markPending($0) }
-}
-#Preview("editor-conflict-draft-formatted") { editorReview(.conflictedFormatted()) { $0.viewDraft() } }
-
 // US-3 states: history on the formatted note (UI-24 to UI-25). The keyboard state UI-26 is verified on the device.
-#Preview("editor-history-undo") {
-    editorReview(.formatted) { await markPending($0) }
-}
-#Preview("editor-history-undo-redo") {
-    editorReview(.formatted) {
-        await markPending($0)
-        $0.selectionChanged(.caret(ReviewText.formattedBody.utf16.count))
-        $0.setBody(ReviewText.formattedBody + "  ")
-        $0.undo()
-        await waitForSaved($0)
-    }
+
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func editorReviewStates() -> ReviewStateTable {
+    editorReviewStatesPart1().merging(editorReviewStatesPart2()) { first, _ in first }.merging(editorReviewStatesPart3()) { first, _ in first }
 }
 
+@MainActor private func editorReviewStatesPart1() -> ReviewStateTable {
+    [
+        "editor-loading": { AnyView(editorReview(EditorReviewFixture()) { $0.state.phase = .loading }) },
+        "editor-ready": { AnyView(editorReview()) },
+        "editor-new": {
+            AnyView(
+                editorReview(EditorReviewFixture(title: "", body: "", isNew: true, parentId: nil))
+            )
+        },
+        "editor-load-error": {
+            AnyView(
+                editorReview(EditorReviewFixture(drafts: EditorReviewDrafts(mode: .loadFails)))
+            )
+        },
+        "editor-save-error": {
+            AnyView(
+                editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body),
+                    savesFail: true))
+            )
+        },
+        "editor-readonly": { AnyView(editorReview(EditorReviewFixture(access: .readOnly))) },
+        "editor-unsupported": { AnyView(editorReview(EditorReviewFixture(access: .unsupported))) },
+        "editor-conflict": { AnyView(editorReview(.conflicted())) },
+        "editor-conflict-draft": { AnyView(editorReview(.conflicted()) { $0.viewDraft() }) },
+        "editor-conflict-latest": { AnyView(editorReview(.conflicted()) { $0.viewLatest() }) },
+        "editor-conflict-error": { AnyView(editorReview(.conflicted(latestLoads: false)) { $0.viewLatest() }) },
+        "editor-more-sheet": { AnyView(editorReview(.behindSheet()) { $0.showMore(true) }) },
+        "editor-more-favorite": {
+            AnyView(
+                editorReview(EditorReviewFixture(body: ReviewText.sheetBody, isFavorite: true)) { $0.showMore(true) }
+            )
+        },
+        "editor-more-guarded": {
+            AnyView(
+                editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.sheetBody))) {
+                    $0.showMore(true)
+                }
+            )
+        },
+        "editor-more-favorite-pending": { AnyView(editorPendingMoreReview(.favorite)) },
+        "editor-more-archive-pending": { AnyView(editorPendingMoreReview(.archive)) },
+        "editor-more-favorite-error": {
+            AnyView(
+                editorReview(.behindSheet(changes: .failing)) { $0.perform(.favorite) }
+            )
+        },
+        "editor-more-archive-error": {
+            AnyView(
+                editorReview(.behindSheet(changes: .failing)) { $0.perform(.archive) }
+            )
+        },
+        "editor-rename": { AnyView(editorRenameReview(title: "Nested")) },
+        "editor-rename-changed": { AnyView(editorRenameReview(value: "Project notes")) },
+        "editor-rename-pending": {
+            AnyView(
+                editorRenameReview(value: "Project notes", changes: .pending, saves: true)
+            )
+        },
+        "editor-rename-error": {
+            AnyView(
+                editorRenameReview(title: "Personal", value: "Personal Trips", changes: .failing, saves: true)
+            )
+        },
+        "editor-move-ready": { AnyView(editorMoveReview()) },
+        "editor-move-loading": { AnyView(editorMoveReview(folders: .loading)) },
+        "editor-move-empty": { AnyView(editorMoveReview(parentId: nil, folders: .empty)) },
+        "editor-move-pending": {
+            AnyView(
+                editorMoveReview(title: ReviewText.title, changes: .pending, confirms: true)
+            )
+        },
+        "editor-move-error": { AnyView(editorMoveReview(changes: .failing, confirms: true)) },
+        "editor-draft-write-error": {
+            AnyView(
+                editorReview(EditorReviewFixture(body: ReviewText.shortBody,
+                    drafts: EditorReviewDrafts(mode: .writeFails))) {
+                    $0.setBody(ReviewText.body)
+                    $0.leave()
+                }
+            )
+        }
+    ]
+}
+
+@MainActor private func editorReviewStatesPart2() -> ReviewStateTable {
+    [
+        "editor-pending-sync": {
+            AnyView(
+                editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
+            )
+        },
+        "editor-new-pending-sync": { AnyView(editorReview(EditorReviewFixture.newPending)) },
+        "editor-skeleton-shimmer": { AnyView(editorReview { $0.state.phase = .loading }) },
+        "editor-skeleton-static": {
+            AnyView(
+                editorReview { $0.state.phase = .loading }.environment(\.shimmerPreviewStatic, true)
+            )
+        },
+        "editor-status-saving": { AnyView(editorReview { $0.state.status = .writing }) },
+        "editor-status-pending": {
+            AnyView(
+                editorReview(EditorReviewFixture(drafts: EditorReviewFixture.draft(body: ReviewText.body)))
+            )
+        },
+        "editor-status-none": { AnyView(editorReview()) },
+        "editor-status-truncated": {
+            AnyView(
+                editorReview(EditorReviewFixture(access: .unsupported)).dynamicTypeSize(.accessibility5)
+            )
+        },
+        "editor-new-status-pending": {
+            AnyView(
+                editorReview(EditorReviewFixture(
+                    title: "", body: "", isNew: true, parentId: nil,
+                    drafts: EditorReviewDrafts(draft: EditorDraft(title: "", body: "", generation: 1))
+                ))
+            )
+        },
+        "editor-status-readonly": { AnyView(editorReview(EditorReviewFixture(access: .readOnly))) },
+        "editor-status-unsupported": { AnyView(editorReview(EditorReviewFixture(access: .unsupported))) },
+        "editor-draft-banner": {
+            AnyView(
+                editorReview(EditorReviewFixture(body: ReviewText.shortBody,
+                    drafts: EditorReviewDrafts(mode: .writeFails))) {
+                    $0.setBody(ReviewText.body)
+                }
+            )
+        },
+        "editor-toolbar-format": { AnyView(editorReview { await markPending($0, text: ReviewText.body) }) },
+        "editor-format-row-cursor": {
+            AnyView(
+                editorReview(.formatted) {
+                    await markPending($0)
+                    $0.selectionChanged(caret(inWord: "roadmap"))
+                    $0.openFormatRow()
+                }
+            )
+        },
+        "editor-format-row-bold-cursor": {
+            AnyView(
+                editorReview(.formatted) {
+                    await markPending($0)
+                    $0.selectionChanged(caret(inWord: "roadmap", offset: 3))
+                    $0.openFormatRow()
+                }
+            )
+        },
+        "editor-format-row-selection": {
+            AnyView(
+                editorReview(.formatted) {
+                    await markPending($0)
+                    $0.selectionChanged(selection(ofWord: "updated"))
+                    $0.openFormatRow()
+                }
+            )
+        },
+        "editor-format-row-disabled": {
+            AnyView(
+                editorReview(EditorReviewFixture(
+                    body: ReviewText.formattedBody, bodyMarks: ReviewText.formattedMarks, access: .readOnly
+                )) { $0.state.formatRowOpen = true }
+            )
+        },
+        "editor-formatted-body": { AnyView(editorReview(.formatted) { await markPending($0) }) },
+        "editor-conflict-draft-formatted": { AnyView(editorReview(.conflictedFormatted()) { $0.viewDraft() }) },
+        "editor-history-undo": { AnyView(editorReview(.formatted) { await markPending($0) }) }
+    ]
+}
+
+@MainActor private func editorReviewStatesPart3() -> ReviewStateTable {
+    [
+        "editor-history-undo-redo": {
+            AnyView(
+                editorReview(.formatted) {
+                    await markPending($0)
+                    $0.selectionChanged(.caret(ReviewText.formattedBody.utf16.count))
+                    $0.setBody(ReviewText.formattedBody + "  ")
+                    $0.undo()
+                    await waitForSaved($0)
+                }
+            )
+        }
+    ]
+}
+
+@MainActor func editorReviewState(_ id: String) -> AnyView? { editorReviewStates()[id]?() }
 #endif

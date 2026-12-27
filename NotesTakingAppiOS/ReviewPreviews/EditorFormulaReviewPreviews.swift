@@ -48,37 +48,63 @@ extension EditorReviewFixture {
     }
 }
 
-#Preview("formula-format-row") {
-    editorReview(.formulaBackground) { $0.openFormatRow() }
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+/// Outside the table: the preview tracer counts braces, and this text holds an unmatched one.
+private let unclosedFormula = "\\frac{"
+
+@MainActor private func editorFormulaReviewStates() -> ReviewStateTable {
+    [
+        "formula-format-row": { AnyView(editorReview(.formulaBackground) { $0.openFormatRow() }) },
+        "formula-insert-empty": { AnyView(editorReview(.formulaBackground) { $0.openFormula() }) },
+        "formula-insert-keyboard": {
+            AnyView(
+                editorReview(.formulaBackground) {
+                    $0.openFormula()
+                    $0.formulaSourceChanged(FormulaReviewText.matrixSource)
+                }
+            )
+        },
+        "formula-invalid": {
+            AnyView(
+                editorReview(.formulaBackground) {
+                    $0.openFormula()
+                    $0.formulaSourceChanged(unclosedFormula)
+                }
+            )
+        },
+        "formula-edit-existing": {
+            AnyView(
+                editorReview(.formula("x^2")) {
+                    $0.openFormula(editingOffset: FormulaReviewText.prefix.utf16.count)
+                    while $0.state.formulaSheet == nil { await Task.yield() }
+                }
+            )
+        },
+        "formula-rendered": { AnyView(editorReview(.formula("x^2"))) },
+        "formula-readonly": { AnyView(editorReview(.formula("x^2", access: .readOnly))) },
+        "formula-unavailable": {
+            AnyView(
+                editorReview(.formula(
+                    "\\therefore", prefix: FormulaReviewText.unavailablePrefix,
+                    suffix: FormulaReviewText.unavailableSuffix, unavailable: true
+                ))
+            )
+        },
+        "formula-wide-scroll": { AnyView(editorReview(.formula(FormulaReviewText.wideSource, prefix: "", suffix: ""))) }
+    ]
 }
-#Preview("formula-insert-empty") { editorReview(.formulaBackground) { $0.openFormula() } }
-#Preview("formula-insert-keyboard") {
-    editorReview(.formulaBackground) {
-        $0.openFormula()
-        $0.formulaSourceChanged(FormulaReviewText.matrixSource)
-    }
-}
-#Preview("formula-invalid") {
-    editorReview(.formulaBackground) {
-        $0.openFormula()
-        $0.formulaSourceChanged("\\frac{")
-    }
-}
-#Preview("formula-edit-existing") {
-    editorReview(.formula("x^2")) {
-        $0.openFormula(editingOffset: FormulaReviewText.prefix.utf16.count)
-        while $0.state.formulaSheet == nil { await Task.yield() }
-    }
-}
-#Preview("formula-rendered") { editorReview(.formula("x^2")) }
-#Preview("formula-readonly") { editorReview(.formula("x^2", access: .readOnly)) }
-#Preview("formula-unavailable") {
-    editorReview(.formula(
-        "\\therefore", prefix: FormulaReviewText.unavailablePrefix,
-        suffix: FormulaReviewText.unavailableSuffix, unavailable: true
-    ))
-}
-#Preview("formula-wide-scroll") {
-    editorReview(.formula(FormulaReviewText.wideSource, prefix: "", suffix: ""))
-}
+
+@MainActor func editorFormulaReviewState(_ id: String) -> AnyView? { editorFormulaReviewStates()[id]?() }
+
+#Preview("formula-format-row") { editorFormulaReviewState("formula-format-row") }
+#Preview("formula-insert-empty") { editorFormulaReviewState("formula-insert-empty") }
+#Preview("formula-insert-keyboard") { editorFormulaReviewState("formula-insert-keyboard") }
+#Preview("formula-invalid") { editorFormulaReviewState("formula-invalid") }
+#Preview("formula-edit-existing") { editorFormulaReviewState("formula-edit-existing") }
+#Preview("formula-sheet-dark") { editorFormulaReviewState("formula-edit-existing").preferredColorScheme(.dark) }
+#Preview("formula-rendered") { editorFormulaReviewState("formula-rendered") }
+#Preview("editor-formula-dark") { editorFormulaReviewState("formula-rendered").preferredColorScheme(.dark) }
+#Preview("formula-readonly") { editorFormulaReviewState("formula-readonly") }
+#Preview("formula-unavailable") { editorFormulaReviewState("formula-unavailable") }
+#Preview("formula-wide-scroll") { editorFormulaReviewState("formula-wide-scroll") }
 #endif

@@ -3,6 +3,8 @@ import SwiftUI
 struct MainTabsScreen: View {
     @State private var model: TabSelectionViewModel
     @State private var keyboardShown = false
+    /// `nil` only in review previews, which choose no theme.
+    @Environment(ThemeViewModel.self) private var theme: ThemeViewModel?
     let homeModel: HomeViewModel
     /// `nil` only in review previews that do not show the Folders collections.
     let foldersModel: FoldersViewModel?
@@ -66,6 +68,9 @@ struct MainTabsScreen: View {
         .ignoresSafeArea(.container)
         .overlay { foldersSheet }
         .overlay { itemOverlays }
+        .overlay {
+            if model.selectedTab == .settings, let theme, theme.choosing { ThemeSheetOverlay(model: theme) }
+        }
     }
 
     /// Over the whole screen, tab bar included, so the sheet reaches the screen edges as designed.

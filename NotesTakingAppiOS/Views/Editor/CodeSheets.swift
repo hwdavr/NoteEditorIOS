@@ -8,11 +8,16 @@ struct CodeOptionsOverlay: View {
 
     var body: some View {
         let deletes = model.formatEnabled
-        // The grabber's room above the rows and the home-indicator band below them.
-        BottomSheetOverlay(height: 28 + 52 * (deletes ? 2 : 1) + 34, scrim: ThemeColors.scrim,
+        // The grabber and heading above the rows and the home-indicator band below them.
+        BottomSheetOverlay(height: 84 + 52 * (deletes ? 2 : 1) + 34, scrim: ThemeColors.scrim,
                            onDismiss: model.dismissCodeOptions, content: {
             VStack(spacing: 0) {
                 let empty = model.codeText(block)?.isEmpty != false
+                ItemSheetHeading(
+                    title: Text(CodeLanguage(stored: model.shownBody.code(id: block)?.language).title),
+                    subtitle: Text("editor_code_options_label")
+                )
+                .accessibilityIdentifier("code_options_heading")
                 SheetOptionRow("doc.on.doc", "editor_copy_label", "code_option_copy", action: copy)
                     .disabled(empty)
                     .opacity(empty ? 0.38 : 1)
@@ -22,8 +27,8 @@ struct CodeOptionsOverlay: View {
                     }
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 28)
+            .padding(.horizontal, 16)
+            .padding(.top, 26)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("code_options_sheet")
         })
@@ -51,47 +56,16 @@ struct CodeLanguageOverlay: View {
     }
 
     private var sheet: some View {
-        let chosen = CodeLanguage(stored: model.shownBody.code(id: block)?.language)
-        return VStack(spacing: 0) {
-            Text("editor_code_language_title")
-                .font(.system(size: 17, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .accessibilityAddTraits(.isHeader)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(CodeLanguage.allCases, id: \.self) { language in
-                        row(language, chosen: language == chosen)
-                    }
-                }
-            }
-            SheetCancelButton(identifier: "code_language_cancel", action: model.dismissCodeLanguages)
-                .padding(EdgeInsets(top: 10, leading: 16, bottom: 34, trailing: 16))
-        }
-        .padding(.top, 20)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("code_language_sheet")
-    }
-
-    private func row(_ language: CodeLanguage, chosen: Bool) -> some View {
-        Button {
-            model.chooseLanguage(language, for: block)
-        } label: {
-            HStack(spacing: 12) {
-                Text(language.title)
-                    .font(.system(size: 16, weight: chosen ? .semibold : .regular))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if chosen {
-                    Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(ThemeColors.primary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
-        .accessibilityIdentifier("code_language_option")
+        SheetChoiceList(
+            content: .init(
+                identifiers: .init(sheet: "code_language_sheet", option: "code_language_option",
+                                   cancel: "code_language_cancel"),
+                title: "editor_code_language_title", entries: CodeLanguage.allCases,
+                chosen: CodeLanguage(stored: model.shownBody.code(id: block)?.language),
+                name: { String(localized: $0.title) }
+            ),
+            onChoose: { model.chooseLanguage($0, for: block) },
+            onDismiss: model.dismissCodeLanguages
+        )
     }
 }

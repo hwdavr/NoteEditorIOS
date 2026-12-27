@@ -92,24 +92,29 @@ extension EditorReviewStructureTests {
         }
     }
 
-    // The insertion sheet's checks share one launch, because each needs the same note. Every step starts with an empty
-    // sheet. The insertion runs last: it changes the note.
-    // state:formula-insert-empty state:formula-insert-keyboard state:formula-invalid
-    // note-editor#AC-005 note-editor#AC-114 note-editor#AC-115 note-editor#AC-117 note-editor#AC-120
-    // note-editor#AC-121 note-editor#AC-122 note-editor#AC-123
-    // keyboard-open:formula_source keyboard-dismiss:formula_source
+    // Each state has its own launch, so a test names one state.
+    // state:formula-insert-empty note-editor#AC-005 note-editor#AC-114 note-editor#AC-115
     func testFormulaInsertionSheet() throws {
         var sheet = try openFormulaInsertionSheet()
         step("Empty sheet") { checkEmptySheet(sheet) }
         step("Cancel with the keyboard open") { checkCancelReturnsToNote(sheet) }
 
         sheet = openFormulaSheetFromFormatRow()
-        step("Invalid formula") { checkInvalidFormula(sheet) }
-        sheet = reopenFormulaSheet(sheet)
         step("Wide preview") { checkWidePreviewScrolls(sheet) }
         sheet = reopenFormulaSheet(sheet)
         step("Tall preview") { checkTallPreviewScrolls(sheet) }
-        sheet = reopenFormulaSheet(sheet)
+    }
+
+    // state:formula-invalid note-editor#AC-117 note-editor#AC-120 note-editor#AC-121
+    func testInvalidFormulaIsRefused() throws {
+        let sheet = try openFormulaInsertionSheet()
+        step("Invalid formula") { checkInvalidFormula(sheet) }
+    }
+
+    // state:formula-insert-keyboard note-editor#AC-122 note-editor#AC-123
+    // keyboard-open:formula_source keyboard-dismiss:formula_source
+    func testAMatrixIsInsertedOverTheKeyboard() throws {
+        let sheet = try openFormulaInsertionSheet()
         step("Insert a matrix") { checkMatrixInsertion(sheet) }
     }
 

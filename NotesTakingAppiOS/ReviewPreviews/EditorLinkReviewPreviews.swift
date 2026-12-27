@@ -58,10 +58,29 @@ private extension EditorReviewFixture {
     )
 }
 
-#Preview("link-picker-results") { linkPickerReview(.all) }
-#Preview("link-picker-loading") { linkPickerReview(.loading).environment(\.reviewStaticProgress, true) }
-#Preview("link-picker-empty") { linkPickerReview(.none) }
-#Preview("link-picker-failed") { linkPickerReview(.failing) }
-#Preview("editor-link-ready") { editorReview(.linked) }
-#Preview("editor-link-unavailable") { editorReview(.linked) { await $0.openLink("roadmap") } }
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func editorLinkReviewStates() -> ReviewStateTable {
+    [
+        "link-picker-results": { AnyView(linkPickerReview(.all)) },
+        "link-picker-loading": { AnyView(linkPickerReview(.loading).environment(\.reviewStaticProgress, true)) },
+        "link-picker-empty": { AnyView(linkPickerReview(.none)) },
+        "link-picker-failed": { AnyView(linkPickerReview(.failing)) },
+        "editor-link-ready": { AnyView(editorReview(.linked)) },
+        "editor-link-unavailable": { AnyView(editorReview(.linked) { await $0.openLink("roadmap") }) }
+    ]
+}
+
+@MainActor func editorLinkReviewState(_ id: String) -> AnyView? { editorLinkReviewStates()[id]?() }
+
+#Preview("link-picker-results") { editorLinkReviewState("link-picker-results") }
+#Preview("link-picker-results-dark") { editorLinkReviewState("link-picker-results").preferredColorScheme(.dark) }
+#Preview("link-picker-loading") { editorLinkReviewState("link-picker-loading") }
+#Preview("link-picker-loading-dark") { editorLinkReviewState("link-picker-loading").preferredColorScheme(.dark) }
+#Preview("link-picker-empty") { editorLinkReviewState("link-picker-empty") }
+#Preview("link-picker-empty-dark") { editorLinkReviewState("link-picker-empty").preferredColorScheme(.dark) }
+#Preview("link-picker-failed") { editorLinkReviewState("link-picker-failed") }
+#Preview("link-picker-failed-dark") { editorLinkReviewState("link-picker-failed").preferredColorScheme(.dark) }
+#Preview("editor-link-ready") { editorLinkReviewState("editor-link-ready") }
+#Preview("editor-link-bar-dark") { editorLinkReviewState("editor-link-ready").preferredColorScheme(.dark) }
+#Preview("editor-link-unavailable") { editorLinkReviewState("editor-link-unavailable") }
 #endif

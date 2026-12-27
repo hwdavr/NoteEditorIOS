@@ -49,27 +49,25 @@ private let folderFilterReviewAccount = AccountDisplayModel(name: "Alex Morgan",
         .task { await settleFolderSelection(model, folderID) }
 }
 
-#Preview("folder-filter-populated") {
-    folderFilterReviewContent(nil)
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func homeFolderFilterReviewStates() -> ReviewStateTable {
+    [
+        "folder-filter-populated": { AnyView(folderFilterReviewContent(nil)) },
+        "folder-filter-plans-selected": { AnyView(folderFilterReviewContent("nested")) },
+        "folder-filter-empty-selected": { AnyView(folderFilterReviewContent("empty")) },
+        "folder-border-populated": { AnyView(folderFilterReviewContent(nil)) },
+        "folder-border-plans-selected": { AnyView(folderFilterReviewContent("nested")) },
+        "folder-border-empty-selected": { AnyView(folderFilterReviewContent("empty")) }
+    ]
 }
 
-#Preview("folder-filter-plans-selected") {
-    folderFilterReviewContent("nested")
-}
+@MainActor func homeFolderFilterReviewState(_ id: String) -> AnyView? { homeFolderFilterReviewStates()[id]?() }
 
-#Preview("folder-filter-empty-selected") {
-    folderFilterReviewContent("empty")
-}
-
-#Preview("folder-border-populated") {
-    folderFilterReviewContent(nil)
-}
-
-#Preview("folder-border-plans-selected") {
-    folderFilterReviewContent("nested")
-}
-
-#Preview("folder-border-empty-selected") {
-    folderFilterReviewContent("empty")
-}
+#Preview("folder-filter-populated") { homeFolderFilterReviewState("folder-filter-populated") }
+#Preview("home-ready-dark") { homeFolderFilterReviewState("folder-filter-populated").preferredColorScheme(.dark) }
+#Preview("folder-filter-plans-selected") { homeFolderFilterReviewState("folder-filter-plans-selected") }
+#Preview("folder-filter-empty-selected") { homeFolderFilterReviewState("folder-filter-empty-selected") }
+#Preview("folder-border-populated") { homeFolderFilterReviewState("folder-border-populated") }
+#Preview("folder-border-plans-selected") { homeFolderFilterReviewState("folder-border-plans-selected") }
+#Preview("folder-border-empty-selected") { homeFolderFilterReviewState("folder-border-empty-selected") }
 #endif

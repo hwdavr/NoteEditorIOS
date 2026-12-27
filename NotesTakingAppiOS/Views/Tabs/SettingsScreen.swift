@@ -4,6 +4,8 @@ struct SettingsScreen: View {
     let account: AccountDisplayModel
     let signOutStatus: SignOutStatus
     let onSignOut: () -> Void
+    /// `nil` only in review previews, which show the default.
+    @Environment(ThemeViewModel.self) private var theme: ThemeViewModel?
 
     // Vertical rhythm follows the Settings design frame: header 32, promo card 104, section labels 17 with
     // 5 pt to their cards and 20 pt between groups.
@@ -85,11 +87,14 @@ struct SettingsScreen: View {
                 Color.clear.frame(height: 5)
                 AppCard(
                     color: ThemeColors.surface,
-                    spacing: 12,
+                    // The rows space themselves, so Theme can be a 48 pt target without moving the rows around it.
+                    spacing: 0,
                     insets: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
                 ) {
                     row("settings_languages_row_label", symbol: "globe", color: AppColors.background)
-                    Divider().padding(.leading, 48)
+                    Divider().padding(.leading, 48).padding(.top, 12).padding(.bottom, 6)
+                    themeRow
+                    Divider().padding(.leading, 48).padding(.top, 6).padding(.bottom, 12)
                     row("settings_restore_row_label", symbol: "cart", color: AppColors.mint)
                 }
             }.padding(EdgeInsets(top: DesignChrome.statusBarHeight + 10, leading: 16, bottom: 16, trailing: 16))
@@ -152,6 +157,43 @@ struct SettingsScreen: View {
         }
     }
 
+    /// One target named Theme with its value; a value too wide for the line wraps below the title.
+    private var themeRow: some View {
+        let value = (theme?.choice ?? .system).title
+        return Button { theme?.openChoices() } label: {
+            HStack(spacing: 12) {
+                tile("moon", color: AppColors.background)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        Text("settings_theme_row_label")
+                        Spacer(minLength: 0)
+                        Text(value).foregroundStyle(AppColors.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("settings_theme_row_label")
+                        Text(value).foregroundStyle(AppColors.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.system(size: 14))
+                chevron
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("settings_theme_row_label"))
+        .accessibilityValue(value)
+        .accessibilityIdentifier("settings_theme")
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 12))
+            .foregroundStyle(AppColors.secondary)
+            .accessibilityHidden(true)
+    }
+
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
         Text(title).font(.system(size: 13)).foregroundStyle(AppColors.secondary)
     }
@@ -167,10 +209,7 @@ struct SettingsScreen: View {
             tile(symbol, color: color)
             Text(title).font(.system(size: 14))
             Spacer()
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12))
-                .foregroundStyle(AppColors.secondary)
-                .accessibilityHidden(true)
+            chevron
         }
     }
 }

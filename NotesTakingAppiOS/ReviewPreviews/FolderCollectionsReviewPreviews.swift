@@ -188,11 +188,27 @@ private func collectionsReviewPreview(_ state: CollectionsPreviewState) -> some 
     return scene.content
 }
 
-#Preview("folders-collections-ready") { collectionsReviewPreview(.ready) }
-#Preview("folders-collections-loading") { collectionsReviewPreview(.loading) }
-#Preview("folders-collections-failed") { collectionsReviewPreview(.failed) }
-#Preview("collection-all-notes") { collectionsReviewPreview(.allNotes) }
-#Preview("collection-favorites") { collectionsReviewPreview(.favorites) }
-#Preview("collection-archive") { collectionsReviewPreview(.archive) }
-#Preview("collection-favorites-empty") { collectionsReviewPreview(.emptyFavorites) }
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func folderCollectionsReviewStates() -> ReviewStateTable {
+    [
+        "folders-collections-ready": { AnyView(collectionsReviewPreview(.ready)) },
+        "folders-collections-loading": { AnyView(collectionsReviewPreview(.loading)) },
+        "folders-collections-failed": { AnyView(collectionsReviewPreview(.failed)) },
+        "collection-all-notes": { AnyView(collectionsReviewPreview(.allNotes)) },
+        "collection-favorites": { AnyView(collectionsReviewPreview(.favorites)) },
+        "collection-archive": { AnyView(collectionsReviewPreview(.archive)) },
+        "collection-favorites-empty": { AnyView(collectionsReviewPreview(.emptyFavorites)) }
+    ]
+}
+
+@MainActor func folderCollectionsReviewState(_ id: String) -> AnyView? { folderCollectionsReviewStates()[id]?() }
+
+#Preview("folders-collections-ready") { folderCollectionsReviewState("folders-collections-ready") }
+#Preview("folders-collections-loading") { folderCollectionsReviewState("folders-collections-loading") }
+#Preview("folders-collections-failed") { folderCollectionsReviewState("folders-collections-failed") }
+#Preview("collection-all-notes") { folderCollectionsReviewState("collection-all-notes") }
+#Preview("collection-list-dark") { folderCollectionsReviewState("collection-all-notes").preferredColorScheme(.dark) }
+#Preview("collection-favorites") { folderCollectionsReviewState("collection-favorites") }
+#Preview("collection-archive") { folderCollectionsReviewState("collection-archive") }
+#Preview("collection-favorites-empty") { folderCollectionsReviewState("collection-favorites-empty") }
 #endif

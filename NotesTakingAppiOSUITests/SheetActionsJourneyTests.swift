@@ -95,6 +95,7 @@ final class SheetActionsJourneyTests: SheetActionsUITestCase {
         try assertKeyboardOpens(action: "item_action_description", field: "sheet_description_field")
     }
 
+    // keyboard-dismiss:sheet_description_field
     // The multi-line field has no return-to-close key, so a tap on the sheet's heading closes the keyboard.
     func testImeDismissDescriptionKeepsSheetOpen() throws {
         try assertKeyboardOpens(action: "item_action_description", field: "sheet_description_field")

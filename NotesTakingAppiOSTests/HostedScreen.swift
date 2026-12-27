@@ -40,6 +40,38 @@ final class HostedScreen {
 
     var bounds: CGRect { window.bounds }
 
+    /// For a sheet that focuses its field, compared with a frame that draws the keyboard closed.
+    func closeKeyboard() { window.endEditing(true) }
+
+    /// How much of the drawn window below the status bar is near white, as light surfaces are. The dark theme's own
+    /// accent is lighter than mid grey and is not counted.
+    func lightShare() -> Double {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: Self.viewport, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        guard let source = image.cgImage else { return 1 }
+        let width = source.width, rows = source.height
+        var pixels = [UInt8](repeating: 0, count: width * rows * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: width, height: rows, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            context?.draw(source, in: CGRect(x: 0, y: 0, width: width, height: rows))
+        }
+        var light = 0
+        var counted = 0
+        for offset in stride(from: width * 62 * 4, to: width * rows * 4, by: 4) {
+            counted += 1
+            let brightness = 0.299 * Double(pixels[offset]) + 0.587 * Double(pixels[offset + 1])
+                + 0.114 * Double(pixels[offset + 2])
+            if brightness > 0.75 * 255 { light += 1 }
+        }
+        return Double(light) / Double(max(1, counted))
+    }
+
     func close() {
         window.isHidden = true
         window.rootViewController = nil

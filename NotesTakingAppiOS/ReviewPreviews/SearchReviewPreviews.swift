@@ -168,15 +168,36 @@ private func searchReviewPreview(
     SearchReviewModels(tab, outcome, query: query, idleTree: idleTree).content
 }
 
-#Preview("home-search-idle") { searchReviewPreview(.home) }
-#Preview("home-search-typing") { searchReviewPreview(.home, query: "pla") }
-#Preview("home-search-results") { searchReviewPreview(.home, query: "plan") }
-#Preview("home-search-no-matches") { searchReviewPreview(.home, query: "zebra") }
-#Preview("home-search-loading") { searchReviewPreview(.home, outcome: .loading, query: "plan") }
-#Preview("home-search-failed") { searchReviewPreview(.home, outcome: .failure, query: "plan") }
-#Preview("folders-search-idle") { searchReviewPreview(.folders, idleTree: true) }
-#Preview("folders-search-results") { searchReviewPreview(.folders, query: "plan") }
-#Preview("folders-search-no-matches") { searchReviewPreview(.folders, query: "zebra") }
-#Preview("folders-search-loading") { searchReviewPreview(.folders, outcome: .loading, query: "plan") }
-#Preview("folders-search-failed") { searchReviewPreview(.folders, outcome: .failure, query: "plan") }
+/// The states this file draws, by UI_contract State ID, for its previews and the layout tests.
+@MainActor private func searchReviewStates() -> ReviewStateTable {
+    [
+        "home-search-idle": { AnyView(searchReviewPreview(.home)) },
+        "home-search-typing": { AnyView(searchReviewPreview(.home, query: "pla")) },
+        "home-search-results": { AnyView(searchReviewPreview(.home, query: "plan")) },
+        "home-search-no-matches": { AnyView(searchReviewPreview(.home, query: "zebra")) },
+        "home-search-loading": { AnyView(searchReviewPreview(.home, outcome: .loading, query: "plan")) },
+        "home-search-failed": { AnyView(searchReviewPreview(.home, outcome: .failure, query: "plan")) },
+        "folders-search-idle": { AnyView(searchReviewPreview(.folders, idleTree: true)) },
+        "folders-search-results": { AnyView(searchReviewPreview(.folders, query: "plan")) },
+        "folders-search-no-matches": { AnyView(searchReviewPreview(.folders, query: "zebra")) },
+        "folders-search-loading": { AnyView(searchReviewPreview(.folders, outcome: .loading, query: "plan")) },
+        "folders-search-failed": { AnyView(searchReviewPreview(.folders, outcome: .failure, query: "plan")) }
+    ]
+}
+
+@MainActor func searchReviewState(_ id: String) -> AnyView? { searchReviewStates()[id]?() }
+
+#Preview("home-search-idle") { searchReviewState("home-search-idle") }
+#Preview("home-search-typing") { searchReviewState("home-search-typing") }
+#Preview("home-search-results") { searchReviewState("home-search-results") }
+#Preview("home-search-dark") { searchReviewState("home-search-results").preferredColorScheme(.dark) }
+#Preview("home-search-no-matches") { searchReviewState("home-search-no-matches") }
+#Preview("home-search-loading") { searchReviewState("home-search-loading") }
+#Preview("home-search-failed") { searchReviewState("home-search-failed") }
+#Preview("folders-search-idle") { searchReviewState("folders-search-idle") }
+#Preview("folders-search-results") { searchReviewState("folders-search-results") }
+#Preview("folders-search-dark") { searchReviewState("folders-search-results").preferredColorScheme(.dark) }
+#Preview("folders-search-no-matches") { searchReviewState("folders-search-no-matches") }
+#Preview("folders-search-loading") { searchReviewState("folders-search-loading") }
+#Preview("folders-search-failed") { searchReviewState("folders-search-failed") }
 #endif

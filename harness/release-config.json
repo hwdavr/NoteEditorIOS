@@ -1,0 +1,22 @@
+{
+  "approved": "hwdavr, 2026-12-27",
+  "settings": {
+    "shipped_targets": [
+      "NotesTakingAppiOS"
+    ],
+    "privacy_permissions": [],
+    "entitlements": [],
+    "network_exceptions": [],
+    "url_schemes": [
+      "$(AUTH0_SCHEME)"
+    ],
+    "queried_schemes": [],
+    "background_modes": [],
+    "file_sharing": [],
+    "signing": [
+      "style: Automatic",
+      "team: not set"
+    ],
+    "testability": "off"
+  }
+}

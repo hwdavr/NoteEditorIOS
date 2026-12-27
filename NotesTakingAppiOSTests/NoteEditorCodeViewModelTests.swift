@@ -64,7 +64,7 @@ struct NoteEditorCodeViewModelTests {
         #expect(model.textToolsEnabled)
     }
 
-    /// code-blocks#AC-036 code-blocks#AC-025 code-blocks#AC-026
+    /// code-blocks#AC-036 code-blocks#AC-025
     @Test func typingInABlockChangesItAloneAndIsKeptInTheDraft() async throws {
         let drafts = NECovDraftRepository()
         let model = try await makeModel(drafts: drafts)
@@ -120,6 +120,18 @@ struct NoteEditorCodeViewModelTests {
         readOnly.insertCode()
         #expect(readOnly.state.body.codes.map(\.id) == ["c1"])
         #expect(readOnly.codeText("c1") == "xy")
+    }
+
+    /// code-blocks#AC-050
+    @Test func oneUndoAfterDeleteRestoresTheCodeAndItsLanguage() async throws {
+        let model = try await makeModel()
+        let before = model.state.body
+
+        model.removeCode("c1")
+        model.undo()
+
+        #expect(model.state.body == before)
+        #expect(model.state.body.codes.map(\.language) == ["kotlin"])
     }
 
     /// code-blocks#AC-016

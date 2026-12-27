@@ -26,7 +26,7 @@ struct NoteEditorDocumentCoverageTests {
         return block
     }
 
-    /// note-editor#AC-040 note-editor#AC-133 note-editor#AC-183 note-editor#AC-185
+    /// note-editor#AC-040 note-editor#AC-133 note-editor#AC-183 note-editor#AC-185 code-blocks#AC-029
     @Test func storedContentClassificationMatchesTheSharedScenario() throws {
         let scenario = try SharedScenario.load("note-editor-content-classification.json")
         let cases = try #require(scenario.json["cases"] as? [[String: Any]])
@@ -184,7 +184,7 @@ struct NoteEditorDocumentCoverageTests {
         #expect(reread.styledText == formatted.text)
     }
 
-    /// note-editor#AC-056 note-editor#AC-028
+    /// note-editor#AC-056 note-editor#AC-028 code-blocks#AC-029
     @Test func contentThatStaysReadOnlyIsKeptByteForByte() throws {
         let scenario = try SharedScenario.load("note-editor-content-classification.json")
         let cases = try #require(scenario.json["cases"] as? [[String: Any]])

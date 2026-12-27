@@ -120,7 +120,7 @@ struct CodeFieldTests {
         #expect(scroller.contentOffset.x == 0)
     }
 
-    /// code-blocks#AC-008 code-blocks#AC-017 code-blocks#AC-032 code-blocks#AC-034 code-blocks#AC-035
+    /// code-blocks#AC-008 code-blocks#AC-017 code-blocks#AC-032 code-blocks#AC-034
     @Test func theClipboardCarriesPlainTextAndStaysInItsBlock() async throws {
         let note = try await CodeNote(["one\n  two", "other"])
         defer { note.close() }

@@ -27,7 +27,7 @@ struct NoteEditorCodeBlockTests {
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 
-    /// code-blocks#AC-025 code-blocks#AC-026 code-blocks#AC-028 code-blocks#AC-030 note-editor#AC-028
+    /// code-blocks#AC-025 code-blocks#AC-028 code-blocks#AC-030 note-editor#AC-028
     /// note-editor#AC-040 note-editor#AC-041
     @Test func storedBlocksAreReadAndWrittenBackAsTheyWere() throws {
         for entry in try Self.shared("stored") {
@@ -101,7 +101,7 @@ struct NoteEditorCodeBlockTests {
         #expect(!body.canLink(inCode))
     }
 
-    /// code-blocks#AC-014 code-blocks#AC-023
+    /// code-blocks#AC-014
     @Test func addingABlockIsOneUndoStep() {
         var history = EditHistory()
         let plain = StyledText(text: "a")
@@ -140,7 +140,7 @@ struct NoteEditorCodeBlockTests {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(DraftText.self, from: damaged) }
     }
 
-    /// code-blocks#AC-026
+    /// code-blocks#AC-025
     @Test func aBlockIsWrittenAsOneBlockWithItsLinesJoined() throws {
         let content = #"{"version":1,"blocks":[{"id":"p1","type":"paragraph","children":[{"text":"a","#
             + #""marks":[]}],"checked":false}]}"#

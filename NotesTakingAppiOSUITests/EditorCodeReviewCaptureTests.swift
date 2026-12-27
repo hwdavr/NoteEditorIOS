@@ -2,6 +2,7 @@ import XCTest
 
 /// Review captures of the code-block states with a keyboard (UI_contract.md of note-editor-code-blocks) and of the
 /// dark link bar, which only shows while the body has the keyboard.
+/// The shared editor fixture launches the app under test through its `XCUIApplication`.
 final class EditorCodeReviewCaptureTests: EditorCodeScreensTestCase {
     // state:editor-code-empty keyboard-open:code_block_input code-blocks#AC-002
     func testEditorCodeEmpty() throws {

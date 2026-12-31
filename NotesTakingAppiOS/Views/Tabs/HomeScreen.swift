@@ -88,7 +88,12 @@ struct HomeContent: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(EdgeInsets(top: DesignChrome.statusBarHeight + 10, leading: 16, bottom: 16, trailing: 16))
+            .padding(EdgeInsets(
+                top: DesignChrome.statusBarHeight + 10,
+                leading: Self.pageMargin,
+                bottom: 16,
+                trailing: Self.pageMargin
+            ))
         }
         .scrollDismissesKeyboard(.immediately)
         .overlay(alignment: .bottomTrailing) {
@@ -157,10 +162,16 @@ struct HomeContent: View {
                             )
                         }
                     }
+                    .padding(.horizontal, Self.pageMargin)
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("notes_folder_preview")
+                // Scrolls across the full screen width; the page margin is inside the scrolled content.
+                .padding(.horizontal, -Self.pageMargin)
             }
         }
     }
+    private static let pageMargin: CGFloat = 16
     private static let cardColors = [AppColors.purple, ThemeColors.surface, AppColors.mint, AppColors.yellow]
     private static let noteCardMinHeights: [CGFloat] = [187, 129, 131, 165]
     private func noteGrid(_ items: [NoteTitleItem]) -> some View {

@@ -84,7 +84,10 @@ extension FormulaService {
         )
     }
 
-    func preparedRenderModel(_ source: String) -> AnyObject? { nil }
+    func preparedRenderModel(_ source: String) -> AnyObject? {
+        // Optional for a service: without a model, only the supported answer is prepared.
+        nil
+    }
 }
 
 /// Editor text and its marks. Offsets are UTF-16 code units. The invariants hold after every construction: spans are

@@ -6,3 +6,45 @@ excluded:
   - ../harness-core/platforms/ios/harness/ast-checker/.build
   - DerivedData
   - .swiftshot/DerivedData
+
+# Rule IMPL: code that compiles but does not do its job. A body that is empty on purpose says why in a comment inside it.
+todo:
+  severity: error
+
+custom_rules:
+  impl_not_implemented:
+    name: "Not implemented"
+    excluded: &not_production ['.*Tests/.*', '.*/ReviewPreviews/.*', '.*/ast-checker/.*']
+    regex: '#warning\s*\(|\b(?:fatalError|preconditionFailure|assertionFailure)\s*\(\s*"(?i:[^"\n]*\b(?:todo|stub|unimplemented|not (?:yet )?implemented)\b)'
+    message: "Implement it now; this only marks missing behavior."
+    severity: error
+  impl_stub_comment:
+    name: "Stub comment"
+    excluded: *not_production
+    regex: '(?im)//+[ \t]*(?:(?:dummy|placeholder|stub|temporary|hardcoded|not (?:yet )?implemented)[ \t]*[.!]?[ \t]*$|[^\n]*\b(?:(?:dummy|placeholder|stub(?:bed)?|fake|temporary) (?:implementation|code|logic|return value)|(?:stub(?:bed)?|hardcoded|placeholder|dummy|fake|no-op) for now|replace before merge)\b)'
+    message: "Implement it now; production code must not contain stubs."
+    severity: error
+  impl_empty_function:
+    name: "Empty function"
+    excluded: *not_production
+    regex: '(?m)^(?![^\n]*\boverride\b)[^\n]*\bfunc\s+\w+[^{}]*\{\s*\}'
+    message: "Implement it, or say inside the body why nothing is needed."
+    severity: error
+  impl_empty_result:
+    name: "Function that ignores its input"
+    excluded: *not_production
+    regex: '\bfunc\s+\w+\s*\([^)\s][^{}]*->[^{}]*\{\s*(?:return\s+)?(?:\[\s*:?\s*\]|nil|"")\s*\}'
+    message: "Implement it, or say inside the body why this is always the answer."
+    severity: error
+  impl_empty_handler:
+    name: "Handler that does nothing"
+    excluded: *not_production
+    regex: '\b(?:on[A-Z]\w*|action|perform):\s*\{\s*(?:[\w\s,()]*\bin\b)?\s*\}'
+    message: "Handle it, or say inside the closure why nothing is needed."
+    severity: error
+  impl_log_only_handler:
+    name: "Handler that only logs"
+    excluded: *not_production
+    regex: '\b(?:on[A-Z]\w*|action|perform):\s*\{\s*(?:[\w\s,()]*\bin\b)?\s*(?:print|debugPrint|NSLog|(?:[\w.]*[lL]ogger)(?:\.\w+)+)\s*\([^\n]*\)\s*\}'
+    message: "Logging is not handling; do what the requirement asks."
+    severity: error

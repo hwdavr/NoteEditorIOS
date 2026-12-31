@@ -150,8 +150,10 @@ struct ConflictDraftView: View {
         return CodeCard(code: code, language: language, copied: model.state.copiedBlock == range.id,
                         showOptions: { model.showCodeOptions(range.id) }, field: { metrics in
             CodeField(text: code, selection: nil, editable: false, size: metrics.size,
-                      lineHeight: metrics.lineHeight, focused: .constant(false), onEdit: { _, _, _ in },
-                      onSelection: { _ in }, label: CodeCardText.name(language),
+                      lineHeight: metrics.lineHeight, focused: .constant(false),
+                      onEdit: { _, _, _ in /* Read-only: the draft is only shown here. */ },
+                      onSelection: { _ in /* Read-only: no cursor to follow. */ },
+                      label: CodeCardText.name(language),
                       tokens: model.codeTokens(range.id, over: code))
         })
     }

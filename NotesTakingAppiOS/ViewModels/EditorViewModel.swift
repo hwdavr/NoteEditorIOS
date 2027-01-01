@@ -25,6 +25,7 @@ struct EditorDependencies: Sendable {
     let load: LoadEditorNote
     let formulaService: any FormulaService
     let highlighter: any CodeHighlighting
+    let diagrams: DiagramEngines
     let drafts: EditorDraftUseCase
     let sync: SyncEditorNote?
     var linkCandidates: LoadLinkCandidates?
@@ -99,6 +100,7 @@ struct EditorState {
     var copiedBlock: String?
     /// A starter waiting for the user to agree that it replaces their diagram source.
     var pendingTemplate: PendingTemplate?
+    var diagrams = DiagramsState()
 }
 
 struct PendingTemplate: Equatable, Sendable {
@@ -113,6 +115,7 @@ final class EditorViewModel {
         didSet {
             presentationChanged()
             highlightShownCode()
+            renderShownDiagrams()
         }
     }
     let note: EditorInitialNote
@@ -121,6 +124,9 @@ final class EditorViewModel {
     @ObservationIgnored let formulaService: any FormulaService
     @ObservationIgnored let highlighter: any CodeHighlighting
     @ObservationIgnored var highlighting: Task<Void, Never>?
+    @ObservationIgnored let diagramEngines: DiagramEngines
+    @ObservationIgnored var rendering: Task<Void, Never>?
+    @ObservationIgnored var sharing: Task<Void, Never>?
     @ObservationIgnored var formulaRenderModels: [String: AnyObject] = [:]
     @ObservationIgnored let loader: LoadEditorNote?
     @ObservationIgnored let linkCandidates: LoadLinkCandidates?
@@ -154,7 +160,7 @@ final class EditorViewModel {
     init(note: EditorInitialNote, drafts: EditorDraftUseCase,
          send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
          onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
-         formulaService: any FormulaService, highlighter: any CodeHighlighting,
+         formulaService: any FormulaService, highlighter: any CodeHighlighting, diagrams: DiagramEngines,
          linkCandidates: LoadLinkCandidates? = nil,
          onOpenNote: @escaping (String) -> Void = { _ in }, onBack: @escaping () -> Void) {
         self.note = note
@@ -170,6 +176,7 @@ final class EditorViewModel {
         self.items = items
         parentId = note.parentId
         self.highlighter = highlighter
+        diagramEngines = diagrams
         state.isFavorite = note.isFavorite
         items?.onChanged = { [weak self] _ in self?.actionApplied() }
     }

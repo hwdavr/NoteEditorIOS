@@ -80,8 +80,14 @@ struct EditorSegments: View {
 
     private func diagramCard(_ part: BodyPart, _ code: CodeRange) -> some View {
         let source = model.state.body.codeText(code)
+        let view = MermaidView(
+            chart: model.showsChart(code.id), render: model.render(of: code.id),
+            sourceEnabled: model.sourceReachable(code.id),
+            show: { show(code.id, chart: $0) }, fullScreen: { model.openViewer(code.id) }
+        )
         return MermaidCard(source: source, copied: model.state.copiedBlock == code.id,
-                           showOptions: { model.showCodeOptions(code.id) },
+                           optionsEnabled: !model.chartsOnly,
+                           showOptions: { model.showCodeOptions(code.id) }, view: view,
                            chooseTemplate: model.formatEnabled ? { choose($0, for: code.id) } : nil,
                            field: { metrics in
             CodeField(
@@ -102,6 +108,15 @@ struct EditorSegments: View {
                 }
             }
         })
+    }
+
+    private func show(_ id: String, chart: Bool) {
+        if chart {
+            // The word being composed joins the source before it is drawn, and the keyboard goes with the field.
+            UIApplication.shared.sendAction(#selector(UITextView.unmarkText), to: nil, from: nil, for: nil)
+            bodyFocused.wrappedValue = false
+        }
+        model.showDiagram(id, chart: chart)
     }
 
     /// A word the input method still holds is part of the source before a starter is.

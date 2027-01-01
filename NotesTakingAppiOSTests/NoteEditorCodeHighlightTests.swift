@@ -32,7 +32,8 @@ struct NoteEditorCodeHighlightTests {
         )
         let model = EditorViewModel(
             note: note, drafts: EditorDraftUseCase(repository: NECovDraftRepository(), identity: identity),
-            formulaService: NativeFormulaService(), highlighter: highlighter ?? keywordFirst, onBack: {}
+            formulaService: NativeFormulaService(), highlighter: highlighter ?? keywordFirst,
+            diagrams: .fake(), onBack: {}
         )
         await model.load()
         return model

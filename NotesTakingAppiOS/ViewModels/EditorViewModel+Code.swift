@@ -186,6 +186,8 @@ extension EditorViewModel {
     /// Asks the screen to open the keyboard on the part that holds the cursor.
     private func requestKeyboard() {
         state.focusedPart = state.body.part(containing: state.selection.start)?.id
+        // A cursor that moves into a diagram shows its source, which is where the field is.
+        if let id = state.focusedPart { state.diagrams.chosen[id] = nil }
         state.keyboardRequest += 1
     }
 

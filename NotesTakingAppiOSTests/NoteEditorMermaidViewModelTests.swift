@@ -28,7 +28,7 @@ struct NoteEditorMermaidViewModelTests {
         )
         let model = EditorViewModel(note: note, drafts: EditorDraftUseCase(repository: drafts, identity: identity),
                                     formulaService: NativeFormulaService(),
-                                    highlighter: FakeCodeHighlighter(), onBack: {})
+                                    highlighter: FakeCodeHighlighter(), diagrams: .fake(), onBack: {})
         await model.load()
         return model
     }

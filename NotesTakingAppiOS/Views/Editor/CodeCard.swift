@@ -70,7 +70,7 @@ struct CodeCard<Field: View>: View {
     private var controls: some View {
         HStack(spacing: 4) {
             if copied { CopiedNote(size: size) }
-            CardOptionsButton(label: "editor_code_options_label", identifier: "code_more", action: showOptions)
+            SquareIconButton(label: "editor_code_options_label", identifier: "code_more", action: showOptions)
         }
     }
 }
@@ -115,12 +115,23 @@ extension CodeLanguage {
     }
 }
 
-/// One Mermaid block: its numbered source, its options and, where the note can be changed, the four starters
-/// (mermaid-diagrams#AC-002).
+/// Which of the source and the chart a diagram card shows. `sourceEnabled` is false where only the chart is offered.
+struct MermaidView {
+    let chart: Bool
+    let render: DiagramRender?
+    let sourceEnabled: Bool
+    let show: (Bool) -> Void
+    let fullScreen: () -> Void
+}
+
+/// One Mermaid block: its numbered source or its chart, its options and, where the note can be changed, the four
+/// starters (mermaid-diagrams#AC-002).
 struct MermaidCard<Field: View>: View {
     let source: String
     let copied: Bool
+    let optionsEnabled: Bool
     let showOptions: () -> Void
+    let view: MermaidView
     /// `nil` where the source cannot be changed.
     var chooseTemplate: ((MermaidTemplate) -> Void)?
     @ViewBuilder let field: (CodeMetrics) -> Field
@@ -128,26 +139,59 @@ struct MermaidCard<Field: View>: View {
     var body: some View {
         MermaidFrame {
             HStack(spacing: 8) {
-                Label("editor_block_mermaid", systemImage: "point.3.connected.trianglepath.dotted")
+                Label("editor_block_mermaid", image: "diagram")
                     .font(.system(size: 14, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 if copied { CopiedNote() }
-                CardOptionsButton(label: "editor_mermaid_options_label", identifier: "mermaid_more",
+                SquareIconButton(label: "editor_mermaid_options_label", identifier: "mermaid_more",
                                   action: showOptions)
+                    .disabled(!optionsEnabled)
+                    .opacity(optionsEnabled ? 1 : 0.38)
             }
             .padding(.leading, 16)
-            // The source view is the selected one; its filled shape says so without relying on color.
-            Text("editor_mermaid_edit_code")
-                .font(.system(size: 14, weight: .semibold))
-                .padding(.horizontal, 24)
-                .frame(minHeight: 40)
-                .background(ThemeColors.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityAddTraits(.isSelected)
-                .accessibilityIdentifier("mermaid_edit_code")
-                .padding(.horizontal, 8)
-            MermaidSource(source: source, field: field)
-            if let chooseTemplate { MermaidTemplateRow(choose: chooseTemplate) }
+            MermaidModeSwitch(view: view)
+            if view.chart {
+                MermaidChart(render: view.render, fullScreen: view.fullScreen).padding(8)
+            } else {
+                MermaidSource(source: source, field: field)
+                if let chooseTemplate { MermaidTemplateRow(choose: chooseTemplate) }
+            }
         }
+    }
+}
+
+/// The chosen view has a filled segment and is announced as selected, so color is not what says it.
+private struct MermaidModeSwitch: View {
+    let view: MermaidView
+
+    var body: some View {
+        HStack(spacing: 0) {
+            mode("editor_mermaid_edit_code", "mermaid_edit_code", selected: !view.chart,
+                 enabled: view.sourceEnabled) { view.show(false) }
+            mode("editor_mermaid_view_chart", "mermaid_view_chart", selected: view.chart,
+                 enabled: true) { view.show(true) }
+        }
+        .padding(.horizontal, 4)
+        .background(ThemeColors.neutralFill, in: RoundedRectangle(cornerRadius: 12).inset(by: 0))
+        .padding(.horizontal, 8)
+    }
+
+    private func mode(
+        _ label: LocalizedStringKey, _ identifier: String, selected: Bool, enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(label).font(.system(size: 14, weight: .semibold))
+                .opacity(enabled ? 1 : 0.38)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(selected ? ThemeColors.accentPurple : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(UndimmedButtonStyle())
+        .disabled(!enabled)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -161,6 +205,9 @@ struct MermaidDraftCard<Field: View>: View {
     var body: some View {
         MermaidFrame {
             HStack(spacing: 8) {
+                Image("diagram")
+                    .foregroundStyle(ThemeColors.textSecondary)
+                    .accessibilityHidden(true)
                 Text("editor_mermaid_draft_source")
                     .font(.system(size: 14, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -203,14 +250,16 @@ private struct CopiedNote: View {
     }
 }
 
-private struct CardOptionsButton: View {
+struct SquareIconButton: View {
+    var systemImage = "ellipsis"
+    var size: CGFloat = 17
     let label: LocalizedStringKey
     let identifier: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium))
+            Image(systemName: systemImage).font(.system(size: size, weight: .medium))
                 .frame(width: 48, height: 48).contentShape(Rectangle())
         }
         .buttonStyle(UndimmedButtonStyle())
@@ -232,6 +281,8 @@ private struct MermaidSource<Field: View>: View {
             field(CodeMetrics(size: size, lineHeight: lineHeight))
         }
         .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+        // An empty or short source keeps the height of the four-line starter, as the design draws it.
+        .frame(minHeight: 96, alignment: .topLeading)
         .background(ThemeColors.background, in: RoundedRectangle(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(ThemeColors.border, lineWidth: 1) }
         .padding(8)
@@ -243,14 +294,8 @@ private struct MermaidTemplateRow: View {
     let choose: (MermaidTemplate) -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons(MermaidTemplate.allCases) }
-            VStack(spacing: 8) {
-                HStack(spacing: 8) { buttons(Array(MermaidTemplate.allCases.prefix(2))) }
-                HStack(spacing: 8) { buttons(Array(MermaidTemplate.allCases.suffix(2))) }
-            }
-        }
-        .padding(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
+        WrappingButtonRow(spacing: 8) { buttons(MermaidTemplate.allCases) }
+            .padding(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
     }
 
     private func buttons(_ templates: [MermaidTemplate]) -> some View {
@@ -259,11 +304,64 @@ private struct MermaidTemplateRow: View {
                 Text(template.label).font(.system(size: 14, weight: .semibold)).lineLimit(1).fixedSize()
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(AppColors.gray, in: RoundedRectangle(cornerRadius: 8))
+                    .background(ThemeColors.neutralFill, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(UndimmedButtonStyle())
             .accessibilityIdentifier(template.identifier)
         }
+    }
+}
+
+/// One row where every button fits, sharing the width as an `HStack` does; otherwise two to a row.
+/// `ViewThatFits` does the same, but never settles when the card is laid out in a hosted window.
+private struct WrappingButtonRow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? oneRowWidth(ideals)
+        let rows = rows(ideals, width: width)
+        let height = rows.map { row in row.map { ideals[$0].height }.max() ?? 0 }.reduce(0, +)
+        return CGSize(width: width, height: height + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        var top = bounds.minY
+        for row in rows(ideals, width: bounds.width) {
+            let widths = shares(row.map { ideals[$0].width }, of: bounds.width)
+            let height = row.map { ideals[$0].height }.max() ?? 0
+            var leading = bounds.minX
+            for (index, width) in zip(row, widths) {
+                subviews[index].place(at: CGPoint(x: leading, y: top),
+                                      proposal: ProposedViewSize(width: width, height: height))
+                leading += width + spacing
+            }
+            top += height + spacing
+        }
+    }
+
+    private func oneRowWidth(_ ideals: [CGSize]) -> CGFloat {
+        ideals.map(\.width).reduce(0, +) + spacing * CGFloat(max(ideals.count - 1, 0))
+    }
+
+    private func rows(_ ideals: [CGSize], width: CGFloat) -> [[Int]] {
+        let all = Array(ideals.indices)
+        if oneRowWidth(ideals) <= width { return [all] }
+        return stride(from: 0, to: all.count, by: 2).map { Array(all[$0 ..< min($0 + 2, all.count)]) }
+    }
+
+    /// Equal shares, except that a button wider than its share keeps its own width.
+    private func shares(_ ideals: [CGFloat], of width: CGFloat) -> [CGFloat] {
+        var left = width - spacing * CGFloat(max(ideals.count - 1, 0))
+        var count = CGFloat(ideals.count)
+        var result = ideals
+        for index in ideals.indices.sorted(by: { ideals[$0] > ideals[$1] }) {
+            result[index] = max(ideals[index], left / count)
+            left -= result[index]
+            count -= 1
+        }
+        return result
     }
 }
 

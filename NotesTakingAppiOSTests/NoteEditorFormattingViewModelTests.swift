@@ -34,7 +34,7 @@ struct NoteEditorFormattingViewModelTests {
             drafts: EditorDraftUseCase(repository: drafts, identity: identity),
             send: repo.map { SyncEditorNote(repository: $0, load: reconcile, identity: identity) },
             loader: latest.map { LoadEditorNote(repository: $0, identity: identity) },
-            formulaService: formulaService, highlighter: FakeCodeHighlighter(), onBack: {}
+            formulaService: formulaService, highlighter: FakeCodeHighlighter(), diagrams: .fake(), onBack: {}
         )
     }
 

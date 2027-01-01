@@ -16,7 +16,7 @@ extension NoteEditorFormattingViewModelTests {
             drafts: EditorDraftUseCase(repository: NECovDraftRepository(), identity: linkIdentity),
             loader: LoadEditorNote(repository: repository, identity: linkIdentity),
             formulaService: NativeFormulaService(),
-            highlighter: FakeCodeHighlighter(), onOpenNote: onOpenNote, onBack: {}
+            highlighter: FakeCodeHighlighter(), diagrams: .fake(), onOpenNote: onOpenNote, onBack: {}
         )
     }
 

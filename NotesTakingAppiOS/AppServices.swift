@@ -12,6 +12,7 @@ final class AppServices {
     let itemChanger: ItemChanging
     let collectionsRepository: CollectionsRepository
     private let codeHighlighter = JavaScriptCodeHighlighter()
+    private let diagrams = DiagramEngines(renderer: JavaScriptDiagramRenderer(), files: TemporaryDiagramFiles())
     private var editorNotes: (any EditorNoteRepository)?
     private var editorDrafts: (any EditorDraftRepository)?
     private var editorSync: (any NoteSyncRepository)?
@@ -124,6 +125,7 @@ final class AppServices {
             load: load,
             formulaService: NativeFormulaService(),
             highlighter: codeHighlighter,
+            diagrams: diagrams,
             drafts: EditorDraftUseCase(repository: editorDrafts, identity: identity),
             sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) },
             linkCandidates: LoadLinkCandidates(repository: noteTitleRepository, identity: identity)

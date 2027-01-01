@@ -21,7 +21,7 @@ struct NoteEditorCodeViewModelTests {
         )
         let model = EditorViewModel(note: note, drafts: EditorDraftUseCase(repository: drafts, identity: identity),
                                     formulaService: NativeFormulaService(),
-                                    highlighter: FakeCodeHighlighter(), onBack: {})
+                                    highlighter: FakeCodeHighlighter(), diagrams: .fake(), onBack: {})
         await model.load()
         return model
     }
@@ -182,7 +182,7 @@ struct NoteEditorCodeViewModelTests {
             drafts: EditorDraftUseCase(repository: NECovDraftRepository(), identity: identity),
             send: SyncEditorNote(repository: service, load: loader, identity: identity),
             loader: loader, onSessionEnded: {}, onSaved: {},
-            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: {}
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), diagrams: .fake(), onBack: {}
         )
         await model.load()
         return model

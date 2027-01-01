@@ -33,7 +33,8 @@ struct NoteEditorActionsCoverageTests {
             items: items,
             onSessionEnded: onSessionEnded,
             onSaved: onSaved,
-            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(), onBack: onBack
+            formulaService: NativeFormulaService(), highlighter: FakeCodeHighlighter(),
+            diagrams: .fake(), onBack: onBack
         )
         return (model, items)
     }

@@ -13,6 +13,7 @@ typealias ReviewStateTable = [String: @MainActor () -> AnyView]
         editorCodeReviewState,
         editorFormulaReviewState,
         editorLinkReviewState,
+        editorMermaidReviewState,
         editorReviewState,
         folderCollectionsReviewState,
         foldersTreeReviewState,

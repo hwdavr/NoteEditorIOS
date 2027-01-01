@@ -9,10 +9,30 @@ final class EditorMermaidJourneyTests: EditorJourneyTestCase {
         ["id": id, "type": "mermaid", "children": [["text": text, "marks": []]], "checked": false]
     }
 
-    // state:mermaid-source-empty-keyboard state:mermaid-template-confirm mermaid-diagrams#AC-001
+    // mermaid-diagrams#AC-030 state:mermaid-source-keyboard keyboard-open:mermaid_source keyboard-dismiss:mermaid_source
+    func testSwipingDownClosesTheKeyboardFromADiagramAndPutsTheToolbarBack() throws {
+        try open(try codeItem([paragraph("p1", "Intro"), diagram("m1", flowchart)]))
+        let add = app.buttons["editor_tool_add"]
+        XCTAssertTrue(add.appears(within: 10))
+        let closedBottom = add.frame.maxY
+        sourceField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No software keyboard")
+        let keyboard = shownKeyboard()
+        XCTAssertTrue(app.buttons["editor_tool_undo"].frame.maxY <= keyboard.frame.minY, "No toolbar above it")
+
+        // Drag from the text above the diagram down across the keyboard to the bottom edge of the screen.
+        textField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
+            forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "The keyboard stayed open")
+        XCTAssertEqual(add.frame.maxY, closedBottom, accuracy: 1, "The toolbar did not go back down")
+        XCTAssertEqual(sourceField.value as? String, flowchart, "Closing the keyboard changed the source")
+    }
+
+    // state:mermaid-source-empty-keyboard mermaid-diagrams#AC-001
     // mermaid-diagrams#AC-002 mermaid-diagrams#AC-007 mermaid-diagrams#AC-014 mermaid-diagrams#AC-030
     // mermaid-diagrams#AC-031 mermaid-diagrams#AC-032 note-editor#AC-029 note-editor#AC-030 note-editor#AC-041
-    // note-editor#AC-163 keyboard-open:mermaid_source keyboard-dismiss:mermaid_source
+    // note-editor#AC-163
     func testADiagramIsAddedFilledSavedAndReopened() throws {
         try open(try codeItem([paragraph("p1", "Intro")]))
         tapEndOfFirstLine(textField)
@@ -53,6 +73,26 @@ final class EditorMermaidJourneyTests: EditorJourneyTestCase {
         try reopenWhatTheServerStored(expecting: flowchart + "\nB --> A")
     }
 
+    // state:mermaid-body-keyboard mermaid-diagrams#AC-002
+    func testTheToolbarStaysAboveTheKeyboardWhileTheTextBesideADiagramIsTyped() throws {
+        try open(try codeItem([paragraph("p1", "Intro"), diagram("m1", flowchart)]))
+        tapEndOfFirstLine(textField)
+        let keyboard = shownKeyboard()
+        XCTAssertTrue(textField.frame.maxY <= keyboard.frame.minY, "The keyboard covers the text")
+        XCTAssertTrue(app.buttons["editor_tool_add"].frame.maxY <= keyboard.frame.minY, "No toolbar above it")
+        XCTAssertTrue(app.buttons["editor_tool_add"].isEnabled, "Add is off in body text")
+    }
+
+    // state:mermaid-title-keyboard mermaid-diagrams#AC-002
+    func testTheToolbarLeavesWhileTheTitleOfANoteWithADiagramIsTyped() throws {
+        try open(try codeItem([paragraph("p1", "Intro"), diagram("m1", flowchart)]))
+        let title = app.textFields["editor_title"]
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let keyboard = shownKeyboard()
+        XCTAssertTrue(title.frame.maxY <= keyboard.frame.minY, "The keyboard covers the title")
+        XCTAssertFalse(app.buttons["editor_tool_undo"].exists, "The toolbar stays over a focused title")
+    }
+
     /// A new launch that is served the content the app last sent, so nothing local can stand in for it.
     private func reopenWhatTheServerStored(expecting source: String) throws {
         let sent = patchReceipts.compactMap { (try? jsonObject($0.body))?["content"] as? String }
@@ -67,7 +107,7 @@ final class EditorMermaidJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(textField.value as? String, "Intro")
     }
 
-    // state:mermaid-options state:mermaid-options-empty mermaid-diagrams#AC-018 mermaid-diagrams#AC-019
+    // mermaid-diagrams#AC-018 mermaid-diagrams#AC-019
     // mermaid-diagrams#AC-020
     func testOptionsCopyTheSourceAndDeleteTheDiagram() throws {
         try open(try codeItem([paragraph("p1", "Intro"), diagram("m1", flowchart), diagram("m2", "")]))
@@ -135,5 +175,66 @@ final class EditorMermaidJourneyTests: EditorJourneyTestCase {
         XCTAssertFalse(app.buttons["mermaid_template_flowchart"].exists, "A kept draft offers a starter")
         app.buttons["mermaid_draft_copy"].tap()
         XCTAssertTrue(element("code_copied").appears(within: 5), "Copied is not shown")
+    }
+
+    // mermaid-diagrams#AC-003 mermaid-diagrams#AC-004
+    func testADiagramChartAndItsViewerAreDarkWhenTheDeviceIsDark() throws {
+        setDeviceTheme(.dark)
+        try open(try codeItem([paragraph("p1", "Intro"), diagram("m1", flowchart)]))
+        XCTAssertTrue(sourceField.appears(within: 10))
+        app.buttons["mermaid_view_chart"].tap()
+        XCTAssertTrue(element("mermaid_chart_canvas").appears(within: 15), "No chart was drawn")
+        assertScreenIsDark("diagram-chart", in: app)
+        app.buttons["mermaid_fullscreen"].tap()
+        XCTAssertTrue(element("mermaid_viewer_canvas").appears(within: 10), "No viewer")
+        assertScreenIsDark("diagram-viewer", in: app)
+    }
+
+    // mermaid-diagrams#AC-003 mermaid-diagrams#AC-004
+    // mermaid-diagrams#AC-005 mermaid-diagrams#AC-011 mermaid-diagrams#AC-013 mermaid-diagrams#AC-033 TC-US-2-PLATFORM
+    func testADiagramIsViewedZoomedCopiedAndSharedWithoutChangingTheNote() throws {
+        try open(try codeItem([paragraph("p1", "Intro"), diagram("m1", flowchart)]))
+        XCTAssertTrue(sourceField.appears(within: 10))
+
+        app.buttons["mermaid_view_chart"].tap()
+        XCTAssertTrue(element("mermaid_chart_canvas").appears(within: 15), "No chart was drawn")
+        XCTAssertTrue(element("mermaid_chart_canvas").label.contains("Start"), "The chart lost its labels")
+        app.buttons["mermaid_fullscreen"].tap()
+        XCTAssertTrue(element("mermaid_viewer_canvas").appears(within: 10), "No viewer")
+
+        let zoom = element("mermaid_zoom_value")
+        XCTAssertEqual(zoom.label, "100%")
+        app.buttons["mermaid_zoom_in"].tap()
+        XCTAssertEqual(zoom.label, "125%")
+        app.buttons["mermaid_zoom_out"].tap()
+        app.buttons["mermaid_zoom_out"].tap()
+        XCTAssertEqual(zoom.label, "80%")
+        app.buttons["mermaid_fit"].tap()
+        XCTAssertNotEqual(zoom.label, "80%", "Fit did not change the zoom")
+        let fitted = zoom.label
+
+        app.buttons["mermaid_copy_source"].tap()
+        XCTAssertTrue(element("code_copied").appears(within: 5), "Copied is not shown")
+
+        app.buttons["mermaid_share_svg"].tap()
+        let sheet = element("ActivityListView")
+        XCTAssertTrue(sheet.appears(within: 10), "No share sheet")
+        XCTAssertTrue(textElement(containing: "diagram-").appears(within: 5), "The sheet holds no SVG file")
+        app.buttons["header.closeButton"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "The share sheet stayed")
+        XCTAssertEqual(zoom.label, fitted, "Cancelling the share moved the diagram")
+
+        app.buttons["mermaid_viewer_back"].tap()
+        XCTAssertTrue(element("mermaid_chart_canvas").appears(within: 10), "Back did not return to the chart")
+        XCTAssertTrue(patchReceipts.isEmpty, "Viewing wrote the note")
+
+        // The pasteboard holds the exact source: pasting it into the text line shows it.
+        tapEndOfFirstLine(textField)
+        _ = shownKeyboard()
+        textField.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"]
+        XCTAssertTrue(paste.appears(within: 5), "No Paste action")
+        paste.tap()
+        XCTAssertEqual(textField.value as? String, "Intro" + flowchart)
     }
 }

@@ -68,11 +68,16 @@ private struct CodeBlockPresentation: ViewModifier {
     var bodyFocused: Binding<Bool>
     let dismissKeyboard: () -> Void
 
+    private var viewerShown: Binding<Bool> {
+        Binding(get: { model.state.diagrams.viewer != nil }, set: { if !$0 { model.closeViewer() } })
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: model.state.codeSheet != nil) { _, shown in if shown { dismissKeyboard() } }
             .onChange(of: model.state.languageSheet != nil) { _, shown in if shown { dismissKeyboard() } }
             .onChange(of: model.state.keyboardRequest) { _, _ in bodyFocused.wrappedValue = true }
+            .fullScreenCover(isPresented: viewerShown) { DiagramViewer(model: model) }
             .overlay {
                 if let block = model.state.codeSheet { CodeOptionsOverlay(model: model, block: block) }
                 if let block = model.state.languageSheet { CodeLanguageOverlay(model: model, block: block) }

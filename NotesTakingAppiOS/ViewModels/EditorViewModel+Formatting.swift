@@ -218,7 +218,10 @@ extension EditorViewModel {
         let body = state.body
         guard let (result, selection) = forward ? history.redo(body) : history.undo(body) else { return }
         edit(title: state.title, body: result, change: BodyChange(selection: selection, typingOverride: nil))
-        if state.focusedPart != nil { state.focusedPart = result.part(containing: selection.start)?.id }
+        if state.focusedPart != nil {
+            state.focusedPart = result.part(containing: selection.start)?.id
+            if let id = state.focusedPart { state.diagrams.chosen[id] = nil }
+        }
     }
 
     func openFormatRow() {

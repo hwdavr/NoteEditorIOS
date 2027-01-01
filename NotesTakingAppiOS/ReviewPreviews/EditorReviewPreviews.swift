@@ -114,7 +114,9 @@ struct EditorReviewFixture {
                 collections: SheetReviewCollections(mode: folders),
                 onSessionEnded: { _ in }
             ),
-            formulaService: formulaService, highlighter: JavaScriptCodeHighlighter(), onBack: {}
+            formulaService: formulaService, highlighter: JavaScriptCodeHighlighter(),
+            diagrams: DiagramEngines(renderer: JavaScriptDiagramRenderer(), files: TemporaryDiagramFiles()),
+            onBack: {}
         )
     }
 }

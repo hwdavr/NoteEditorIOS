@@ -7,12 +7,17 @@ struct CodeRange: Codable, Equatable, Sendable {
     var start: Int
     var end: Int
     var language: String?
+    /// A Mermaid diagram rather than code; it has no language.
+    var diagram = false
+
+    /// `diagram` is not a key: a stored draft keeps diagrams in a list of their own, so a code block keeps its shape.
+    private enum CodingKeys: String, CodingKey { case id, start, end, language }
 
     /// The language a new block stores.
     static let plainText = "plaintext"
 
     func shifted(by delta: Int) -> CodeRange {
-        CodeRange(id: id, start: start + delta, end: end + delta, language: language)
+        CodeRange(id: id, start: start + delta, end: end + delta, language: language, diagram: diagram)
     }
 
     func holds(_ offset: Int) -> Bool { offset >= start && offset <= end }
@@ -148,31 +153,53 @@ extension StyledText {
         )
     }
 
-    /// An empty code block for the Code tile: in place of a blank line, else after the last line the cursor or
+    /// An empty code block for the Code tile, or an empty diagram for the Mermaid tile: in place of a blank line, else after the last line the cursor or
     /// selection touches, opening it first when it is a closed toggle. A cursor in code puts the block after that one.
-    func insertingCodeBlock(_ selection: TextSelection, id: String) -> BodyEdit {
+    func insertingCodeBlock(_ selection: TextSelection, id: String, diagram: Bool = false) -> BodyEdit {
         let range = selection.clamped(to: length)
         let last = range.isCollapsed ? range.start : max(range.end - 1, range.start)
         let inside = code(containing: last)
         let start = lineStart(of: last)
         let end = inside?.end ?? lineRange(from: start).upperBound
         if range.isCollapsed && inside == nil && start == end {
-            let new = CodeRange(id: id, start: start, end: start, language: CodeRange.plainText)
+            let new = newBlock(id, at: start, diagram: diagram)
             let body = StyledText(text: text, spans: spans, formulas: formulas, links: links, blocks: blocks,
                                   codes: codes + [new])
             return BodyEdit(text: body, selection: .caret(start))
         }
         let closed = blocks.contains { $0.start == start && $0.type == .toggle && !$0.isOpen }
         let open = closed ? togglingOpen(at: start) : self
-        let new = CodeRange(id: id, start: end + 1, end: end + 1, language: CodeRange.plainText)
+        let new = newBlock(id, at: end + 1, diagram: diagram)
         let moved = codes.map { $0.start > end ? $0.shifted(by: 1) : $0 }
         return BodyEdit(text: open.splicing(at: end, removing: 0, inserting: "\n", codes: moved + [new]),
                         selection: .caret(end + 1))
     }
 
+    private func newBlock(_ id: String, at offset: Int, diagram: Bool) -> CodeRange {
+        CodeRange(id: id, start: offset, end: offset, language: diagram ? nil : CodeRange.plainText, diagram: diagram)
+    }
+
+    /// The block with all of its text replaced and the cursor after it; `nil` when there is no such block or it
+    /// already holds that text.
+    func replacingBlockSource(_ id: String, with source: String) -> BodyEdit? {
+        guard let block = code(id: id), codeText(block) != source else { return nil }
+        let end = block.start + source.utf16.count
+        let delta = end - block.end
+        let changed = codes.map { code in
+            if code.id == id {
+                var grown = code
+                grown.end = end
+                return grown
+            }
+            return code.start > block.end ? code.shifted(by: delta) : code
+        }
+        let text = splicing(at: block.start, removing: block.end - block.start, inserting: source, codes: changed)
+        return BodyEdit(text: text, selection: .caret(end))
+    }
+
     /// The block in another language; `nil` when there is no such block or it already stores that name.
     func settingCodeLanguage(_ id: String, _ language: String) -> StyledText? {
-        guard let block = code(id: id), block.language != language else { return nil }
+        guard let block = code(id: id), !block.diagram, block.language != language else { return nil }
         let changed = codes.map { code in
             var code = code
             if code.id == id { code.language = language }
@@ -240,5 +267,24 @@ extension StyledText {
               !blocks.contains(where: { $0.start == part.end }) else { return nil }
         let moved = codes.map { $0.start > part.end ? $0.shifted(by: -1) : $0 }
         return BodyEdit(text: splicing(at: part.end, removing: 1, inserting: "", codes: moved), selection: selection)
+    }
+}
+
+/// The four starters of a diagram (mermaid-diagrams#AC-002).
+enum MermaidTemplate: CaseIterable, Sendable {
+    case flowchart, sequence, classDiagram, state
+
+    var source: String {
+        switch self {
+        case .flowchart: "flowchart TD\nA[Start]\nB[Finish]\nA --> B"
+        case .sequence: "sequenceDiagram\nparticipant A\nparticipant B\nA->>B: Hello"
+        case .classDiagram: "classDiagram\nclass A\nclass B\nA --> B"
+        case .state: "stateDiagram-v2\nstate A\nstate B\n[*] --> A\nA --> B"
+        }
+    }
+
+    /// A starter replaces nothing the user wrote: the source is empty or is still one of the starters.
+    static func replaceableWithoutAsking(_ source: String) -> Bool {
+        source.isEmpty || allCases.contains { $0.source.utf16.elementsEqual(source.utf16) }
     }
 }

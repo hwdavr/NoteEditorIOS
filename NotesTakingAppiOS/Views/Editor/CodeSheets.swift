@@ -8,21 +8,25 @@ struct CodeOptionsOverlay: View {
 
     var body: some View {
         let deletes = model.formatEnabled
+        let diagram = model.shownBody.code(id: block)?.diagram == true
         // The grabber and heading above the rows and the home-indicator band below them.
         BottomSheetOverlay(height: 84 + 52 * (deletes ? 2 : 1) + 34, scrim: ThemeColors.scrim,
                            onDismiss: model.dismissCodeOptions, content: {
             VStack(spacing: 0) {
                 let empty = model.codeText(block)?.isEmpty != false
                 ItemSheetHeading(
-                    title: Text(CodeLanguage(stored: model.shownBody.code(id: block)?.language).title),
-                    subtitle: Text("editor_code_options_label")
+                    title: diagram ? Text("editor_mermaid_title")
+                        : Text(CodeLanguage(stored: model.shownBody.code(id: block)?.language).title),
+                    subtitle: Text(diagram ? "editor_mermaid_options_label" : "editor_code_options_label")
                 )
                 .accessibilityIdentifier("code_options_heading")
-                SheetOptionRow("doc.on.doc", "editor_copy_label", "code_option_copy", action: copy)
+                SheetOptionRow("doc.on.doc", "editor_copy_label", diagram ? "mermaid_option_copy" : "code_option_copy",
+                               action: copy)
                     .disabled(empty)
                     .opacity(empty ? 0.38 : 1)
                 if deletes {
-                    SheetOptionRow("trash", "editor_code_delete", "code_option_delete", tint: ThemeColors.error) {
+                    SheetOptionRow("trash", "editor_code_delete", diagram ? "mermaid_option_delete" : "code_option_delete",
+                                   tint: ThemeColors.error) {
                         model.removeCode(block)
                     }
                 }
@@ -30,7 +34,7 @@ struct CodeOptionsOverlay: View {
             .padding(.horizontal, 16)
             .padding(.top, 26)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("code_options_sheet")
+            .accessibilityIdentifier(diagram ? "mermaid_options_sheet" : "code_options_sheet")
         })
     }
 

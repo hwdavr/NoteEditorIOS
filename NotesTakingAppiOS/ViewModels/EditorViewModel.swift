@@ -97,6 +97,13 @@ struct EditorState {
     var languageSheet: String?
     var highlights: [String: CodeHighlight] = [:]
     var copiedBlock: String?
+    /// A starter waiting for the user to agree that it replaces their diagram source.
+    var pendingTemplate: PendingTemplate?
+}
+
+struct PendingTemplate: Equatable, Sendable {
+    let block: String
+    let template: MermaidTemplate
 }
 
 /// Writes every edit to the local draft first, then synchronizes it; see `EditorViewModel+Sync`.

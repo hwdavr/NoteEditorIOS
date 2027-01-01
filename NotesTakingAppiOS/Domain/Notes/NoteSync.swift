@@ -47,7 +47,7 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
 
 extension DraftText: Codable {
     private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks
-        case bodyBlocks = "bodyItems", bodyCodes }
+        case bodyBlocks = "bodyItems", bodyCodes, bodyMermaids }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -66,8 +66,18 @@ extension DraftText: Codable {
             StyledText.blocksAreValid($0, text: body)
         }
         // As for links, invalid ranges fail closed, so a code block is never silently turned into text.
-        bodyCodes = try Self.positioned(container, .bodyCodes, "Invalid code positions") {
-            StyledText.codesAreValid($0, text: body)
+        let codes: [CodeRange] = try Self.positioned(container, .bodyCodes, "Invalid code positions") { _ in true }
+        let mermaids: [CodeRange] = try Self.positioned(container, .bodyMermaids, "Invalid diagram positions") {
+            $0.allSatisfy { $0.language == nil }
+        }
+        bodyCodes = (codes + mermaids.map { range in
+            var range = range
+            range.diagram = true
+            return range
+        }).sorted { $0.start < $1.start }
+        guard StyledText.codesAreValid(bodyCodes, text: body) else {
+            throw DecodingError.dataCorruptedError(forKey: .bodyCodes, in: container,
+                                                   debugDescription: "Invalid code positions")
         }
     }
 
@@ -92,7 +102,10 @@ extension DraftText: Codable {
         if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
         if !bodyLinks.isEmpty { try container.encode(bodyLinks, forKey: .bodyLinks) }
         if !bodyBlocks.isEmpty { try container.encode(bodyBlocks, forKey: .bodyBlocks) }
-        if !bodyCodes.isEmpty { try container.encode(bodyCodes, forKey: .bodyCodes) }
+        let codes = bodyCodes.filter { !$0.diagram }
+        let mermaids = bodyCodes.filter(\.diagram)
+        if !codes.isEmpty { try container.encode(codes, forKey: .bodyCodes) }
+        if !mermaids.isEmpty { try container.encode(mermaids, forKey: .bodyMermaids) }
     }
 }
 

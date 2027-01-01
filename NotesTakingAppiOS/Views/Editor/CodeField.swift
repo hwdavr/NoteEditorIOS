@@ -21,13 +21,14 @@ struct CodeField: UIViewRepresentable {
     var label = ""
     /// The colored ranges of `text`.
     var tokens: [CodeToken] = []
+    var identifier = "code_block_input"
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> CodeScrollView {
         let view = CodeScrollView()
         view.textView.delegate = context.coordinator
-        view.textView.accessibilityIdentifier = "code_block_input"
+        view.textView.accessibilityIdentifier = identifier
         return view
     }
 
@@ -45,7 +46,16 @@ struct CodeField: UIViewRepresentable {
             onBackspaceAtStart()
             return true
         }
-        textView.isEditable = editable
+        if !editable && textView.isFirstResponder {
+            // Giving up the keyboard inside a view update sends SwiftUI into a loop, so it is done after it.
+            DispatchQueue.main.async { [weak textView, weak coordinator] in
+                guard coordinator?.parent.editable == false else { return }
+                textView?.resignFirstResponder()
+                textView?.isEditable = false
+            }
+        } else {
+            textView.isEditable = editable
+        }
         textView.accessibilityLabel = label
         if !textView.isComposing {
             coordinator.render(in: view)

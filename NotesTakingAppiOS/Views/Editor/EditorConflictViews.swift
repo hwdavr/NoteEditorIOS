@@ -79,7 +79,8 @@ struct EditorDialog: View {
                 .frame(maxWidth: actions.count > 1 ? .infinity : 108, minHeight: 48)
                 .foregroundStyle(primary ? ThemeColors.onPrimary
                                  : action.destructive ? ThemeColors.error : ThemeColors.textPrimary)
-                .background(primary ? ThemeColors.primary : AppColors.gray, in: RoundedRectangle(cornerRadius: 8))
+                .background(primary ? action.destructive ? ThemeColors.error : ThemeColors.primary : AppColors.gray,
+                            in: RoundedRectangle(cornerRadius: 8))
         }
         .accessibilityIdentifier(action.id)
     }
@@ -108,7 +109,9 @@ struct ConflictDraftView: View {
                     } else {
                         // Each run of text and each block has its own selection.
                         ForEach(draftBody.parts) { part in
-                            if let code = part.code {
+                            if let code = part.code, code.diagram {
+                                diagramCard(code)
+                            } else if let code = part.code {
                                 card(code)
                             } else {
                                 text(draftBody.slice(part.range)).textSelection(.enabled)
@@ -149,13 +152,30 @@ struct ConflictDraftView: View {
         let language = CodeLanguage(stored: range.language)
         return CodeCard(code: code, language: language, copied: model.state.copiedBlock == range.id,
                         showOptions: { model.showCodeOptions(range.id) }, field: { metrics in
-            CodeField(text: code, selection: nil, editable: false, size: metrics.size,
-                      lineHeight: metrics.lineHeight, focused: .constant(false),
-                      onEdit: { _, _, _ in /* Read-only: the draft is only shown here. */ },
-                      onSelection: { _ in /* Read-only: no cursor to follow. */ },
-                      label: CodeCardText.name(language),
-                      tokens: model.codeTokens(range.id, over: code))
+            readOnlyField(code, metrics: metrics, label: CodeCardText.name(language),
+                          tokens: model.codeTokens(range.id, over: code))
         })
+    }
+
+    private func diagramCard(_ range: CodeRange) -> some View {
+        let source = draftBody.codeText(range)
+        return MermaidDraftCard(source: source, copied: model.state.copiedBlock == range.id, copy: {
+            UIPasteboard.general.setItems([[UTType.plainText.identifier: source]], options: [.localOnly: true])
+            model.codeCopied(range.id)
+        }, field: { metrics in
+            readOnlyField(source, metrics: metrics, label: String(localized: "editor_mermaid_title"),
+                          identifier: "mermaid_draft_source")
+        })
+    }
+
+    /// The draft is only shown here: its fields take no cursor and report no change.
+    private func readOnlyField(
+        _ text: String, metrics: CodeMetrics, label: String, identifier: String = "code_block_input",
+        tokens: [CodeToken] = []
+    ) -> CodeField {
+        CodeField(text: text, selection: nil, editable: false, size: metrics.size, lineHeight: metrics.lineHeight,
+                  focused: .constant(false), onEdit: { _, _, _ in /* Read-only. */ },
+                  onSelection: { _ in /* Read-only. */ }, label: label, tokens: tokens, identifier: identifier)
     }
 
     /// Kept off other devices: the text is the user's unsaved note content.

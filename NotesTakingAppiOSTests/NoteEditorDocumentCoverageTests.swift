@@ -27,6 +27,7 @@ struct NoteEditorDocumentCoverageTests {
     }
 
     /// note-editor#AC-040 note-editor#AC-133 note-editor#AC-183 note-editor#AC-185 code-blocks#AC-029
+    /// mermaid-diagrams#AC-010 mermaid-diagrams#AC-036 mermaid-diagrams#AC-037 note-editor#AC-028
     @Test func storedContentClassificationMatchesTheSharedScenario() throws {
         let scenario = try SharedScenario.load("note-editor-content-classification.json")
         let cases = try #require(scenario.json["cases"] as? [[String: Any]])
@@ -47,6 +48,14 @@ struct NoteEditorDocumentCoverageTests {
                 let reread = NoteDocument(content: try document.saving(document.styledText))
                 #expect(reread?.paragraphs.map(\.block) == expected, "saved types of \(name)")
             }
+            if let diagrams = entry["diagrams"] as? [Int] {
+                let document = try #require(parsed)
+                #expect(Self.diagrams(document) == diagrams, "diagrams of \(name)")
+                let reread = try #require(NoteDocument(content: try document.saving(document.styledText)))
+                #expect(Self.diagrams(reread) == diagrams, "saved diagrams of \(name)")
+                #expect(reread.paragraphs.map(\.id) == document.paragraphs.map(\.id), "identities of \(name)")
+                #expect(reread.paragraphs.map(\.text) == document.paragraphs.map(\.text), "source of \(name)")
+            }
             if let links = entry["links"] as? [[[String: String]]] {
                 #expect(parsed?.paragraphs.map(Self.links) == links.map(Self.expectedLinks), "links of \(name)")
                 let document = try #require(parsed)
@@ -59,6 +68,10 @@ struct NoteEditorDocumentCoverageTests {
                 #expect(parsed.paragraphs.allSatisfy { $0.spans.isEmpty }, "unmarked \(name)")
             }
         }
+    }
+
+    private static func diagrams(_ document: NoteDocument) -> [Int] {
+        document.paragraphs.indices.filter { document.paragraphs[$0].code?.diagram == true }
     }
 
     /// `types` lists each line's stored type, null for body text; without it a listed tick still means a to-do.

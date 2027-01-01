@@ -173,7 +173,7 @@ private struct EditorContent: View {
                 .padding(.top, compact ? 4 : 7)
                 .padding(.bottom, compact && toolbar ? 4 : 0)
                 if toolbar && model.blocksPanelShown {
-                    EditorBlocksPanel(onPick: model.setBlockType, onCode: model.insertCode)
+                    EditorBlocksPanel(onPick: model.setBlockType, onSource: { model.insertCode(diagram: $0) })
                 }
             }
         }
@@ -190,6 +190,7 @@ private struct EditorContent: View {
             ])
         }
         guard model.state.phase == .ready else { return nil }
+        if model.state.pendingTemplate != nil && model.formatEnabled { return templateDialog }
         if model.state.saveError {
             return EditorDialog(title: "editor_save_error_title", message: "editor_draft_kept", centered: true,
                                 actions: [
@@ -210,6 +211,13 @@ private struct EditorContent: View {
             ])
         default: return linkDialog
         }
+    }
+
+    private var templateDialog: EditorDialog {
+        EditorDialog(title: "editor_mermaid_replace_title", message: "editor_mermaid_replace_message", actions: [
+            .init("editor_mermaid_cancel", "mermaid_template_cancel", secondary: true, model.cancelTemplate),
+            .init("editor_mermaid_replace", "mermaid_template_replace", destructive: true, model.confirmTemplate)
+        ])
     }
 
     private var linkDialog: EditorDialog? {

@@ -18,7 +18,7 @@ struct EditorSegments: View {
                         if index == 0 || parts[index - 1].code != nil {
                             gap(height: 24) { model.startBodyLine(before: code.id) }
                         }
-                        card(part, code)
+                        if code.diagram { diagramCard(part, code) } else { card(part, code) }
                         if index == parts.count - 1 {
                             gap(height: 160) { model.startBodyLine(after: code.id) }
                         }
@@ -76,6 +76,38 @@ struct EditorSegments: View {
                 label: CodeCardText.name(language), tokens: model.codeTokens(code.id, over: text)
             )
         })
+    }
+
+    private func diagramCard(_ part: BodyPart, _ code: CodeRange) -> some View {
+        let source = model.state.body.codeText(code)
+        return MermaidCard(source: source, copied: model.state.copiedBlock == code.id,
+                           showOptions: { model.showCodeOptions(code.id) },
+                           chooseTemplate: model.formatEnabled ? { choose($0, for: code.id) } : nil,
+                           field: { metrics in
+            CodeField(
+                text: source, selection: model.selection(in: part), editable: model.editable,
+                size: metrics.size, lineHeight: metrics.lineHeight, focused: focus(part.id),
+                onEdit: { model.partChanged(part.id, text: $0, selection: $1, pasted: $2) },
+                onSelection: { model.partSelectionChanged(part.id, $0) },
+                label: String(localized: "editor_mermaid_title"), identifier: "mermaid_source"
+            )
+            .overlay(alignment: .topLeading) {
+                if source.isEmpty {
+                    Text("editor_mermaid_source_hint")
+                        .font(.system(size: metrics.size, design: .monospaced))
+                        .foregroundStyle(ThemeColors.textSecondary)
+                        .frame(height: metrics.lineHeight, alignment: .bottom)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        })
+    }
+
+    /// A word the input method still holds is part of the source before a starter is.
+    private func choose(_ template: MermaidTemplate, for id: String) {
+        UIApplication.shared.sendAction(#selector(UITextView.unmarkText), to: nil, from: nil, for: nil)
+        model.chooseTemplate(template, for: id)
     }
 
     private func text(_ part: BodyPart) -> some View {

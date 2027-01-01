@@ -42,13 +42,37 @@ extension EditorViewModel {
         return TextSelection(start: state.selection.start - part.start, end: state.selection.end - part.start)
     }
 
-    /// The Code tile: the panel closes and the new block takes the cursor, with the keyboard shown.
-    func insertCode() {
+    /// The Code or Mermaid tile: the panel closes and the new block takes the cursor, with the keyboard shown.
+    func insertCode(diagram: Bool = false) {
         defer { showBlocksPanel(false) }
         guard formatEnabled else { return }
-        let edit = state.body.insertingCodeBlock(state.selection, id: UUID().uuidString)
+        let edit = state.body.insertingCodeBlock(state.selection, id: UUID().uuidString, diagram: diagram)
         applyBlockEdit(edit)
         requestKeyboard()
+    }
+
+    /// A starter chosen for a diagram. Source the user wrote is replaced only after they confirm it.
+    func chooseTemplate(_ template: MermaidTemplate, for id: String) {
+        guard formatEnabled, let block = state.body.code(id: id), block.diagram else { return }
+        if MermaidTemplate.replaceableWithoutAsking(state.body.codeText(block)) {
+            replaceSource(id, with: template.source)
+        } else {
+            state.pendingTemplate = PendingTemplate(block: id, template: template)
+        }
+    }
+
+    func confirmTemplate() {
+        guard let pending = state.pendingTemplate else { return }
+        state.pendingTemplate = nil
+        if formatEnabled { replaceSource(pending.block, with: pending.template.source) }
+    }
+
+    func cancelTemplate() { state.pendingTemplate = nil }
+
+    /// One undo step of its own.
+    private func replaceSource(_ id: String, with source: String) {
+        guard let edit = state.body.replacingBlockSource(id, with: source) else { return }
+        applyBlockEdit(edit)
     }
 
     func removeCode(_ id: String) {
@@ -147,6 +171,7 @@ extension EditorViewModel {
     private func staleRange() -> CodeRange? {
         let body = shownBody
         return body.codes.first { range in
+            if range.diagram { return false }
             let known = state.highlights[range.id]
             return known?.language != CodeLanguage(stored: range.language)
                 || known?.code.utf16.elementsEqual(body.codeText(range).utf16) != true

@@ -18,8 +18,9 @@ struct NoteDocument: Equatable, Sendable {
         let code: Code?
 
         struct Code: Equatable, Sendable {
-            /// `nil` for a block stored without a language.
+            /// `nil` for a block stored without a language, and for a diagram.
             let language: String?
+            var diagram = false
         }
 
         init(
@@ -53,7 +54,7 @@ struct NoteDocument: Equatable, Sendable {
         for paragraph in paragraphs {
             if let code = paragraph.code, let id = paragraph.id {
                 codes.append(CodeRange(id: id, start: offset, end: offset + paragraph.text.utf16.count,
-                                       language: code.language))
+                                       language: code.language, diagram: code.diagram))
             }
             if let block = paragraph.block { blocks.append(block.moved(to: offset)) }
             links += paragraph.links.map { $0.shifted(by: offset) }
@@ -207,9 +208,11 @@ struct NoteDocument: Equatable, Sendable {
         return try encodedString(id, using: encoder)
     }
 
-    /// A code block of one run of unmarked text; anything else that saving would lose fails closed.
-    private static func codeParagraph(_ block: [String: Any]) -> Paragraph? {
-        guard Set(block.keys).isSubset(of: ["id", "type", "language", "children", "checked"]),
+    /// A code block or diagram of one run of unmarked text; anything else that saving would lose fails closed. A
+    /// diagram has no language.
+    private static func codeParagraph(_ block: [String: Any], diagram: Bool) -> Paragraph? {
+        let keys: Set = ["id", "type", "children", "checked"]
+        guard Set(block.keys).isSubset(of: diagram ? keys : keys.union(["language"])),
               let id = block["id"] as? String, !id.isEmpty,
               flag(block, "checked", default: false) == false,
               block["language"] == nil || block["language"] is String,
@@ -217,11 +220,14 @@ struct NoteDocument: Equatable, Sendable {
               Set(children[0].keys).isSubset(of: ["text", "marks"]),
               let text = children[0]["text"] as? String,
               children[0]["marks"] == nil || (children[0]["marks"] as? [Any])?.isEmpty == true else { return nil }
-        return Paragraph(id: id, text: text, code: .init(language: block["language"] as? String))
+        return Paragraph(id: id, text: text, code: .init(language: block["language"] as? String, diagram: diagram))
     }
 
     private static func paragraph(_ block: [String: Any], raw: String) -> Paragraph? {
-        if block["type"] as? String == SavedBlock.code { return codeParagraph(block) }
+        let type = block["type"] as? String
+        if type == SavedBlock.code || type == SavedBlock.mermaid {
+            return codeParagraph(block, diagram: type == SavedBlock.mermaid)
+        }
         guard Set(block.keys).isSubset(of: ["id", "type", "children", "checked", "expanded"]),
               let id = block["id"] as? String, !id.isEmpty,
               let kind = lineKind(block),
@@ -332,6 +338,7 @@ private struct SavedChild: Encodable {
 private struct SavedBlock: Encodable {
     static let paragraph = "paragraph"
     static let code = "code"
+    static let mermaid = "mermaid"
     let id: String
     let type: String
     /// Written for a code block that has one.
@@ -343,7 +350,7 @@ private struct SavedBlock: Encodable {
 
     init(id: String, line: StyledLine) {
         self.id = id
-        type = line.code == nil ? Self.type(of: line) : Self.code
+        type = line.code.map { $0.diagram ? Self.mermaid : Self.code } ?? Self.type(of: line)
         language = line.code?.language
         children = NoteDocument.children(of: line)
         checked = line.block?.checked ?? false

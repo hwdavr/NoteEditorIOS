@@ -35,8 +35,9 @@ private let basicTiles = [
 ]
 
 private let codeTile = "editor_block_code"
+private let mermaidTile = "editor_block_mermaid"
 
-/// Shown so the user knows of them; only Code can be used.
+/// Shown so the user knows of them; only Code and Mermaid can be used.
 private let advancedTiles = [
     BlockTile(identifier: "editor_block_code", label: "editor_block_code",
               icon: "chevron.left.forwardslash.chevron.right"),
@@ -50,7 +51,8 @@ private let advancedTiles = [
 /// The block types the Add tool offers, below the toolbar in the keyboard's place.
 struct EditorBlocksPanel: View {
     let onPick: (BlockType?) -> Void
-    let onCode: () -> Void
+    /// `true` asks for a diagram.
+    let onSource: (Bool) -> Void
 
     var body: some View {
         ScrollView {
@@ -58,7 +60,7 @@ struct EditorBlocksPanel: View {
                 heading("editor_basic_blocks")
                 rows(basicTiles) { _ in true }
                 heading("editor_advanced_blocks")
-                rows(advancedTiles) { $0.identifier == codeTile }
+                rows(advancedTiles) { $0.identifier == codeTile || $0.identifier == mermaidTile }
             }
             .padding(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
         }
@@ -93,7 +95,13 @@ struct EditorBlocksPanel: View {
     }
 
     private func button(_ tile: BlockTile, enabled: Bool) -> some View {
-        Button { if tile.identifier == codeTile { onCode() } else { onPick(tile.type) } } label: {
+        Button {
+            if tile.identifier == codeTile || tile.identifier == mermaidTile {
+                onSource(tile.identifier == mermaidTile)
+            } else {
+                onPick(tile.type)
+            }
+        } label: {
             HStack(spacing: 8) {
                 icon(tile.icon).frame(width: 20, height: 20)
                     .foregroundStyle(ThemeColors.textSecondary).accessibilityHidden(true)

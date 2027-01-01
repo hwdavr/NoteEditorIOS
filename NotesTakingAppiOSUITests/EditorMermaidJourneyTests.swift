@@ -58,6 +58,7 @@ final class EditorMermaidJourneyTests: EditorJourneyTestCase {
         let sent = patchReceipts.compactMap { (try? jsonObject($0.body))?["content"] as? String }
         let content = try XCTUnwrap(sent.last, "Nothing was sent")
         app.terminate()
+        XCTAssertEqual(app.state, XCUIApplication.State.notRunning, "The first launch is still running")
         var item = try noteItem(id: noteSyncID, name: "Snippets", content: content, version: 1)
         item["accessRole"] = "full_access"
         try open(item)

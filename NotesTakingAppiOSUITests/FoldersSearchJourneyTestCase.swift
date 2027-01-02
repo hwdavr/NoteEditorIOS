@@ -78,22 +78,41 @@ class FoldersSearchJourneyTestCase: UITestHTTPTestCase {
     }
 
     /// The more button drawn on the same line as the row: rows sit 37 pt apart, so the nearest button by centre line
-    /// is the row's own button.
+    /// is the row's own button. One snapshot gives every position; asking each element for its frame costs a query.
     func moreButton(for name: String) -> XCUIElement {
-        let target = row(name).frame
-        let buttons = app.buttons.matching(identifier: "folders_tree_more").allElementsBoundByIndex
-        return buttons.min { abs($0.frame.midY - target.midY) < abs($1.frame.midY - target.midY) }
-            ?? app.buttons.element
+        guard let screen = try? app.snapshot() else { return app.buttons.element }
+        var pending: [any XCUIElementSnapshot] = [screen]
+        var rowLine: CGFloat?
+        var buttonLines: [CGFloat] = []
+        while let node = pending.popLast() {
+            if node.elementType == .button {
+                if node.identifier == "folders_tree_more" {
+                    buttonLines.append(node.frame.midY)
+                } else if node.identifier == "folders_tree_row", node.label == name, rowLine == nil {
+                    rowLine = node.frame.midY
+                }
+            }
+            pending.append(contentsOf: node.children.reversed())
+        }
+        guard let line = rowLine,
+              let index = buttonLines.indices.min(by: { abs(buttonLines[$0] - line) < abs(buttonLines[$1] - line) })
+        else { return app.buttons.element }
+        return app.buttons.matching(identifier: "folders_tree_more").element(boundBy: index)
     }
 
-    /// Scrolls the results until the row's more button is hittable above the tab bar, then returns it.
+    /// Scrolls the results until the row's more button is hittable above the tab bar, then returns it. A list too short
+    /// to move the button any higher stops the scrolling.
     func revealMore(_ name: String) -> XCUIElement {
         let list = app.descendants(matching: .any)["folders_search_results"]
-        let limit = app.windows.firstMatch.frame.height * 0.8
-        for _ in 0..<10 where !(moreButton(for: name).isHittable && moreButton(for: name).frame.maxY < limit) {
+        let limit = app.buttons["sample_tab_folders"].frame.minY
+        var button = moreButton(for: name)
+        for _ in 0..<10 where !(button.isHittable && button.frame.maxY <= limit) {
+            let before = button.frame.minY
             list.swipeUp()
+            button = moreButton(for: name)
+            if button.frame.minY == before { break }
         }
-        return moreButton(for: name)
+        return button
     }
 
     /// The scrim above the sheet dismisses it (as the tree journeys do); swipe-down does not.

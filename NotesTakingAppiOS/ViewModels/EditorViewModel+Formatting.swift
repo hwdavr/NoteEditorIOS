@@ -32,7 +32,8 @@ extension EditorViewModel {
         history.clear()
         state.body = body
         // Not inside a block, where the toolbar would offer nothing.
-        state.selection = body.endOfText
+        state.selection = body.textSelection(body.endOfText)
+        dropBookmarkSession(missingFrom: body)
         state.focusedPart = nil
         state.codeSheet = nil
         state.languageSheet = nil
@@ -217,7 +218,8 @@ extension EditorViewModel {
         guard formatEnabled else { return }
         let body = state.body
         guard let (result, selection) = forward ? history.redo(body) : history.undo(body) else { return }
-        edit(title: state.title, body: result, change: BodyChange(selection: selection, typingOverride: nil))
+        let cursor = result.textSelection(selection)
+        edit(title: state.title, body: result, change: BodyChange(selection: cursor, typingOverride: nil))
         if state.focusedPart != nil {
             state.focusedPart = result.part(containing: selection.start)?.id
             if let id = state.focusedPart { state.diagrams.chosen[id] = nil }

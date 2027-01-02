@@ -1,7 +1,7 @@
 import Foundation
 
-/// One code block: a range of whole lines, `end` excluding the line break after its last line. `language` is `nil`
-/// for a stored block without one.
+/// One protected block, code, a Mermaid diagram or a bookmark: a range of whole lines, `end` excluding the line break
+/// after its last line. A bookmark's text is its address. `language` is `nil` except for code that stores one.
 struct CodeRange: Codable, Equatable, Sendable {
     let id: String
     var start: Int
@@ -9,15 +9,20 @@ struct CodeRange: Codable, Equatable, Sendable {
     var language: String?
     /// A Mermaid diagram rather than code; it has no language.
     var diagram = false
+    var bookmark: BookmarkDetails?
 
-    /// `diagram` is not a key: a stored draft keeps diagrams in a list of their own, so a code block keeps its shape.
+    /// A code block proper, with a language and colored lines.
+    var isCode: Bool { !diagram && bookmark == nil }
+
+    /// Neither `diagram` nor `bookmark` is a key: a stored draft keeps each in a list of its own.
     private enum CodingKeys: String, CodingKey { case id, start, end, language }
 
     /// The language a new block stores.
     static let plainText = "plaintext"
 
     func shifted(by delta: Int) -> CodeRange {
-        CodeRange(id: id, start: start + delta, end: end + delta, language: language, diagram: diagram)
+        CodeRange(id: id, start: start + delta, end: end + delta, language: language, diagram: diagram,
+                  bookmark: bookmark)
     }
 
     func holds(_ offset: Int) -> Bool { offset >= start && offset <= end }
@@ -122,7 +127,7 @@ extension StyledText {
 
     /// Replaces `removed` units at `location`, a line boundary, moving everything after it; `codes` are given as they
     /// stand afterwards.
-    private func splicing(
+    func splicing(
         at location: Int, removing removed: Int, inserting inserted: String, codes newCodes: [CodeRange]
     ) -> StyledText {
         let delta = inserted.utf16.count - removed
@@ -199,7 +204,7 @@ extension StyledText {
 
     /// The block in another language; `nil` when there is no such block or it already stores that name.
     func settingCodeLanguage(_ id: String, _ language: String) -> StyledText? {
-        guard let block = code(id: id), !block.diagram, block.language != language else { return nil }
+        guard let block = code(id: id), block.isCode, block.language != language else { return nil }
         let changed = codes.map { code in
             var code = code
             if code.id == id { code.language = language }
@@ -221,8 +226,8 @@ extension StyledText {
             (location, removed) = (0, length)
         }
         let others = codes.filter { $0.id != id }.map { $0.start > code.end ? $0.shifted(by: -removed) : $0 }
-        return BodyEdit(text: splicing(at: location, removing: removed, inserting: "", codes: others),
-                        selection: .caret(location))
+        let body = splicing(at: location, removing: removed, inserting: "", codes: others)
+        return BodyEdit(text: body, selection: .caret(body.textPosition(location)))
     }
 
     /// A blank Body line with the cursor in the empty space above a block, where no text line is.
@@ -257,7 +262,10 @@ extension StyledText {
         guard part.start > 0, lineRange(from: part.start).isEmpty else { return nil }
         let above = part.start - 1
         let moved = codes.map { $0.start > above ? $0.shifted(by: -1) : $0 }
-        return BodyEdit(text: splicing(at: above, removing: 1, inserting: "", codes: moved), selection: .caret(above))
+        let body = splicing(at: above, removing: 1, inserting: "", codes: moved)
+        // Below a card, the cursor stays in the lines that follow the removed one, if any.
+        let belowCard = part.end > part.start && code(containing: above)?.bookmark != nil
+        return BodyEdit(text: body, selection: .caret(belowCard ? part.start : body.textPosition(above)))
     }
 
     /// Forward Delete at the end of a part: only a blank Body line directly before a block is removed.
@@ -266,7 +274,8 @@ extension StyledText {
               part.end == selection.start, part.end < length, lineRange(from: lineStart(of: part.end)).isEmpty,
               !blocks.contains(where: { $0.start == part.end }) else { return nil }
         let moved = codes.map { $0.start > part.end ? $0.shifted(by: -1) : $0 }
-        return BodyEdit(text: splicing(at: part.end, removing: 1, inserting: "", codes: moved), selection: selection)
+        let body = splicing(at: part.end, removing: 1, inserting: "", codes: moved)
+        return BodyEdit(text: body, selection: body.textSelection(selection))
     }
 }
 

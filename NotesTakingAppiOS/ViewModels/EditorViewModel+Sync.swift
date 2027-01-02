@@ -170,7 +170,7 @@ extension EditorViewModel {
                 let stored = try await loader(id: note.id)
                 latest = stored
                 state.title = stored.title ?? ""
-                replaceBody(stored.document?.styledText ?? StyledText(text: stored.rawContent ?? ""))
+                replaceBody(stored.shownBody)
                 state.conflict = .latest
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()

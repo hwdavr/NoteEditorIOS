@@ -150,16 +150,17 @@ private struct EditorDestination: View {
                 let document = remote.document
                 let access: EditorInitialNote.Access = remote.access == .readOnly
                     ? .readOnly : document == nil ? .unsupported : .editable
+                let shown = remote.shownBody
                 note = EditorInitialNote(id: id, title: remote.title ?? "",
-                                         body: document?.text ?? remote.rawContent ?? "",
+                                         body: shown.text,
                                          access: access, isNew: false, isFavorite: remote.isFavorite,
                                          version: remote.version, content: remote.rawContent ?? "",
                                          parentId: remote.parentId,
-                                         bodyMarks: document?.styledText.spans ?? [],
-                                         bodyFormulas: document?.styledText.formulas ?? [],
-                                         bodyLinks: document?.styledText.links ?? [],
-                                         bodyBlocks: document?.styledText.blocks ?? [],
-                                         bodyCodes: document?.styledText.codes ?? [])
+                                         bodyMarks: shown.spans,
+                                         bodyFormulas: shown.formulas,
+                                         bodyLinks: shown.links,
+                                         bodyBlocks: shown.blocks,
+                                         bodyCodes: shown.codes)
             } catch EditorNoteError.sessionEnded {
                 onSessionEnded()
                 return

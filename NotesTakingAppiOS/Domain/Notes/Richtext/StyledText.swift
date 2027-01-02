@@ -256,7 +256,7 @@ struct StyledText: Equatable, Sendable, ExpressibleByStringLiteral {
                 // A second copy of a block needs an identity of its own.
                 let id = self.code(id: code.id) == nil ? code.id : UUID().uuidString
                 return CodeRange(id: id, start: code.start + shift, end: code.end + shift, language: code.language,
-                                 diagram: code.diagram)
+                                 diagram: code.diagram, bookmark: code.bookmark)
             }
         )
     }

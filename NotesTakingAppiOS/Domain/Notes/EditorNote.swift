@@ -21,6 +21,8 @@ struct NoteDocument: Equatable, Sendable {
             /// `nil` for a block stored without a language, and for a diagram.
             let language: String?
             var diagram = false
+            /// Set for a bookmark, whose `text` is its address.
+            var bookmark: BookmarkDetails?
         }
 
         init(
@@ -54,7 +56,7 @@ struct NoteDocument: Equatable, Sendable {
         for paragraph in paragraphs {
             if let code = paragraph.code, let id = paragraph.id {
                 codes.append(CodeRange(id: id, start: offset, end: offset + paragraph.text.utf16.count,
-                                       language: code.language, diagram: code.diagram))
+                                       language: code.language, diagram: code.diagram, bookmark: code.bookmark))
             }
             if let block = paragraph.block { blocks.append(block.moved(to: offset)) }
             links += paragraph.links.map { $0.shifted(by: offset) }
@@ -68,7 +70,13 @@ struct NoteDocument: Equatable, Sendable {
     }
 
     /// `nil` for rich, unknown, malformed or ambiguous content, which must stay read-only.
-    init?(content: String) {
+    init?(content: String) { self.init(content: content, standIns: false) }
+
+    /// A read-only view of a document that only bookmarks make unreadable: each such bookmark is a stand-in, which is
+    /// shown and never written. `nil` when anything else cannot be kept.
+    init?(protecting content: String) { self.init(content: content, standIns: true) }
+
+    private init?(content: String, standIns: Bool) {
         let first = content.trimmingCharacters(in: .whitespacesAndNewlines).first
         guard first == "{" || first == "[" else {
             paragraphs = content.components(separatedBy: "\n").map { Paragraph(id: nil, text: $0) }
@@ -81,7 +89,13 @@ struct NoteDocument: Equatable, Sendable {
               let rawBlocks = RawJSON.arrayProperty(content, key: "blocks"), rawBlocks.count == blocks.count else {
             return nil
         }
-        let parsed = zip(blocks, rawBlocks).compactMap { Self.paragraph($0.0, raw: $0.1) }
+        var seen = Set<String>()
+        let parsed = zip(blocks, rawBlocks).compactMap { block, raw -> Paragraph? in
+            let read = Self.paragraph(block, raw: raw)
+            guard standIns else { return read }
+            if let read, let id = read.id, seen.insert(id).inserted { return read }
+            return block["type"] as? String == SavedBlock.bookmark ? Self.standIn() : nil
+        }
         guard parsed.count == blocks.count, Set(parsed.compactMap(\.id)).count == parsed.count else { return nil }
         paragraphs = parsed
     }
@@ -95,6 +109,10 @@ struct NoteDocument: Equatable, Sendable {
     /// As `saving(_:newID:)` for formatted text: children are the paragraph's runs with canonical marks, adjacent
     /// equal runs merged and empty runs dropped. A document without marks is written exactly as before.
     func saving(_ styled: StyledText, newID: () -> String = { UUID().uuidString }) throws -> String {
+        // A stand-in would replace the stored bookmark it stands for.
+        guard styled.codes.allSatisfy({ $0.bookmark?.isAvailable != false }) else {
+            throw CocoaError(.fileWriteInapplicableStringEncoding)
+        }
         if !styled.formulas.isEmpty { return try savingFormulas(styled, newID: newID) }
         let formatted = styled.lines()
         // A code block keeps its own identity, so only text lines are matched with stored text lines.
@@ -216,15 +234,38 @@ struct NoteDocument: Equatable, Sendable {
               let id = block["id"] as? String, !id.isEmpty,
               flag(block, "checked", default: false) == false,
               block["language"] == nil || block["language"] is String,
-              let children = block["children"] as? [[String: Any]], children.count == 1,
-              Set(children[0].keys).isSubset(of: ["text", "marks"]),
-              let text = children[0]["text"] as? String,
-              children[0]["marks"] == nil || (children[0]["marks"] as? [Any])?.isEmpty == true else { return nil }
+              let text = unmarkedText(block) else { return nil }
         return Paragraph(id: id, text: text, code: .init(language: block["language"] as? String, diagram: diagram))
+    }
+
+    /// A bookmark is editable only with a valid address stored as it is, and one unmarked run of text as its title.
+    private static func bookmarkParagraph(_ block: [String: Any]) -> Paragraph? {
+        guard Set(block.keys).isSubset(of: ["id", "type", "children", "checked", "url", "description"]),
+              let id = block["id"] as? String, !id.isEmpty,
+              flag(block, "checked", default: false) == false,
+              block["description"] == nil || block["description"] is String,
+              let url = block["url"] as? String,
+              BookmarkAddress.accepted(url)?.utf16.elementsEqual(url.utf16) == true,
+              let title = unmarkedText(block) else { return nil }
+        let details = BookmarkDetails(title: title, description: block["description"] as? String)
+        return Paragraph(id: id, text: url, code: .init(language: nil, bookmark: details))
+    }
+
+    private static func standIn() -> Paragraph {
+        Paragraph(id: UUID().uuidString, text: "", code: .init(language: nil, bookmark: .unavailable))
+    }
+
+    /// The text of a block's one child when that child is a run without marks.
+    private static func unmarkedText(_ block: [String: Any]) -> String? {
+        guard let children = block["children"] as? [[String: Any]], children.count == 1,
+              Set(children[0].keys).isSubset(of: ["text", "marks"]),
+              children[0]["marks"] == nil || (children[0]["marks"] as? [Any])?.isEmpty == true else { return nil }
+        return children[0]["text"] as? String
     }
 
     private static func paragraph(_ block: [String: Any], raw: String) -> Paragraph? {
         let type = block["type"] as? String
+        if type == SavedBlock.bookmark { return bookmarkParagraph(block) }
         if type == SavedBlock.code || type == SavedBlock.mermaid {
             return codeParagraph(block, diagram: type == SavedBlock.mermaid)
         }
@@ -339,6 +380,7 @@ private struct SavedBlock: Encodable {
     static let paragraph = "paragraph"
     static let code = "code"
     static let mermaid = "mermaid"
+    static let bookmark = "web_bookmark"
     let id: String
     let type: String
     /// Written for a code block that has one.
@@ -347,12 +389,19 @@ private struct SavedBlock: Encodable {
     let checked: Bool
     /// Written for a toggle only.
     let expanded: Bool?
+    /// The address and description of a bookmark, whose one child is its title.
+    let url: String?
+    let description: String?
 
     init(id: String, line: StyledLine) {
         self.id = id
-        type = line.code.map { $0.diagram ? Self.mermaid : Self.code } ?? Self.type(of: line)
+        let bookmarked = line.code?.bookmark
+        type = line.code.map { $0.diagram ? Self.mermaid : bookmarked == nil ? Self.code : Self.bookmark }
+            ?? Self.type(of: line)
         language = line.code?.language
-        children = NoteDocument.children(of: line)
+        url = bookmarked == nil ? nil : line.text
+        description = bookmarked?.description
+        children = bookmarked.map { [SavedChild(text: $0.title)] } ?? NoteDocument.children(of: line)
         checked = line.block?.checked ?? false
         expanded = Self.expanded(of: line)
     }
@@ -386,6 +435,12 @@ struct EditorNote: Equatable, Sendable {
 
     /// `nil` when the content cannot be edited as plain text; missing content fails closed.
     var document: NoteDocument? { rawContent.flatMap(NoteDocument.init(content:)) }
+
+    /// What the editor shows: the document, the protected view of it, or else the content as text.
+    var shownBody: StyledText {
+        (document ?? rawContent.flatMap(NoteDocument.init(protecting:)))?.styledText
+            ?? StyledText(text: rawContent ?? "")
+    }
 }
 
 enum EditorNoteError: Error, Equatable, Sendable {

@@ -112,12 +112,14 @@ struct SheetOptionRow: View {
     let title: LocalizedStringKey
     let identifier: String
     var tint = ThemeColors.textPrimary
+    var height: CGFloat = 52
     let action: () -> Void
 
     init(
         _ symbol: String, _ title: LocalizedStringKey, _ identifier: String, tint: Color = ThemeColors.textPrimary,
-        action: @escaping () -> Void
+        height: CGFloat = 52, action: @escaping () -> Void
     ) {
+        self.height = height
         self.symbol = symbol
         self.title = title
         self.identifier = identifier
@@ -133,7 +135,7 @@ struct SheetOptionRow: View {
             }
                 .font(.system(size: 16))
                 .foregroundStyle(tint)
-                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

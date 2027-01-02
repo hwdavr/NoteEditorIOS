@@ -47,7 +47,7 @@ struct DraftText: Equatable, Sendable, StyledBodyContent {
 
 extension DraftText: Codable {
     private enum CodingKeys: String, CodingKey { case title, body, bodyMarks, bodyFormulas, bodyLinks
-        case bodyBlocks = "bodyItems", bodyCodes, bodyMermaids }
+        case bodyBlocks = "bodyItems", bodyCodes, bodyMermaids, bodyBookmarks }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -70,11 +70,14 @@ extension DraftText: Codable {
         let mermaids: [CodeRange] = try Self.positioned(container, .bodyMermaids, "Invalid diagram positions") {
             $0.allSatisfy { $0.language == nil }
         }
+        let bookmarks: [DraftBookmark] = try Self.positioned(container, .bodyBookmarks, "Invalid bookmark positions") {
+            $0.allSatisfy { $0.holdsAddress(in: body) }
+        }
         bodyCodes = (codes + mermaids.map { range in
             var range = range
             range.diagram = true
             return range
-        }).sorted { $0.start < $1.start }
+        } + bookmarks.map(\.range)).sorted { $0.start < $1.start }
         guard StyledText.codesAreValid(bodyCodes, text: body) else {
             throw DecodingError.dataCorruptedError(forKey: .bodyCodes, in: container,
                                                    debugDescription: "Invalid code positions")
@@ -102,10 +105,41 @@ extension DraftText: Codable {
         if !bodyFormulas.isEmpty { try container.encode(bodyFormulas, forKey: .bodyFormulas) }
         if !bodyLinks.isEmpty { try container.encode(bodyLinks, forKey: .bodyLinks) }
         if !bodyBlocks.isEmpty { try container.encode(bodyBlocks, forKey: .bodyBlocks) }
-        let codes = bodyCodes.filter { !$0.diagram }
+        let codes = bodyCodes.filter(\.isCode)
         let mermaids = bodyCodes.filter(\.diagram)
         if !codes.isEmpty { try container.encode(codes, forKey: .bodyCodes) }
         if !mermaids.isEmpty { try container.encode(mermaids, forKey: .bodyMermaids) }
+        let bookmarks = bodyCodes.compactMap(DraftBookmark.init)
+        if !bookmarks.isEmpty { try container.encode(bookmarks, forKey: .bodyBookmarks) }
+    }
+}
+
+/// A bookmark of a stored draft: its range's text is the address. A draft written before bookmarks has none.
+private struct DraftBookmark: Codable {
+    let id: String
+    let start: Int
+    let end: Int
+    let title: String
+    let description: String?
+
+    init?(_ range: CodeRange) {
+        guard let details = range.bookmark else { return nil }
+        id = range.id
+        start = range.start
+        end = range.end
+        title = details.title
+        description = details.description
+    }
+
+    func holdsAddress(in text: String) -> Bool {
+        guard start >= 0, start <= end, end <= text.utf16.count else { return false }
+        let address = (text as NSString).substring(with: NSRange(location: start, length: end - start))
+        return BookmarkAddress.accepted(address)?.utf16.elementsEqual(address.utf16) == true
+    }
+
+    var range: CodeRange {
+        CodeRange(id: id, start: start, end: end, language: nil,
+                  bookmark: BookmarkDetails(title: title, description: description))
     }
 }
 

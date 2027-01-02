@@ -101,7 +101,7 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
         panel.swipeUp()
         XCTAssertTrue(app.buttons["editor_block_code"].isEnabled, "Code is an advanced block that works")
         XCTAssertTrue(app.buttons["editor_block_mermaid"].isEnabled, "Mermaid is an advanced block that works")
-        XCTAssertFalse(app.buttons["editor_block_web_bookmark"].isEnabled)
+        XCTAssertTrue(app.buttons["editor_block_web_bookmark"].isEnabled, "Web bookmark is a block that works")
     }
 
     // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161 document-blocks#AC-001
@@ -128,7 +128,8 @@ final class EditorBlocksJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(app.buttons["editor_block_quote"].frame.width, 358, accuracy: 4)
         XCTAssertTrue(app.buttons["editor_block_code"].isEnabled, "Code is an advanced block that works")
         XCTAssertTrue(app.buttons["editor_block_mermaid"].isEnabled, "Mermaid is an advanced block that works")
-        for name in ["web_bookmark", "bar_chart", "line_chart", "pie_chart"] {
+        XCTAssertTrue(app.buttons["editor_block_web_bookmark"].isEnabled, "Web bookmark is a block that works")
+        for name in ["bar_chart", "line_chart", "pie_chart"] {
             XCTAssertFalse(app.buttons["editor_block_\(name)"].isEnabled, name)
         }
     }

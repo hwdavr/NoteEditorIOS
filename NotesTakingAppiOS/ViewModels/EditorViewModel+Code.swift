@@ -171,7 +171,7 @@ extension EditorViewModel {
     private func staleRange() -> CodeRange? {
         let body = shownBody
         return body.codes.first { range in
-            if range.diagram { return false }
+            if !range.isCode { return false }
             let known = state.highlights[range.id]
             return known?.language != CodeLanguage(stored: range.language)
                 || known?.code.utf16.elementsEqual(body.codeText(range).utf16) != true
@@ -192,7 +192,7 @@ extension EditorViewModel {
     }
 
     /// One undo step that adds or removes a block or a line beside one.
-    private func applyBlockEdit(_ edit: BodyEdit) {
+    func applyBlockEdit(_ edit: BodyEdit) {
         guard edit.text != state.body else {
             selectionChanged(edit.selection)
             return

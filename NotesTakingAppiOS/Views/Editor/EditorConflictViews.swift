@@ -31,6 +31,8 @@ struct EditorDialog: View {
     var identifier: String?
     /// Centres a lone action; it sits at the trailing edge otherwise.
     var centered = false
+    /// Set only for a question that keeps everything as it was when left unanswered.
+    var onOutside: (() -> Void)?
     let actions: [Action]
 
     private var conflict: Bool { style == .conflict }
@@ -40,7 +42,9 @@ struct EditorDialog: View {
             // Drawn over the header too, without taking its touches: Back keeps the draft and leaves.
             (conflict ? Color.black.opacity(0.32) : ThemeColors.scrim)
                 .ignoresSafeArea()
-                .allowsHitTesting(false)
+                .allowsHitTesting(onOutside != nil)
+                .onTapGesture { onOutside?() }
+                .accessibilityIdentifier("editor_dialog_scrim")
             card
         }
     }
@@ -93,6 +97,7 @@ struct ConflictDraftView: View {
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 24
     /// The formulas this app can draw read as their source; any other is marked unavailable.
     @State private var supported: Set<String> = []
+    @Environment(\.openURL) private var openURL
 
     private var draftBody: StyledText { model.state.draftText?.styledBody ?? .empty }
 
@@ -109,7 +114,10 @@ struct ConflictDraftView: View {
                     } else {
                         // Each run of text and each block has its own selection.
                         ForEach(draftBody.parts) { part in
-                            if let code = part.code, code.diagram {
+                            if let code = part.code, let details = code.bookmark {
+                                BookmarkCard(details: details, address: draftBody.codeText(code),
+                                             open: { openBookmark(model, code.id, with: openURL) })
+                            } else if let code = part.code, code.diagram {
                                 diagramCard(code)
                             } else if let code = part.code {
                                 card(code)

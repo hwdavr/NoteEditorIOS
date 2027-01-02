@@ -7,6 +7,7 @@ struct EditorSegments: View {
     var bodyFocused: Binding<Bool>
     let size: CGFloat
     let lineSpacing: CGFloat
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
@@ -18,7 +19,13 @@ struct EditorSegments: View {
                         if index == 0 || parts[index - 1].code != nil {
                             gap(height: 24) { model.startBodyLine(before: code.id) }
                         }
-                        if code.diagram { diagramCard(part, code) } else { card(part, code) }
+                        if let details = code.bookmark {
+                            bookmarkCard(code, details)
+                        } else if code.diagram {
+                            diagramCard(part, code)
+                        } else {
+                            card(part, code)
+                        }
                         if index == parts.count - 1 {
                             gap(height: 160) { model.startBodyLine(after: code.id) }
                         }
@@ -76,6 +83,19 @@ struct EditorSegments: View {
                 label: CodeCardText.name(language), tokens: model.codeTokens(code.id, over: text)
             )
         })
+    }
+
+    private func bookmarkCard(_ code: CodeRange, _ details: BookmarkDetails) -> some View {
+        BookmarkCard(
+            details: details, address: model.state.body.codeText(code), open: { open(code.id) },
+            showActions: model.formatEnabled ? { model.showBookmarkActions(code.id) } : nil,
+            returnsFocus: model.state.bookmarkPrompt == .actions(code.id)
+        )
+    }
+
+    private func open(_ id: String) {
+        bodyFocused.wrappedValue = false
+        openBookmark(model, id, with: openURL)
     }
 
     private func diagramCard(_ part: BodyPart, _ code: CodeRange) -> some View {

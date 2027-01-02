@@ -12,7 +12,13 @@ struct EditorScreen: View {
             .modifier(CodeBlockPresentation(model: model, bodyFocused: $bodyFocused,
                                             dismissKeyboard: dismissKeyboard))
             // The panel takes the keyboard's place; a tap on the title or the text closes it.
-            .onChange(of: model.blocksPanelShown) { _, shown in if shown { dismissKeyboard() } }
+            .onChange(of: model.blocksPanelShown) { _, shown in
+                guard shown else { return }
+                model.holdBodyFocus(bodyFocused)
+                dismissKeyboard()
+            }
+            .onChange(of: model.addressSession != nil) { _, shown in if shown { dismissKeyboard() } }
+            .onChange(of: model.state.bookmarkPrompt) { _, prompt in if prompt != nil { dismissKeyboard() } }
             .onChange(of: bodyFocused) { _, typing in if typing { model.showBlocksPanel(false) } }
             .onChange(of: focused) { _, field in if field == .title { model.showBlocksPanel(false) } }
             .onChange(of: model.state.saveError) { _, failed in if failed { dismissKeyboard() } }
@@ -38,6 +44,7 @@ struct EditorScreen: View {
                     FormulaSheetOverlay(model: model, sheet: sheet)
                 }
             }
+            .overlay { BookmarkOverlays(model: model) }
             .overlay { EditorActionOverlays(model: model) }
             // Over the editor rather than pushed from it, so the editor keeps its text and history.
             .accessibilityHidden(model.state.linkPicker != nil)
@@ -178,7 +185,8 @@ private struct EditorContent: View {
                 .padding(.top, compact ? 4 : 7)
                 .padding(.bottom, compact && toolbar ? 4 : 0)
                 if toolbar && model.blocksPanelShown {
-                    EditorBlocksPanel(onPick: model.setBlockType, onSource: { model.insertCode(diagram: $0) })
+                    EditorBlocksPanel(onPick: model.setBlockType, onSource: { model.insertCode(diagram: $0) },
+                                      onBookmark: model.addBookmark)
                 }
             }
         }
@@ -202,6 +210,7 @@ private struct EditorContent: View {
                 .init("editor_retry_label", "editor_retry", model.retrySave)
             ])
         }
+        if let bookmarkDialog { return bookmarkDialog }
         switch model.state.conflict {
         case .dialog:
             return EditorDialog(title: "editor_conflict_title", message: "editor_conflict_message", style: .conflict,
@@ -215,6 +224,23 @@ private struct EditorContent: View {
                 .init("editor_retry_label", "editor_latest_retry", model.viewLatest)
             ])
         default: return linkDialog
+        }
+    }
+
+    private var bookmarkDialog: EditorDialog? {
+        switch model.state.bookmarkPrompt {
+        case .confirmDelete where model.formatEnabled:
+            EditorDialog(title: "bookmark_delete_title", message: "bookmark_delete_message",
+                         identifier: "bookmark_delete_dialog", onOutside: model.dismissBookmarkPrompt, actions: [
+                .init("bookmark_cancel_button", "bookmark_delete_cancel", secondary: true, model.dismissBookmarkPrompt),
+                .init("bookmark_delete_button", "bookmark_delete_confirm", destructive: true, model.confirmDeleteBookmark)
+            ])
+        case .browserError:
+            EditorDialog(title: "bookmark_browser_error_title", message: "bookmark_browser_error",
+                         identifier: "bookmark_browser_error", actions: [
+                .init("bookmark_ok_button", "bookmark_browser_error_ok", secondary: true, model.dismissBookmarkPrompt)
+            ])
+        default: nil
         }
     }
 

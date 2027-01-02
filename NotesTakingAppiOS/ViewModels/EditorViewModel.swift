@@ -101,6 +101,11 @@ struct EditorState {
     /// A starter waiting for the user to agree that it replaces their diagram source.
     var pendingTemplate: PendingTemplate?
     var diagrams = DiagramsState()
+    /// The address being added or edited, apart from the note until it is saved.
+    var bookmarkSession: BookmarkSession?
+    var bookmarkPrompt: BookmarkPrompt?
+    /// Where the body had the cursor when the blocks panel opened and closed the keyboard; `nil` without focus.
+    var heldFocus: Int?
 }
 
 struct PendingTemplate: Equatable, Sendable {

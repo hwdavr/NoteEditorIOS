@@ -53,7 +53,7 @@ extension EditorViewModel {
                 version: stored.version, title: stored.title ?? "", content: stored.rawContent ?? ""
             )
             state.title = sync.title
-            replaceBody(stored.document?.styledText ?? StyledText(text: sync.content))
+            replaceBody(stored.shownBody)
             state.isFavorite = stored.isFavorite
             parentId = stored.parentId
             actionStale = false

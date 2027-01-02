@@ -5,7 +5,7 @@ extension EditorViewModel {
     var checklistActive: Bool { formatEnabled && state.body.isChecklist(state.selection) }
 
     /// A note that stops being changeable has no panel to offer.
-    var blocksPanelShown: Bool { state.blocksPanelOpen && formatEnabled }
+    var blocksPanelShown: Bool { state.blocksPanelOpen && addEnabled }
 
     func showBlocksPanel(_ shown: Bool) { state.blocksPanelOpen = shown }
 

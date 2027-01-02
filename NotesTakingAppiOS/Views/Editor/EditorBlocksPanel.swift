@@ -37,7 +37,9 @@ private let basicTiles = [
 private let codeTile = "editor_block_code"
 private let mermaidTile = "editor_block_mermaid"
 
-/// Shown so the user knows of them; only Code and Mermaid can be used.
+private let bookmarkTile = "editor_block_web_bookmark"
+
+/// Code, Web bookmark and Mermaid can be used; the charts are shown so the user knows of them.
 private let advancedTiles = [
     BlockTile(identifier: "editor_block_code", label: "editor_block_code",
               icon: "chevron.left.forwardslash.chevron.right"),
@@ -53,6 +55,7 @@ struct EditorBlocksPanel: View {
     let onPick: (BlockType?) -> Void
     /// `true` asks for a diagram.
     let onSource: (Bool) -> Void
+    let onBookmark: () -> Void
 
     var body: some View {
         ScrollView {
@@ -60,7 +63,7 @@ struct EditorBlocksPanel: View {
                 heading("editor_basic_blocks")
                 rows(basicTiles) { _ in true }
                 heading("editor_advanced_blocks")
-                rows(advancedTiles) { $0.identifier == codeTile || $0.identifier == mermaidTile }
+                rows(advancedTiles) { [codeTile, bookmarkTile, mermaidTile].contains($0.identifier) }
             }
             .padding(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
         }
@@ -98,6 +101,8 @@ struct EditorBlocksPanel: View {
         Button {
             if tile.identifier == codeTile || tile.identifier == mermaidTile {
                 onSource(tile.identifier == mermaidTile)
+            } else if tile.identifier == bookmarkTile {
+                onBookmark()
             } else {
                 onPick(tile.type)
             }

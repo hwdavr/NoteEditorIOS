@@ -17,6 +17,8 @@ swiftshot run --project NotesTakingAppiOS.xcodeproj --scheme NotesTakingAppiOS -
 
 ## Full UI test runs — only with approval
 - Run a full UI suite only when there is a need, and only after the user approves that run.
+- Run selected UI tests only with `bash harness/scripts/run-ios-ui-tests.sh --udid <udid> --test <Class[/method]>`, not a hand-built
+  `xcodebuild test`: a filter list that comes out empty there runs the whole scheme.
 - The whole UI suite can run on 3 simulator clones:
   `xcodebuild test -project NotesTakingAppiOS.xcodeproj -scheme NotesTakingAppiOS -destination 'platform=iOS Simulator,name=iPhone 16e' -derivedDataPath Build -only-testing:NotesTakingAppiOSUITests -parallel-testing-enabled YES -parallel-testing-worker-count 3`
 - Leave out the review capture tests: put `TEST_RUNNER_SKIP_REVIEW_CAPTURES=1` before `xcodebuild`. Report them as not run.

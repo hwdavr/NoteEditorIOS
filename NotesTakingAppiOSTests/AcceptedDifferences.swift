@@ -32,7 +32,6 @@ let acceptedDifferences: [String: [String: CGFloat]] = [
         "editor_draft_banner[0] height": 72
     ],
     "editor-save-error-dark": [
-        "editor_retry[0] left": 141,
         "editor_retry[0] top": 444
     ],
     "folders-empty-dark": [

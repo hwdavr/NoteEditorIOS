@@ -65,7 +65,7 @@ struct EditorStateLayoutTests {
     }
 
     // state:editor-save-error
-    @Test func failedSaveOffersACentredRetryAndKeepsTheDraft() async throws {
+    @Test func failedSaveOffersATrailingRetryAndKeepsTheDraft() async throws {
         let fixture = EditorReviewFixture(drafts: EditorReviewFixture.draft(body: "Edited"), savesFail: true)
         let screen = try HostedScreen(editorReview(fixture))
         defer { screen.close() }
@@ -74,7 +74,7 @@ struct EditorStateLayoutTests {
 
         #expect(screen.showsText("save changes"), "The save failure title is missing")
         #expect(screen.showsText("draft is kept"), "The kept-draft message is missing")
-        #expect(abs(retry.frame.midX - 195) <= 8, "Retry is not centred in the failure dialog")
+        #expect(abs(retry.frame.maxX - 336) <= 4, "Retry is not at the trailing edge of the failure dialog")
     }
 
     // state:editor-unsupported

@@ -73,10 +73,7 @@ struct UITestAuthConfiguration {
     /// `nil` when the app was not launched for UI testing.
     init?(arguments: [String]) {
         guard arguments.contains(UITestLaunchConfiguration.uiTestingArgument) else { return nil }
-        func value(_ name: String) -> String? {
-            guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
-            return arguments[index + 1]
-        }
+        func value(_ name: String) -> String? { UITestLaunchConfiguration.value(after: name, in: arguments) }
         func session(_ name: String) -> StubSession? {
             value(name)
                 .flatMap { $0.data(using: .utf8) }

@@ -35,6 +35,12 @@ enum UITestLaunchConfiguration {
     static let keepAnimationsArgument = "-UITestKeepAnimations"
     static let keepThemeArgument = "-UITestKeepTheme"
 
+    /// The argument that follows `name`.
+    static func value(after name: String, in arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+
     /// UI tests run without animations to save time, unless the test observes motion.
     static func disablesAnimations(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
         arguments.contains(uiTestingArgument) && !arguments.contains(keepAnimationsArgument)

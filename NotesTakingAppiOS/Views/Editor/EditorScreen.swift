@@ -32,6 +32,8 @@ struct EditorScreen: View {
                 if model.state.phase == .loading { await model.load() }
             }
             .navigationBarBackButtonHidden()
+            // A screen that goes away ends its lookup; the unfinished address stays for when it comes back.
+            .onDisappear(perform: model.retireBookmarkLookup)
             .overlay {
                 if model.state.more {
                     BottomSheetOverlay(height: 546, scrim: ThemeColors.scrim, onDismiss: dismissMore) {
@@ -205,8 +207,7 @@ private struct EditorContent: View {
         guard model.state.phase == .ready else { return nil }
         if model.state.pendingTemplate != nil && model.formatEnabled { return templateDialog }
         if model.state.saveError {
-            return EditorDialog(title: "editor_save_error_title", message: "editor_draft_kept", centered: true,
-                                actions: [
+            return EditorDialog(title: "editor_save_error_title", message: "editor_draft_kept", actions: [
                 .init("editor_retry_label", "editor_retry", model.retrySave)
             ])
         }
@@ -231,7 +232,8 @@ private struct EditorContent: View {
         switch model.state.bookmarkPrompt {
         case .confirmDelete where model.formatEnabled:
             EditorDialog(title: "bookmark_delete_title", message: "bookmark_delete_message",
-                         identifier: "bookmark_delete_dialog", onOutside: model.dismissBookmarkPrompt, actions: [
+                         identifier: "bookmark_delete_dialog",
+                         actionSpacing: 16, onOutside: model.dismissBookmarkPrompt, actions: [
                 .init("bookmark_cancel_button", "bookmark_delete_cancel", secondary: true, model.dismissBookmarkPrompt),
                 .init("bookmark_delete_button", "bookmark_delete_confirm", destructive: true, model.confirmDeleteBookmark)
             ])

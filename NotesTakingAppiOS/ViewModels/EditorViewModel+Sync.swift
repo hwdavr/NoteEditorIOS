@@ -76,7 +76,7 @@ extension EditorViewModel {
                 return false
             }
         } catch EditorNoteError.sessionEnded {
-            onSessionEnded()
+            endSession()
         } catch EditorNoteError.sessionChanged {
             return false
         } catch {
@@ -150,6 +150,7 @@ extension EditorViewModel {
     }
 
     func showConflict() {
+        retireBookmarkLookup()
         state.draftText = DraftText(title: state.title, styledBody: state.body)
         state.conflict = .dialog
         state.saveError = false
@@ -173,7 +174,7 @@ extension EditorViewModel {
                 replaceBody(stored.shownBody)
                 state.conflict = .latest
             } catch EditorNoteError.sessionEnded {
-                onSessionEnded()
+                endSession()
             } catch {
                 state.conflict = .latestError
             }

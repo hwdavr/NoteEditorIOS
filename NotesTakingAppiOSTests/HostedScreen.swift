@@ -88,6 +88,9 @@ final class HostedScreen {
     /// Whether any element, named or not, has a label that contains `fragment`.
     func showsText(_ fragment: String) -> Bool { allElements().contains { $0.label.contains(fragment) } }
 
+    /// Where the first element whose label contains `fragment` is, for text that has no identifier.
+    func frame(showing fragment: String) -> CGRect? { allElements().first { $0.label.contains(fragment) }?.frame }
+
     private func allElements() -> [Element] {
         var found: [Element] = []
         var visited: Set<ObjectIdentifier> = []

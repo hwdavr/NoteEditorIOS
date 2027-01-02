@@ -51,7 +51,7 @@ extension EditorViewModel {
         } catch EditorNoteError.notFound {
             state.linkNotice = .unavailable
         } catch EditorNoteError.sessionEnded {
-            onSessionEnded()
+            endSession()
         } catch EditorNoteError.sessionChanged {
             // The app is already leaving this account's screens.
         } catch {

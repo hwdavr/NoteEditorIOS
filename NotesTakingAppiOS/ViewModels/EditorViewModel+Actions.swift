@@ -59,7 +59,7 @@ extension EditorViewModel {
             actionStale = false
             state.phase = .ready
         } catch EditorNoteError.sessionEnded {
-            onSessionEnded()
+            endSession()
         } catch {
             actionStale = true
             state.phase = .loadError

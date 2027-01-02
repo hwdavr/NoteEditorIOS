@@ -1515,6 +1515,7 @@
     "bookmark_address_invalid": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Enter a valid HTTP or HTTPS address."}}}},
     "bookmark_save_button": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Save"}}}},
     "bookmark_cancel_button": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Cancel"}}}},
+    "bookmark_lookup_progress": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Looking up page details…"}}}},
     "bookmark_open_action": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Open in browser"}}}},
     "bookmark_actions_label": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bookmark actions"}}}},
     "bookmark_options_subtitle": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bookmark options"}}}},

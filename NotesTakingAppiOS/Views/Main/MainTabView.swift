@@ -176,6 +176,7 @@ private struct EditorDestination: View {
             formulaService: dependencies.formulaService, highlighter: dependencies.highlighter,
             diagrams: dependencies.diagrams,
             linkCandidates: dependencies.linkCandidates,
+            pageDetails: dependencies.pageDetails,
             onOpenNote: { linked = .existing($0, false) }, onBack: onBack
         )
     }

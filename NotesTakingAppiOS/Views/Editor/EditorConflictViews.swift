@@ -29,8 +29,8 @@ struct EditorDialog: View {
     let message: LocalizedStringKey
     var style = Style.failure
     var identifier: String?
-    /// Centres a lone action; it sits at the trailing edge otherwise.
-    var centered = false
+    /// The space above the actions, where a frame draws them closer than the dialog's own spacing.
+    var actionSpacing: CGFloat?
     /// Set only for a question that keeps everything as it was when left unanswered.
     var onOutside: (() -> Void)?
     let actions: [Action]
@@ -61,9 +61,8 @@ struct EditorDialog: View {
             HStack(spacing: 16) {
                 if actions.count == 1 { Spacer(minLength: 0) }
                 ForEach(actions) { button($0) }
-                if actions.count == 1 && centered { Spacer(minLength: 0) }
             }
-            .padding(.top, conflict ? 16 : actions.count > 1 ? 46 : 24)
+            .padding(.top, actionSpacing ?? (conflict ? 16 : actions.count > 1 ? 46 : 24))
         }
         .foregroundStyle(ThemeColors.textPrimary)
         .padding(24)

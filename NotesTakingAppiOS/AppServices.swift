@@ -16,6 +16,7 @@ final class AppServices {
     private var editorNotes: (any EditorNoteRepository)?
     private var editorDrafts: (any EditorDraftRepository)?
     private var editorSync: (any NoteSyncRepository)?
+    private var pageDetails = LookUpPageDetails(lookup: DefaultPageDetailsLookup())
 
     init(
         sessionRepository: SessionRepository,
@@ -76,6 +77,11 @@ final class AppServices {
             itemChanger: itemChanger,
             collectionsRepository: DefaultCollectionsRepository(service: notesService, credentials: repository)
         )
+        #if DEBUG
+        if let transport = UITestPageComposition.transport(arguments: arguments) {
+            services.pageDetails = LookUpPageDetails(lookup: DefaultPageDetailsLookup(transport: transport))
+        }
+        #endif
         services.editorNotes = DefaultEditorNoteRepository(service: notesService, credentials: repository)
         services.editorSync = DefaultNoteSyncRepository(service: notesService, credentials: repository)
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -128,7 +134,8 @@ final class AppServices {
             diagrams: diagrams,
             drafts: EditorDraftUseCase(repository: editorDrafts, identity: identity),
             sync: editorSync.map { SyncEditorNote(repository: $0, load: load, identity: identity) },
-            linkCandidates: LoadLinkCandidates(repository: noteTitleRepository, identity: identity)
+            linkCandidates: LoadLinkCandidates(repository: noteTitleRepository, identity: identity),
+            pageDetails: pageDetails
         )
     }
 

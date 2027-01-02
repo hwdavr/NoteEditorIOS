@@ -6,7 +6,6 @@ import Testing
 /// The editor's state around bookmarks: adding, the card's actions, editing around a card and opening it.
 @MainActor
 struct NoteEditorBookmarkViewModelTests {
-    private let identity = SessionIdentity(subject: "fixture|web-bookmarks", generation: UUID())
     private static let bookmark = #"{"id":"b1","type":"web_bookmark","url":"https://example.com/guide","#
         + #""description":"A short guide","children":[{"text":"Guide"}],"checked":false}"#
 
@@ -18,17 +17,7 @@ struct NoteEditorBookmarkViewModelTests {
         _ blocks: [String], access: EditorInitialNote.Access = .editable,
         drafts: NECovDraftRepository = NECovDraftRepository()
     ) async throws -> EditorViewModel {
-        let content = #"{"version":1,"blocks":[\#(blocks.joined(separator: ","))]}"#
-        let body = try #require(NoteDocument(content: content)).styledText
-        let note = EditorInitialNote(
-            id: "note-1", title: "Plan", body: body.text, access: access, isNew: false, isFavorite: false,
-            version: 1, content: content, bodyBlocks: body.blocks, bodyCodes: body.codes
-        )
-        let model = EditorViewModel(note: note, drafts: EditorDraftUseCase(repository: drafts, identity: identity),
-                                    formulaService: NativeFormulaService(),
-                                    highlighter: FakeCodeHighlighter(), diagrams: .fake(), onBack: {})
-        await model.load()
-        return model
+        try await makeBookmarkEditor(blocks, access: access, drafts: drafts)
     }
 
     private func add(_ address: String, to model: EditorViewModel, focused: Bool) {

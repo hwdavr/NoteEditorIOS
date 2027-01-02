@@ -29,6 +29,7 @@ struct EditorDependencies: Sendable {
     let drafts: EditorDraftUseCase
     let sync: SyncEditorNote?
     var linkCandidates: LoadLinkCandidates?
+    var pageDetails: LookUpPageDetails?
 }
 
 enum FormulaValidation { case empty, checking, valid, invalid }
@@ -140,6 +141,9 @@ final class EditorViewModel {
     @ObservationIgnored let onSessionEnded: () -> Void
     @ObservationIgnored let onSaved: () -> Void
     @ObservationIgnored let onBack: () -> Void
+    /// `nil` where no page is ever looked up, so a bookmark takes its host as title at once.
+    @ObservationIgnored let pageDetails: LookUpPageDetails?
+    @ObservationIgnored var bookmarkLookup: Task<Void, Never>?
     @ObservationIgnored let items: ItemActionsViewModel?
     @ObservationIgnored var pendingAction: ManageAction?
     @ObservationIgnored var actionStale = false
@@ -166,7 +170,7 @@ final class EditorViewModel {
          send: SyncEditorNote? = nil, loader: LoadEditorNote? = nil, items: ItemActionsViewModel? = nil,
          onSessionEnded: @escaping () -> Void = {}, onSaved: @escaping () -> Void = {},
          formulaService: any FormulaService, highlighter: any CodeHighlighting, diagrams: DiagramEngines,
-         linkCandidates: LoadLinkCandidates? = nil,
+         linkCandidates: LoadLinkCandidates? = nil, pageDetails: LookUpPageDetails? = nil,
          onOpenNote: @escaping (String) -> Void = { _ in }, onBack: @escaping () -> Void) {
         self.note = note
         self.drafts = drafts
@@ -182,6 +186,7 @@ final class EditorViewModel {
         parentId = note.parentId
         self.highlighter = highlighter
         diagramEngines = diagrams
+        self.pageDetails = pageDetails
         state.isFavorite = note.isFavorite
         items?.onChanged = { [weak self] _ in self?.actionApplied() }
     }

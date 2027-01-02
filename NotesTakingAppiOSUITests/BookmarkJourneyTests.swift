@@ -72,11 +72,9 @@ final class BookmarkJourneyTests: EditorJourneyTestCase {
         XCTAssertEqual(try described(lastSentContent()), shared.expected)
     }
 
-    /// TC-US-1-07. web-bookmarks#AC-005 note-editor#AC-030 note-editor#AC-160 note-editor#AC-188
-    /// state:bookmark-add-empty-keyboard state:bookmark-body-keyboard state:bookmark-title-keyboard
-    /// keyboard-open:bookmark_address keyboard-dismiss:bookmark_address keyboard-open:editor_body
-    /// keyboard-dismiss:editor_body keyboard-open:editor_title keyboard-dismiss:editor_title
-    func testTheSheetAndTheToolbarStayAboveTheRealKeyboard() throws {
+    /// TC-US-1-07. web-bookmarks#AC-005 note-editor#AC-160 note-editor#AC-188
+    /// state:bookmark-add-empty-keyboard keyboard-open:bookmark_address keyboard-dismiss:bookmark_address
+    func testTheAddressSheetStaysAboveTheRealKeyboard() throws {
         try open(try codeItem([paragraph("p1", "Before")]))
         openAddressSheet()
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The field must not take focus by itself")
@@ -88,7 +86,8 @@ final class BookmarkJourneyTests: EditorJourneyTestCase {
         // XCUITest's keyboard frame starts below the system's strip on top of the keys, which belongs to the keyboard.
         let gap = keyboard.frame.minY - save.frame.maxY
         XCTAssertTrue((12...(12 + Self.predictiveBarHeight)).contains(gap), "Save is \(gap) pt above the keys")
-        XCTAssertLessThanOrEqual(address.frame.maxY, save.frame.minY)
+        XCTAssertTrue(address.frame.maxY <= save.frame.minY && save.frame.maxY <= keyboard.frame.minY,
+                      "The field or Save is under the keyboard")
 
         address.typeText("\n")
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "The keyboard did not leave")
@@ -97,15 +96,61 @@ final class BookmarkJourneyTests: EditorJourneyTestCase {
         typeAddress("https://example.com\n")
         XCTAssertTrue(card.appears(within: 5), "Done did not save the address")
         XCTAssertTrue(app.buttons["bookmark_more"].exists)
+    }
 
-        tapEndOfFirstLine(textField)
-        let bodyKeyboard = shownKeyboard()
-        XCTAssertLessThanOrEqual(app.buttons["editor_tool_add"].frame.maxY, bodyKeyboard.frame.minY)
+    /// web-bookmarks#AC-018
+    /// state:bookmark-address-invalid-keyboard
+    func testAnInvalidAddressMessageStaysAboveTheRealKeyboard() throws {
+        try open(try codeItem([paragraph("p1", "Before")]))
+        openAddressSheet()
+        address.tap()
+        let keyboard = shownKeyboard()
+        address.typeText("guide.example")
 
-        app.textFields["editor_title"].tap()
-        _ = shownKeyboard()
+        let save = app.buttons["bookmark_save"]
+        let validation = app.descendants(matching: .any)["bookmark_validation"]
+        XCTAssertTrue(validation.appears(within: 5), "No message for an invalid address")
+        XCTAssertTrue(address.frame.maxY <= validation.frame.minY && validation.frame.maxY <= save.frame.minY)
+        XCTAssertTrue(save.frame.maxY <= keyboard.frame.minY, "Save is under the keyboard")
+        XCTAssertFalse(save.isEnabled)
+    }
+
+    /// note-editor#AC-041
+    /// state:bookmark-body-keyboard keyboard-open:editor_body keyboard-dismiss:editor_body
+    func testTheToolbarStaysAboveTheRealBodyKeyboard() throws {
+        try open(try codeItem([paragraph("p1", "Before")]))
+
+        textField.tap()
+        let bodyKeyboard = app.keyboards.firstMatch
+        XCTAssertTrue(bodyKeyboard.waitForExistence(timeout: 10), "No software keyboard")
+        XCTAssertTrue(waitForKeyboardSettled(bodyKeyboard), "The keyboard did not settle")
         let add = app.buttons["editor_tool_add"]
+        XCTAssertTrue(textField.frame.minY < bodyKeyboard.frame.minY, "The body is under the keyboard")
+        XCTAssertTrue(add.frame.maxY <= bodyKeyboard.frame.minY, "No toolbar above the keyboard")
+        // Drag from the body down across the keyboard, which dismisses it.
+        textField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
+            forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
+        )
+        XCTAssertTrue(bodyKeyboard.waitForNonExistence(timeout: 10), "The body keyboard stayed open")
+        XCTAssertTrue(add.appears(within: 5) && add.frame.maxY <= app.frame.maxY, "The toolbar did not return")
+    }
+
+    /// note-editor#AC-030
+    /// state:bookmark-title-keyboard keyboard-open:editor_title keyboard-dismiss:editor_title
+    func testTheTitleStaysAboveTheRealKeyboard() throws {
+        try open(try codeItem([paragraph("p1", "Before")]))
+
+        let title = app.textFields["editor_title"]
+        title.tap()
+        let titleKeyboard = app.keyboards.firstMatch
+        XCTAssertTrue(titleKeyboard.waitForExistence(timeout: 10), "No software keyboard")
+        XCTAssertTrue(waitForKeyboardSettled(titleKeyboard), "The keyboard did not settle")
+        let add = app.buttons["editor_tool_add"]
+        XCTAssertTrue(title.frame.maxY <= titleKeyboard.frame.minY, "The title is under the keyboard")
         XCTAssertTrue(add.waitForNonExistence(timeout: 5), "The toolbar stayed for the title")
+        title.typeText("\n")
+        XCTAssertTrue(titleKeyboard.waitForNonExistence(timeout: 10), "The title keyboard stayed open")
+        XCTAssertTrue(add.appears(within: 5), "The toolbar did not return after the title")
     }
 
     /// TC-US-1-08. web-bookmarks#FR-005 web-bookmarks#AC-008 web-bookmarks#AC-005 web-bookmarks#AC-019

@@ -74,7 +74,7 @@ struct BookmarkCard: View {
     }
 
     private var badge: some View {
-        Image(systemName: "globe").font(.system(size: 18)).foregroundStyle(ThemeColors.iconGlobe)
+        Image(systemName: details.isAvailable ? "globe" : "bookmark").font(.system(size: 18)).foregroundStyle(ThemeColors.iconGlobe)
             .frame(width: 36, height: 36)
             .background(ThemeColors.accentPurple, in: RoundedRectangle(cornerRadius: 10))
             .accessibilityHidden(true)
@@ -102,7 +102,8 @@ struct BookmarkCard: View {
     private var placeholder: some View {
         HStack(spacing: 10) {
             badge
-            Text("bookmark_unavailable_label").font(.system(size: 14)).foregroundStyle(ThemeColors.textSecondary)
+            Text("bookmark_unavailable_label").font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(ThemeColors.textPrimary)
             Spacer(minLength: 0)
         }
         .padding(12)

@@ -19,6 +19,7 @@ private struct BookmarkAddressOverlay: View {
     let session: BookmarkSession
     @State private var contentHeight: CGFloat = 200
     @State private var keyboardShown = false
+    @FocusState private var typing: Bool
     private let grabberSpace: CGFloat = 20
 
     var body: some View {
@@ -28,7 +29,8 @@ private struct BookmarkAddressOverlay: View {
             )
             let available = screen.size.height + (keyboardShown ? 0 : screen.safeAreaInsets.bottom)
             BottomSheetOverlay(height: min(grabberSpace + contentHeight + bottomSpace, available),
-                               scrim: ThemeColors.scrim, topCornerRadius: 16, onDismiss: model.cancelBookmark) {
+                               scrim: ThemeColors.scrim, topCornerRadius: 16, fill: ThemeColors.surface,
+                               onDismiss: model.cancelBookmark) {
                 ScrollView {
                     content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
@@ -40,12 +42,18 @@ private struct BookmarkAddressOverlay: View {
             }
         }
         .onKeyboardVisibilityChange { keyboardShown = $0 }
+        // The keyboard leaves when a lookup starts, and its progress is said once.
+        .onChange(of: session.isLookingUp) { _, lookingUp in
+            guard lookingUp else { return }
+            typing = false
+            AccessibilityNotification.Announcement(String(localized: "bookmark_lookup_progress")).post()
+        }
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(session.target == nil ? "bookmark_add_title" : "bookmark_edit_title")
-                .font(.system(size: 18, weight: .semibold)).padding(.top, 6)
+                .font(.system(size: 18, weight: .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("bookmark_address_heading")
             // The visible label is read as the field's own name.
@@ -58,9 +66,19 @@ private struct BookmarkAddressOverlay: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("bookmark_validation")
             }
+            if session.isLookingUp { progress.padding(.top, 10) }
             buttons.padding(.top, 16)
         }
         .padding(.horizontal, 16)
+    }
+
+    private var progress: some View {
+        HStack(spacing: 8) {
+            StatusProgressView(diameter: 16, color: ThemeColors.textSecondary)
+            Text("bookmark_lookup_progress").font(.system(size: 13)).foregroundStyle(ThemeColors.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("bookmark_preview_progress")
     }
 
     private var field: some View {
@@ -73,14 +91,25 @@ private struct BookmarkAddressOverlay: View {
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .submitLabel(.done).onSubmit(model.saveBookmark)
             .environment(\.layoutDirection, .leftToRight)
+            .focused($typing)
+            .disabled(session.isLookingUp)
+            .foregroundStyle(session.isLookingUp ? ThemeColors.textSecondary : ThemeColors.textPrimary)
             .padding(.horizontal, 12)
             .frame(minHeight: 48)
+            .background(session.isLookingUp ? ThemeColors.background : .clear, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(session.showsError ? ThemeColors.error : AppColors.border, lineWidth: 1))
+                .stroke(borderColor, lineWidth: 1))
             .accessibilityLabel(Text("bookmark_address_label"))
             .accessibilityHint(session.showsError ? Text("bookmark_address_invalid") : Text(verbatim: ""))
             .accessibilityIdentifier("bookmark_address")
     }
+
+    private var borderColor: Color {
+        if session.showsError { return ThemeColors.error }
+        return typing ? ThemeColors.primary : AppColors.border
+    }
+
+    private var canSave: Bool { session.address != nil && !session.isLookingUp }
 
     private var buttons: some View {
         HStack(spacing: 16) {
@@ -88,8 +117,8 @@ private struct BookmarkAddressOverlay: View {
             Button(action: model.saveBookmark) {
                 Text("bookmark_save_button").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
             }
-            .buttonStyle(PrimaryFillButtonStyle(faded: session.address == nil))
-            .disabled(session.address == nil)
+            .buttonStyle(PrimaryFillButtonStyle(faded: !canSave))
+            .disabled(!canSave)
             .accessibilityIdentifier("bookmark_save")
         }
     }
@@ -104,7 +133,7 @@ private struct BookmarkActionsOverlay: View {
         if let range = model.state.body.bookmark(id: id), let details = range.bookmark {
             // The grabber and heading above the rows and the home-indicator band below them.
             BottomSheetOverlay(height: 84 + 56 * 2 + 34, scrim: ThemeColors.scrim,
-                               onDismiss: model.dismissBookmarkPrompt) {
+                               fill: ThemeColors.surface, onDismiss: model.dismissBookmarkPrompt) {
                 VStack(spacing: 0) {
                     ItemSheetHeading(
                         title: Text(verbatim: details.title.isEmpty ? model.state.body.codeText(range) : details.title),

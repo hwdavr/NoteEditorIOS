@@ -6,6 +6,10 @@ struct BookmarkSession: Equatable, Sendable {
     let target: String?
     var draft: String
     var focus: Int?
+    /// The submission whose page is being looked up; the address is locked until it ends.
+    var lookup: UUID?
+
+    var isLookingUp: Bool { lookup != nil }
 
     /// What Save would store; `nil` while it cannot.
     var address: String? { BookmarkAddress.accepted(draft) }
@@ -38,16 +42,64 @@ extension EditorViewModel {
         state.bookmarkSession = BookmarkSession(target: nil, draft: "", focus: state.heldFocus)
     }
 
-    func setBookmarkDraft(_ draft: String) { state.bookmarkSession?.draft = draft }
+    func setBookmarkDraft(_ draft: String) {
+        if state.bookmarkSession?.isLookingUp == false { state.bookmarkSession?.draft = draft }
+    }
 
-    /// The unfinished address is discarded.
-    func cancelBookmark() { state.bookmarkSession = nil }
-
-    func saveBookmark() {
-        guard formatEnabled, let session = state.bookmarkSession, let address = session.address else { return }
+    /// The unfinished address is discarded, and a lookup for it ends.
+    func cancelBookmark() {
+        bookmarkLookup?.cancel()
         state.bookmarkSession = nil
-        let details = BookmarkDetails.hostOnly(address)
-        // An unchanged address keeps its details and makes no step of history.
+    }
+
+    /// The unfinished address stays; a lookup for it ends and is not started again.
+    func retireBookmarkLookup() {
+        bookmarkLookup?.cancel()
+        state.bookmarkSession?.lookup = nil
+    }
+
+    func endSession() {
+        retireBookmarkLookup()
+        onSessionEnded()
+    }
+
+    /// One submission makes at most one edit. A new or changed HTTPS address waits for its page first.
+    func saveBookmark() {
+        guard formatEnabled, let session = state.bookmarkSession, !session.isLookingUp,
+              let address = session.address else { return }
+        // An unchanged address keeps its details, runs no lookup and makes no step of history.
+        if let target = session.target, let range = state.body.bookmark(id: target),
+           state.body.codeText(range) == address {
+            state.bookmarkSession = nil
+            return
+        }
+        guard let pageDetails, pageDetails.canLookUp(address) else {
+            commitBookmark(session, address: address, details: .hostOnly(address))
+            return
+        }
+        let submission = UUID()
+        state.bookmarkSession?.lookup = submission
+        bookmarkLookup = Task { [weak self] in
+            let page = await pageDetails(address)
+            self?.finishBookmarkLookup(submission, address: address, page: page)
+        }
+    }
+
+    /// A result counts only while its submission is still waiting and the note can still be changed.
+    private func finishBookmarkLookup(_ submission: UUID, address: String, page: PageDetails?) {
+        guard !Task.isCancelled, let session = state.bookmarkSession, session.lookup == submission else { return }
+        guard formatEnabled else {
+            retireBookmarkLookup()
+            return
+        }
+        let host = BookmarkDetails.hostOnly(address)
+        commitBookmark(session, address: address, details: BookmarkDetails(
+            title: page?.title ?? host.title, description: page?.description ?? host.description
+        ))
+    }
+
+    private func commitBookmark(_ session: BookmarkSession, address: String, details: BookmarkDetails) {
+        state.bookmarkSession = nil
         let edit = if let target = session.target {
             state.body.settingBookmark(target, address: address, details: details)
         } else {

@@ -48,6 +48,7 @@ struct EditorReviewFixture {
     var changes = ReviewMode.ready
     var folders = ReviewMode.ready
     var formulaService: any FormulaService = NativeFormulaService()
+    var pageDetails: LookUpPageDetails?
 
     var note: EditorInitialNote {
         EditorInitialNote(
@@ -116,6 +117,7 @@ struct EditorReviewFixture {
             ),
             formulaService: formulaService, highlighter: JavaScriptCodeHighlighter(),
             diagrams: DiagramEngines(renderer: JavaScriptDiagramRenderer(), files: TemporaryDiagramFiles()),
+            pageDetails: pageDetails,
             onBack: {}
         )
     }

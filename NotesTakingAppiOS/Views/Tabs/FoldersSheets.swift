@@ -172,6 +172,7 @@ struct BottomSheetOverlay<Content: View>: View {
     let height: CGFloat
     var scrim = Color.black.opacity(0.4)
     var topCornerRadius: CGFloat = 28
+    var fill = ThemeColors.background
     /// A sheet with a text field gives up its home-indicator band while the keyboard covers the indicator, so its
     /// buttons end 12 above the keyboard (SC-009).
     var holdsTextField = false
@@ -199,7 +200,7 @@ struct BottomSheetOverlay<Content: View>: View {
             .frame(height: height - coveredBand)
             .background(
                 UnevenRoundedRectangle(topLeadingRadius: topCornerRadius, topTrailingRadius: topCornerRadius)
-                    .fill(ThemeColors.background)
+                    .fill(fill)
             )
             .offset(y: max(drag, 0))
             .gesture(

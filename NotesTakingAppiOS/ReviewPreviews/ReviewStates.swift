@@ -9,6 +9,7 @@ typealias ReviewStateTable = [String: @MainActor () -> AnyView]
     [
         appTabsReviewState,
         editorBlocksReviewState,
+        editorBookmarkReviewState,
         editorChecklistReviewState,
         editorCodeReviewState,
         editorFormulaReviewState,
